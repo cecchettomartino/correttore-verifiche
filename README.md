@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.1.0**
+Versione corrente: **1.2.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -59,7 +59,7 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
 1. **Impostazioni** → incolla l'elenco studenti → *Importa*. Controlla i tipi di verifica.
 2. **Verifiche** → *＋ Nuova verifica*: classe, data, argomento, numero di esercizi per ogni tipo (0 = tipo non usato).
 3. **Correggi** → in **👥 Studenti** segna gli assenti e cambia tipo a chi fa il recupero (o il recupero DSA).
-4. **Correzione**: tocca il punteggio. Ritoccare lo stesso numero lo cancella; **↶ Annulla** torna indietro di un passo; con **Avanza** attivo la selezione passa da sola alla riga successiva.
+4. **Correzione**: tocca il punteggio. Ritoccare lo stesso numero lo cancella; **↶ Annulla** torna indietro di un passo e **↷ Ripeti** rifà quanto annullato (un nuovo punteggio svuota i passi da ripetere); con **Avanza** attivo la selezione passa da sola alla riga successiva.
    - *Gruppi*: studente, esercizio, tipo, punteggio o nessuno. *Ordina*: cognome, esercizio, punteggio, tipo; **A→Z / Z→A** inverte.
    - L'ordine resta fermo mentre correggi (le righe non "saltano"). Quando raggruppi o ordini per punteggio, **↻ Riordina** si evidenzia: toccalo per aggiornare.
    - Il **voto si aggiorna a ogni tocco**: nell'intestazione dello studente (gruppi per studente) o sotto il nome in ogni riga (altri gruppi). Finché mancano esercizi è scritto "provv." in grigio e conta i mancanti come 1.
@@ -81,5 +81,6 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.2.0** — 02/12/2026 — Pulsante ↷ Ripeti accanto ad Annulla. Basta riaprire l'app due volte per ricevere l'aggiornamento; i dati restano.
 - **1.1.0** — 02/12/2026 — Voto provvisorio in tempo reale (esercizi mancanti = 1): in Correzione si aggiorna a ogni tocco, nel Riepilogo i mancanti compaiono come 1 grigio. Basta riaprire l'app due volte per ricevere l'aggiornamento; i dati restano.
 - **1.0.0** — 01/12/2026 — Prima versione: anagrafica da Google Fogli, tipi liberi, verifiche multiple, correzione a pulsanti con raggruppamenti e ordinamenti, riepilogo, esportazione TSV larga/lunga, backup/ripristino, installazione offline.

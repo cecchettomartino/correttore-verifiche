@@ -87,6 +87,18 @@ def main():
         verifica('Voto provv. 4,90 (5)' in testa_neri.inner_text(), f'voto aggiornato al tocco: {testa_neri.inner_text()}')
         pg.click('[data-az=annulla]')
         verifica('Voto provv. 3,10 (3)' in testa_neri.inner_text(), 'voto aggiornato dopo annulla')
+        # Ripeti
+        verifica(pg.locator('#btn-ripeti').is_enabled(), 'ripeti attivo dopo annulla')
+        pg.click('[data-az=ripeti]')
+        verifica('Voto provv. 4,90 (5)' in testa_neri.inner_text(), 'ripeti rimette il 7')
+        verifica('s7' in pg.locator('.riga').nth(4).get_attribute('class'), 'riga di nuovo colorata 7')
+        verifica(not pg.locator('#btn-ripeti').is_enabled(), 'ripeti disattivo a pila vuota')
+        pg.click('[data-az=annulla]')
+        verifica(pg.locator('#btn-ripeti').is_enabled(), 'ripeti di nuovo attivo')
+        pg.locator('.riga').nth(5).locator('button[data-v="2"]').click()
+        verifica(not pg.locator('#btn-ripeti').is_enabled(), 'un nuovo punteggio svuota ripeti')
+        pg.click('[data-az=annulla]')
+        verifica('Voto provv. 3,10 (3)' in testa_neri.inner_text(), 'stato ripristinato')
         pg.evaluate('window.scrollTo(0,0)')
         pg.screenshot(path=f'{SHOT}/04_correzione_studente.png')
 

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.1.0
+  Correttore Verifiche — versione 1.2.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -187,7 +187,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.1.0';
+const VERSIONE = '1.2.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -573,6 +573,7 @@ const stato = {
   vistaVecchia: false,  // true se i punteggi cambiati rendono l'ordine non aggiornato
   focusKey: null,
   annulla: [],          // pila delle modifiche per il pulsante Annulla
+  ripeti: [],           // pila delle modifiche annullate, per il pulsante Ripeti
   riepOrd: { col: 'nome', dir: 1 },
   persistente: null,
 };
@@ -753,6 +754,7 @@ function apriVerifica(id) {
   stato.vista = null;
   stato.focusKey = null;
   stato.annulla = [];
+  stato.ripeti = [];
   vaiA('correzione');
 }
 
@@ -811,6 +813,7 @@ function salvaEditorVerifica(velo, ver) {
     db.verifiche.push(ver);
     db.ui.verificaId = ver.id;
     stato.annulla = [];
+    stato.ripeti = [];
     stato.focusKey = null;
   }
   stato.vista = null;
@@ -869,6 +872,7 @@ function htmlStrumenti() {
     '<button class="btn" data-az="dir" title="Inverti ordine">' + (db.ui.dir === 1 ? 'A→Z ↓' : 'Z→A ↑') + '</button>' +
     '<button class="btn' + (stato.vistaVecchia ? ' evidenzia' : '') + '" data-az="riordina" id="btn-riordina">↻ Riordina</button>' +
     '<button class="btn" data-az="annulla" id="btn-annulla"' + (stato.annulla.length ? '' : ' disabled') + '>↶ Annulla</button>' +
+    '<button class="btn" data-az="ripeti" id="btn-ripeti"' + (stato.ripeti.length ? '' : ' disabled') + '>↷ Ripeti</button>' +
     '<label class="interruttore"><input type="checkbox" data-imp="avanza"' + (db.ui.avanza ? ' checked' : '') + '>Avanza</label>' +
     '<span class="spazio"></span>' +
     '<button class="btn tenue" data-az="partecipanti">👥 Studenti</button>' +
@@ -943,6 +947,8 @@ function aggiornaContatori() {
   if (b) b.style.width = (a.totale ? 100 * a.fatti / a.totale : 0) + '%';
   const ba = $('#btn-annulla');
   if (ba) ba.disabled = !stato.annulla.length;
+  const bp = $('#btn-ripeti');
+  if (bp) bp.disabled = !stato.ripeti.length;
   const br = $('#btn-riordina');
   if (br) br.classList.toggle('evidenzia', stato.vistaVecchia);
 }
@@ -989,6 +995,7 @@ function azioneCorrezione(az) {
     case 'dir': db.ui.dir = -db.ui.dir; ricostruisciVista(); break;
     case 'riordina': ricostruisciVista(); break;
     case 'annulla': annullaUltima(); break;
+    case 'ripeti': ripetiUltima(); break;
     case 'partecipanti': apriPartecipanti(); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
   }
@@ -1013,8 +1020,9 @@ function premiPunteggio(key, v) {
   const d = datiRiga(key);
   if (!d) return;
   const nuovo = d.punto === v ? null : v;
-  stato.annulla.push({ verId: d.ver.id, stId: d.st.id, k: d.k, prima: d.punto });
+  stato.annulla.push({ verId: d.ver.id, stId: d.st.id, k: d.k, prima: d.punto, dopo: nuovo });
   if (stato.annulla.length > 200) stato.annulla.shift();
+  stato.ripeti = [];
   impostaPunto(d, nuovo);
   if (db.ui.gruppo === 'punteggio' || db.ui.ordine === 'punteggio') stato.vistaVecchia = true;
   aggiornaRigaDom(key);
@@ -1047,17 +1055,33 @@ function impostaFocus(key, scorri) {
 
 function annullaUltima() {
   const op = stato.annulla.pop();
-  if (!op) return;
+  if (op && applicaOperazione(op, op.prima)) {
+    stato.ripeti.push(op);
+    toast('Modifica annullata');
+  }
+  aggiornaContatori();
+}
+
+function ripetiUltima() {
+  const op = stato.ripeti.pop();
+  if (op && applicaOperazione(op, op.dopo)) {
+    stato.annulla.push(op);
+    toast('Modifica ripristinata');
+  }
+  aggiornaContatori();
+}
+
+/* Rimette nella riga dell'operazione il valore indicato; false se studente o verifica non esistono più. */
+function applicaOperazione(op, valore) {
   const ver = trovaVerifica(db, op.verId);
   const st = trovaStudente(db, op.stId);
-  if (!ver || !st) { aggiornaContatori(); return; }
-  impostaPunto({ r: rigaDi(db, ver, st), k: op.k }, op.prima);
+  if (!ver || !st) return false;
+  impostaPunto({ r: rigaDi(db, ver, st), k: op.k }, valore);
   if (db.ui.gruppo === 'punteggio' || db.ui.ordine === 'punteggio') stato.vistaVecchia = true;
   const key = op.stId + '|' + op.k;
   aggiornaRigaDom(key);
-  aggiornaContatori();
   impostaFocus(key, true);
-  toast('Modifica annullata');
+  return true;
 }
 
 function apriPartecipanti() {
@@ -1370,6 +1394,7 @@ function leggiFileRipristino(file) {
       db = nuovo;
       stato.vista = null;
       stato.annulla = [];
+      stato.ripeti = [];
       try { render(); } catch (err) { db = vecchio; stato.vista = null; render(); throw err; }
       salva();
       toast('Dati ripristinati');
@@ -1387,6 +1412,7 @@ function cancellaTutto() {
   db.ui.tab = 'impostazioni';
   stato.vista = null;
   stato.annulla = [];
+  stato.ripeti = [];
   salva();
   render();
 }
