@@ -1,0 +1,6 @@
+tests/screenshot/
+__pycache__/
+*.json
+!manifest.webmanifest
+.DS_Store
+LEGGIMI_RIPRESA.md

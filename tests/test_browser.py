@@ -1,0 +1,194 @@
+"""
+Test dell'interfaccia in Chrome headless, con viewport da tablet verticale.
+Uso:  python3 tests/test_browser.py [cartella_app] [cartella_screenshot]
+Richiede: playwright (Python) e Google Chrome in /usr/bin/google-chrome
+(adattare CHROME se diverso). Avvia un server http locale sulla cartella dell'app.
+"""
+import functools, http.server, json, os, sys, tempfile, threading
+from playwright.sync_api import sync_playwright
+
+APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+SHOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(APP, 'tests', 'screenshot'))
+CHROME = '/usr/bin/google-chrome'
+os.makedirs(SHOT, exist_ok=True)
+
+ELENCO = "Cognome\tNome\tClasse\tDSA\nRossi\tMario\t3B\t\nBianchi\tAnna\t3B\tsì\nVerdi\tLuca\t3B\t\nNeri\tGiulia\t3B\tx\nFerrari\tPaolo\t4A\t"
+
+def server():
+    class Silenzioso(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    h = functools.partial(Silenzioso, directory=APP)
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), h)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+ok = 0
+def verifica(cond, msg):
+    global ok
+    if not cond:
+        raise AssertionError(msg)
+    ok += 1
+
+def main():
+    s = server()
+    url = f'http://127.0.0.1:{s.server_address[1]}/index.html'
+    errori = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME)
+        pg = b.new_page(viewport={'width': 800, 'height': 1280}, device_scale_factor=1, has_touch=True)
+        pg.on('pageerror', lambda e: errori.append(str(e)))
+        pg.on('dialog', lambda d: d.accept())
+        pg.goto(url)
+        verifica('v1.' in pg.title() or 'v' in pg.inner_text('#versione'), 'versione nel titolo')
+        pg.screenshot(path=f'{SHOT}/01_vuoto.png')
+
+        # Importa studenti
+        pg.click('nav [data-tab=impostazioni]')
+        pg.fill('#imp-elenco', ELENCO)
+        pg.click('[data-az=importa]')
+        verifica(pg.locator('.elenco-st[data-st]').count() == 5, 'importati 5 studenti')
+        pg.screenshot(path=f'{SHOT}/02_impostazioni.png', full_page=True)
+
+        # Nuova verifica: Normale 4, DSA 3
+        pg.click('nav [data-tab=verifiche]')
+        pg.click('[data-az=nuova]')
+        pg.select_option('#ed-classe', '3B')
+        pg.fill('#ed-arg', 'Equazioni di secondo grado')
+        for _ in range(4): pg.click('[data-step="1"][data-t=t_norm]')
+        for _ in range(3): pg.click('[data-step="1"][data-t=t_dsa]')
+        pg.screenshot(path=f'{SHOT}/03_editor.png')
+        pg.click('.modale [data-az=salva]')
+        verifica(pg.locator('.verifica').count() == 1, 'verifica creata')
+        pg.click('[data-az=apri]')
+
+        # Correzione per studente: 3 normali x4 + 2 DSA x3 = 14 righe... (Bianchi e Neri DSA)
+        righe = pg.locator('.riga')
+        verifica(righe.count() == 4 * 2 + 3 * 2 + 0 or righe.count() == 14, f'righe correzione {righe.count()}')
+        # tocca punteggi sulla prima riga e successive (avanza automatico)
+        pg.locator('.riga').nth(0).locator('button[data-v="7"]').click()
+        verifica(pg.locator('.riga').nth(0).get_attribute('class').find('s7') >= 0, 'riga colorata 7')
+        verifica('focus' in pg.locator('.riga').nth(1).get_attribute('class'), 'focus avanzato alla riga 2')
+        for i, v in enumerate([3, 9], start=1):
+            pg.locator('.riga').nth(i).locator(f'button[data-v="{v}"]').click()
+        # ritocco = cancella
+        pg.locator('.riga').nth(2).locator('button[data-v="9"]').click()
+        verifica(' on' not in pg.locator('.riga').nth(2).inner_html(), 'ritocco cancella il punteggio')
+        pg.click('[data-az=annulla]')
+        verifica('s9' in pg.locator('.riga').nth(2).get_attribute('class'), 'annulla ripristina il 9')
+        pg.locator('.riga').nth(3).locator('button[data-v="5"]').click()
+        testa = pg.locator('.gruppo-testa').nth(0).inner_text()
+        verifica('Tot 19' in testa and 'Voto 6,70' in testa and '(7-)' in testa, f'voto nel gruppo: {testa}')
+        verifica('Corretti 4/14' in pg.inner_text('#av-testo'), 'avanzamento')
+        pg.evaluate('window.scrollTo(0,0)')
+        pg.screenshot(path=f'{SHOT}/04_correzione_studente.png')
+
+        # Persistenza dopo ricarica
+        pg.reload()
+        verifica(pg.locator('.riga.s7').count() == 1, 'dati ritrovati dopo ricarica')
+
+        # Raggruppa per esercizio
+        pg.select_option('select[data-imp=gruppo]', 'esercizio')
+        verifica(pg.locator('.gruppo-testa').count() == 4, 'quattro gruppi esercizio')
+        pg.screenshot(path=f'{SHOT}/05_correzione_esercizio.png')
+
+        # Raggruppa per punteggio, poi landscape
+        pg.select_option('select[data-imp=gruppo]', 'punteggio')
+        verifica(pg.locator('.gruppo-testa').first.inner_text().startswith('Da correggere'), 'gruppo da correggere')
+        pg.set_viewport_size({'width': 1280, 'height': 800})
+        pg.screenshot(path=f'{SHOT}/06_orizzontale_punteggio.png')
+        pg.set_viewport_size({'width': 800, 'height': 1280})
+
+        # Partecipanti: Verdi assente, Rossi recupero (0 esercizi -> avviso)
+        pg.select_option('select[data-imp=gruppo]', 'studente')
+        pg.click('[data-az=partecipanti]')
+        pg.screenshot(path=f'{SHOT}/07_studenti.png')
+        riga_verdi = pg.locator('.modale .elenco-st', has_text='Verdi')
+        riga_verdi.locator('input[data-campo=assente]').check()
+        pg.click('.modale [data-az=chiudi]')
+        verifica(pg.locator('.riga').count() == 10, f'assente escluso: {pg.locator(".riga").count()}')
+
+        # Riepilogo e ordinamento
+        pg.click('nav [data-tab=riepilogo]')
+        verifica(pg.locator('table.tab tbody tr').count() == 4, 'riepilogo 4 studenti')
+        pg.click('th[data-col=voto]')
+        pg.screenshot(path=f'{SHOT}/08_riepilogo.png')
+
+        # Esporta
+        pg.click('nav [data-tab=esporta]')
+        largo = pg.input_value('#exp-largo')
+        verifica(largo.split('\n')[0].startswith('Cognome\tNome\tClasse\tTipo\tEs1'), 'export largo')
+        verifica('\tassente\t' in largo, 'assente nel largo')
+        pg.screenshot(path=f'{SHOT}/09_esporta.png')
+
+        # Backup scaricabile
+        pg.click('nav [data-tab=impostazioni]')
+        with pg.expect_download() as dl:
+            pg.click('[data-az=backup]')
+        verifica(dl.value.suggested_filename.startswith('correttore_backup_'), 'nome file backup')
+
+        # Annulla dopo una modifica con gruppi per punteggio: "Riordina" va evidenziato
+        pg.click('nav [data-tab=correzione]')
+        pg.select_option('select[data-imp=gruppo]', 'punteggio')
+        pg.locator('.riga').nth(0).locator('button[data-v="4"]').click()
+        pg.click('[data-az=riordina]')
+        verifica('evidenzia' not in pg.get_attribute('#btn-riordina', 'class'), 'riordina non evidenziato dopo riordino')
+        pg.click('[data-az=annulla]')
+        verifica('evidenzia' in pg.get_attribute('#btn-riordina', 'class'), 'annulla segnala la vista da riordinare')
+        pg.select_option('select[data-imp=gruppo]', 'studente')
+
+        # Nuova verifica: il pulsante Annulla non deve toccare la verifica precedente
+        pg.locator('.riga').nth(0).locator('button[data-v="8"]').click()
+        pg.click('nav [data-tab=verifiche]')
+        pg.click('[data-az=nuova]')
+        pg.select_option('#ed-classe', '3B')
+        pg.click('[data-step="1"][data-t=t_norm]')
+        pg.click('[data-step="1"][data-t=t_dsa]')
+        pg.click('.modale [data-az=salva]')
+        pg.click('nav [data-tab=correzione]')
+        verifica(pg.is_disabled('#btn-annulla'), 'annulla vuoto sulla nuova verifica')
+
+        # Ripristino da file ostile: rifiutato, nessuno script eseguito, dati intatti
+        pg.click('nav [data-tab=impostazioni]')
+        n_prima = pg.locator('.elenco-st[data-st]').count()
+        ostile = {'schema': 1, 'tipi': [{'id': 't_norm', 'nome': 'Normale'}], 'verifiche': [],
+                  'studenti': [{'id': 'x"><img src=x onerror="window.__xss=1">', 'cognome': 'A', 'nome': 'B', 'classe': '3B'}]}
+        f = os.path.join(tempfile.mkdtemp(), 'ostile.json')
+        with open(f, 'w') as fh: json.dump(ostile, fh)
+        with pg.expect_file_chooser() as fc:
+            pg.click('[data-az=ripristina]')
+        fc.value.set_files(f)
+        pg.wait_for_timeout(300)
+        verifica('non valido' in pg.inner_text('#toast'), 'backup ostile rifiutato')
+        verifica(pg.evaluate('window.__xss') is None, 'nessun XSS dal backup')
+        verifica(pg.locator('.elenco-st[data-st]').count() == n_prima, 'dati intatti dopo backup ostile')
+
+        # Backup malformato ma riparabile (righe non oggetto): ripristinato senza bloccare l'app
+        malformato = {'schema': 1, 'tipi': [{'id': 't_norm', 'nome': 'Normale'}],
+                      'studenti': [{'id': 's1', 'cognome': 'Blu', 'nome': 'Ada', 'classe': '5C'}],
+                      'verifiche': [{'id': 'v1', 'classe': '5C', 'data': '2026-11-30', 'esercizi': {'t_norm': 2}, 'righe': {'s1': 5}}],
+                      'ui': {'tab': 'impostazioni', 'verificaId': 'v1'}}
+        with open(f, 'w') as fh: json.dump(malformato, fh)
+        with pg.expect_file_chooser() as fc:
+            pg.click('[data-az=ripristina]')
+        fc.value.set_files(f)
+        pg.wait_for_timeout(300)
+        verifica(pg.locator('.elenco-st[data-st]').count() == 1, 'backup malformato ripristinato')
+        pg.click('nav [data-tab=correzione]')
+        verifica(pg.locator('.riga').count() == 2, 'correzione funzionante dopo ripristino malformato')
+
+        # Dati salvati illeggibili (o con id ostili): nessuno script, copia conservata
+        pg.evaluate("j => localStorage.setItem('correttore.db', j)", json.dumps(ostile))
+        pg.reload()
+        verifica(pg.evaluate('window.__xss') is None, 'nessun XSS dai dati salvati')
+        verifica(pg.evaluate("localStorage.getItem('correttore.db.illeggibile')") == json.dumps(ostile), 'dati illeggibili conservati')
+        verifica('illeggibile' in pg.inner_text('#contenuto'), 'avviso dati illeggibili')
+
+        # CSP: un fetch verso l'esterno deve essere bloccato
+        bloccato = pg.evaluate("fetch('https://example.com').then(()=>false).catch(()=>true)")
+        verifica(bloccato, 'CSP blocca le connessioni')
+        b.close()
+    s.shutdown()
+    verifica(not errori, f'errori JS: {errori}')
+    print(f'{ok} controlli browser superati')
+
+main()
