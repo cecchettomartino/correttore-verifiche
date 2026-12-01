@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, testoVotoParziale, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -113,6 +113,34 @@ test('stato studente: voto solo se completo', () => {
   s = L.statoStudente(db, ver, mario);
   assert.strictEqual(s.completo, true);
   assert.strictEqual(L.formatta2(s.voto), '6,85');
+});
+
+test('voto provvisorio: mancanti contano 1', () => {
+  const { db, ver } = dbProva();
+  const mario = db.studenti.find(s => s.nome === 'Mario');
+  const r = L.rigaDi(db, ver, mario);
+  let s = L.statoStudente(db, ver, mario);
+  assert.strictEqual(s.votoParziale, null);
+  assert.strictEqual(L.testoVotoParziale(s), '');
+  r.punti = [7, 6, 8];
+  s = L.statoStudente(db, ver, mario);
+  // (7+6+8+1) = 22 → 0,9 × 22/4 + 1 = 5,95
+  assert.strictEqual(L.formatta2(s.votoParziale), '5,95');
+  assert.strictEqual(s.voto, null);
+  assert.strictEqual(L.testoVotoParziale(s), 'provv. 5,95 (6)');
+  r.punti[3] = 5;
+  s = L.statoStudente(db, ver, mario);
+  assert.strictEqual(s.votoParziale, s.voto);
+  assert.strictEqual(L.testoVotoParziale(s), '6,85 (7-)');
+});
+
+test('voto provvisorio: assente senza voto', () => {
+  const { db, ver } = dbProva();
+  const mario = db.studenti.find(s => s.nome === 'Mario');
+  const r = L.rigaDi(db, ver, mario);
+  r.punti = [7];
+  r.assente = true;
+  assert.strictEqual(L.statoStudente(db, ver, mario).votoParziale, null);
 });
 
 test('punteggi fuori range ignorati', () => {

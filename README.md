@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.0.0**
+Versione corrente: **1.1.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -18,7 +18,7 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Verifiche (classe, data, argomento, n. esercizi per tipo) | tu (Verifiche → Nuova) | |
 | Tipo e assenza di ogni studente nella verifica | automatico (Normale o DSA) + modificabile in 👥 Studenti | vale solo per quella verifica |
 | Punteggi 1–10 | tu, in Correzione | |
-| Totale, voto, voto a quarti | **automatico** | voto = 0,9 × totale ÷ n. esercizi + 1, solo a correzione completa |
+| Totale, voto, voto a quarti | **automatico** | voto = 0,9 × totale ÷ n. esercizi + 1; finché mancano esercizi è **provvisorio** (i mancanti contano 1) |
 
 Formato dell'elenco da incollare (colonne separate da tabulazione, come quando copi celle da Google Fogli):
 
@@ -62,8 +62,9 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
 4. **Correzione**: tocca il punteggio. Ritoccare lo stesso numero lo cancella; **↶ Annulla** torna indietro di un passo; con **Avanza** attivo la selezione passa da sola alla riga successiva.
    - *Gruppi*: studente, esercizio, tipo, punteggio o nessuno. *Ordina*: cognome, esercizio, punteggio, tipo; **A→Z / Z→A** inverte.
    - L'ordine resta fermo mentre correggi (le righe non "saltano"). Quando raggruppi o ordini per punteggio, **↻ Riordina** si evidenzia: toccalo per aggiornare.
-5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; tocca un'intestazione per ordinare.
-6. **Esporta**: formato largo (una riga per studente) o lungo (una riga per esercizio) → *Copia* → incolla nella cella A1 di un foglio Google.
+   - Il **voto si aggiorna a ogni tocco**: nell'intestazione dello studente (gruppi per studente) o sotto il nome in ogni riga (altri gruppi). Finché mancano esercizi è scritto "provv." in grigio e conta i mancanti come 1.
+5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; gli esercizi non ancora corretti compaiono come **1 in grigio chiaro** e il voto resta in grigio corsivo finché è provvisorio. La media considera solo i voti completi. Tocca un'intestazione per ordinare.
+6. **Esporta** (il voto viene esportato solo quando lo studente è corretto del tutto): formato largo (una riga per studente) o lungo (una riga per esercizio) → *Copia* → incolla nella cella A1 di un foglio Google.
 
 Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più intenso salendo).
 
@@ -80,4 +81,5 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.1.0** — 02/12/2026 — Voto provvisorio in tempo reale (esercizi mancanti = 1): in Correzione si aggiorna a ogni tocco, nel Riepilogo i mancanti compaiono come 1 grigio. Basta riaprire l'app due volte per ricevere l'aggiornamento; i dati restano.
 - **1.0.0** — 01/12/2026 — Prima versione: anagrafica da Google Fogli, tipi liberi, verifiche multiple, correzione a pulsanti con raggruppamenti e ordinamenti, riepilogo, esportazione TSV larga/lunga, backup/ripristino, installazione offline.

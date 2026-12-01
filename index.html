@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.0.0
+  Correttore Verifiche — versione 1.1.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -100,6 +100,11 @@ label.campo > *{color:var(--ink)}
 .gruppo-testa{display:flex;align-items:baseline;gap:10px;padding:14px 4px 6px;font-weight:600}
 .gruppo-testa .cont{font-weight:400;color:var(--muted);font-size:14px}
 .gruppo-testa .voto{margin-left:auto;font-size:14px;font-weight:600;color:var(--accent)}
+.gruppo-testa .voto.provv{color:var(--muted);font-weight:500}
+.riga .info .sec.voto-riga{color:var(--accent);font-weight:600}
+.riga .info .sec.voto-riga.provv{color:var(--muted);font-weight:500}
+table.tab td.ipotetico{color:#adb5b0}
+table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style:italic}
 .riga{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
   border-left:6px solid var(--line);border-radius:12px;padding:6px 8px;margin:6px 0;scroll-margin:120px}
 .riga.focus{box-shadow:0 0 0 2px #9fbfb0}
@@ -182,11 +187,12 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.0.0';
+const VERSIONE = '1.1.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
 const GIORNI_PROMEMORIA_BACKUP = 14;
+const VALORE_MANCANTE = 1; // punteggio ipotetico degli esercizi non ancora corretti (voto provvisorio)
 const COLL = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 
 const GRUPPI = [
@@ -436,7 +442,16 @@ function statoStudente(db, ver, st) {
   const fatti = punti.filter(p => p !== null);
   const totale = fatti.reduce((a, b) => a + b, 0);
   const completo = n > 0 && fatti.length === n;
-  return { riga: r, n, punti, corretti: fatti.length, totale, completo, voto: completo ? calcolaVoto(totale, n) : null };
+  const mancanti = n - fatti.length;
+  return { riga: r, n, punti, corretti: fatti.length, totale, completo,
+    voto: completo ? calcolaVoto(totale, n) : null,
+    votoParziale: fatti.length ? calcolaVoto(totale + mancanti * VALORE_MANCANTE, n) : null };
+}
+
+/* Testo del voto in tempo reale: "6,10 (6)", con "provv." se mancano esercizi. */
+function testoVotoParziale(s) {
+  if (s.votoParziale == null) return '';
+  return (s.completo ? '' : 'provv. ') + formatta2(s.votoParziale) + ' (' + votoQuarti(s.votoParziale) + ')';
 }
 
 function infoGruppo(db, row, gruppo) {
@@ -886,6 +901,7 @@ function htmlRiga(key) {
   const tag = '<span class="tag' + (d.st.dsa ? ' dsa' : '') + '">' + esc(nomeTipo(db, d.r.tipo)) + '</span>';
   const perStudente = db.ui.gruppo === 'studente';
   const princ = perStudente ? es : nome;
+  const voto = perStudente ? '' : '<div class="sec voto-riga" data-vst="' + esc(d.st.id) + '"></div>';
   const sec = perStudente ? tag : es + ' · ' + tag;
   let btn = '';
   for (let v = 1; v <= 10; v++) {
@@ -893,7 +909,7 @@ function htmlRiga(key) {
   }
   const cls = 'riga' + (d.punto ? ' s' + d.punto : '') + (stato.focusKey === key ? ' focus' : '');
   return '<div class="' + cls + '" data-key="' + esc(key) + '"><div class="info"><div class="princ">' + princ + '</div>' +
-    '<div class="sec">' + sec + '</div></div><div class="pulsanti">' + btn + '</div></div>';
+    '<div class="sec">' + sec + '</div>' + voto + '</div><div class="pulsanti">' + btn + '</div></div>';
 }
 
 function elementoRiga(key) {
@@ -916,8 +932,11 @@ function aggiornaContatori() {
     if (!testa) return;
     const fatti = g.keys.filter(k => { const d = datiRiga(k); return d && d.punto !== null; }).length;
     testa.querySelector('.cont').textContent = fatti + '/' + g.keys.length;
-    testa.querySelector('.voto').textContent = g.stId ? testoVotoStudente(ver, g.stId) : '';
+    const elVoto = testa.querySelector('.voto');
+    elVoto.textContent = g.stId ? testoVotoStudente(ver, g.stId) : '';
+    elVoto.classList.toggle('provv', !!g.stId && !studenteCompleto(ver, g.stId));
   });
+  aggiornaVotiRighe(ver);
   const a = avanzamento(db, ver);
   const t = $('#av-testo'), b = $('#av-barra');
   if (t) t.textContent = 'Corretti ' + a.fatti + '/' + a.totale;
@@ -928,12 +947,32 @@ function aggiornaContatori() {
   if (br) br.classList.toggle('evidenzia', stato.vistaVecchia);
 }
 
+function studenteCompleto(ver, stId) {
+  const st = trovaStudente(db, stId);
+  return !!st && statoStudente(db, ver, st).completo;
+}
+
+/* Voto in tempo reale accanto a ogni riga (raggruppamenti diversi da "studente"). */
+function aggiornaVotiRighe(ver) {
+  const cache = new Map();
+  document.querySelectorAll('.voto-riga[data-vst]').forEach(el => {
+    const stId = el.dataset.vst;
+    if (!cache.has(stId)) {
+      const st = trovaStudente(db, stId);
+      cache.set(stId, st ? statoStudente(db, ver, st) : null);
+    }
+    const s = cache.get(stId);
+    el.textContent = s && s.corretti ? 'voto ' + testoVotoParziale(s) : '';
+    el.classList.toggle('provv', !!s && !s.completo);
+  });
+}
+
 function testoVotoStudente(ver, stId) {
   const st = trovaStudente(db, stId);
   if (!st) return '';
   const s = statoStudente(db, ver, st);
   if (!s.corretti) return '';
-  return 'Tot ' + s.totale + (s.completo ? ' · Voto ' + formatta2(s.voto) + ' (' + votoQuarti(s.voto) + ')' : '');
+  return 'Tot ' + s.totale + ' · Voto ' + testoVotoParziale(s);
 }
 
 function gestisciClickCorrezione(e) {
@@ -1057,7 +1096,7 @@ function valoreColonna(x, col) {
   if (col === 'nome') return null;
   if (col === 'tipo') return indiceTipo(db, x.s.riga.tipo);
   if (col === 'tot') return x.s.corretti ? x.s.totale : -1;
-  if (col === 'voto') return x.s.voto == null ? -1 : x.s.voto;
+  if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   const k = parseInt(col.slice(1), 10);
   return x.s.punti[k] == null ? -1 : x.s.punti[k];
 }
@@ -1094,7 +1133,8 @@ function renderRiepilogo(el) {
   const piede = '<tr><td class="nome" colspan="' + (m + 3) + '">Media voti (' + completi.length + ' completi)</td>' +
     '<td>' + formatta2(media) + '</td><td>' + votoQuarti(media) + '</td></tr>';
   el.innerHTML = '<div class="card"><h2>Riepilogo · ' + esc(nomeVerifica(ver)) + '</h2>' +
-    '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare.</p>' +
+    '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare. Gli esercizi non ancora corretti contano come ' +
+    VALORE_MANCANTE + ' (in grigio) e il voto resta provvisorio finché non sono tutti corretti.</p>' +
     '<div class="tab-scroll"><table class="tab"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div></div>';
   el.onclick = e => {
@@ -1115,11 +1155,14 @@ function htmlRigaRiepilogo(x, m) {
   let celle = '';
   for (let k = 0; k < m; k++) {
     if (k >= s.n) celle += '<td class="muted">·</td>';
-    else if (s.punti[k] == null) celle += '<td></td>';
-    else celle += '<td class="cella-p s' + s.punti[k] + '">' + s.punti[k] + '</td>';
+    else if (s.punti[k] != null) celle += '<td class="cella-p s' + s.punti[k] + '">' + s.punti[k] + '</td>';
+    else if (s.corretti) celle += '<td class="ipotetico" title="non ancora corretto: conta come ' + VALORE_MANCANTE + '">' + VALORE_MANCANTE + '</td>';
+    else celle += '<td></td>';
   }
+  const provv = s.completo ? '' : ' class="provv"';
   return '<tr>' + nome + '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>' + celle +
-    '<td>' + (s.corretti ? s.totale : '') + '</td><td><b>' + formatta2(s.voto) + '</b></td><td>' + votoQuarti(s.voto) + '</td></tr>';
+    '<td>' + (s.corretti ? s.totale : '') + '</td><td' + provv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
+    '<td' + provv + '>' + votoQuarti(s.votoParziale) + '</td></tr>';
 }
 
 /* ---------- 5.4 Esporta ---------- */

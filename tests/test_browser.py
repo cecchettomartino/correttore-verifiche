@@ -79,6 +79,14 @@ def main():
         testa = pg.locator('.gruppo-testa').nth(0).inner_text()
         verifica('Tot 19' in testa and 'Voto 6,70' in testa and '(7-)' in testa, f'voto nel gruppo: {testa}')
         verifica('Corretti 4/14' in pg.inner_text('#av-testo'), 'avanzamento')
+        # Voto provvisorio in tempo reale (esercizi mancanti = 1)
+        testa_neri = pg.locator('.gruppo-testa', has_text='Neri Giulia')
+        verifica('Voto provv. 3,10 (3)' in testa_neri.inner_text(), f'voto provvisorio: {testa_neri.inner_text()}')
+        verifica('provv' in testa_neri.locator('.voto').get_attribute('class'), 'stile provvisorio')
+        pg.locator('.riga').nth(4).locator('button[data-v="7"]').click()
+        verifica('Voto provv. 4,90 (5)' in testa_neri.inner_text(), f'voto aggiornato al tocco: {testa_neri.inner_text()}')
+        pg.click('[data-az=annulla]')
+        verifica('Voto provv. 3,10 (3)' in testa_neri.inner_text(), 'voto aggiornato dopo annulla')
         pg.evaluate('window.scrollTo(0,0)')
         pg.screenshot(path=f'{SHOT}/04_correzione_studente.png')
 
@@ -89,6 +97,18 @@ def main():
         # Raggruppa per esercizio
         pg.select_option('select[data-imp=gruppo]', 'esercizio')
         verifica(pg.locator('.gruppo-testa').count() == 4, 'quattro gruppi esercizio')
+        voti_righe = pg.locator('.voto-riga').all_inner_texts()
+        verifica(any('voto 6,70 (7-)' == v for v in voti_righe), f'voto completo nelle righe: {voti_righe}')
+        verifica(any('voto provv. 3,10 (3)' == v for v in voti_righe), 'voto provvisorio nelle righe')
+        colori = pg.evaluate('''() => [...document.querySelectorAll('.voto-riga')].filter(e => e.textContent)
+            .map(e => [e.classList.contains('provv'), getComputedStyle(e).color])''')
+        c_def = {c for p, c in colori if not p}; c_prov = {c for p, c in colori if p}
+        verifica(c_def and c_prov and not (c_def & c_prov), f'colore voto definitivo diverso dal provvisorio: {colori}')
+        prima = pg.locator('.riga', has_text='Neri').nth(1).locator('.voto-riga').inner_text()
+        pg.locator('.riga', has_text='Neri').nth(0).locator('button[data-v="10"]').click()
+        dopo = pg.locator('.riga', has_text='Neri').nth(1).locator('.voto-riga').inner_text()
+        verifica(prima != dopo and dopo.startswith('voto '), f'voto aggiornato anche nelle altre righe dello studente: {prima} -> {dopo}')
+        pg.click('[data-az=annulla]')
         pg.screenshot(path=f'{SHOT}/05_correzione_esercizio.png')
 
         # Raggruppa per punteggio, poi landscape
@@ -110,6 +130,10 @@ def main():
         # Riepilogo e ordinamento
         pg.click('nav [data-tab=riepilogo]')
         verifica(pg.locator('table.tab tbody tr').count() == 4, 'riepilogo 4 studenti')
+        riga_neri = pg.locator('table.tab tbody tr', has_text='Neri')
+        verifica(riga_neri.locator('td.ipotetico').count() == 2, 'esercizi mancanti come 1 in grigio')
+        verifica('3,10' in riga_neri.locator('td.provv').first.inner_text(), 'voto provvisorio nel riepilogo')
+        verifica(pg.locator('table.tab tbody tr', has_text='Rossi').locator('td.ipotetico').count() == 0, 'nessun 1 grigio se non iniziato')
         pg.click('th[data-col=voto]')
         pg.screenshot(path=f'{SHOT}/08_riepilogo.png')
 
