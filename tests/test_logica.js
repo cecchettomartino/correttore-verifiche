@@ -177,6 +177,22 @@ test('filtro: completi tra le righe visibili', () => {
   assert.ok(c.studenti.includes(mario.id));
 });
 
+test('filtro: solo righe da correggere', () => {
+  const { db, ver } = dbProva();
+  const anna = db.studenti.find(s => s.nome === 'Anna');
+  const mario = db.studenti.find(s => s.nome === 'Mario');
+  L.rigaDi(db, ver, anna).punti = [5, 6, 7];
+  L.rigaDi(db, ver, mario).punti = [8];
+  assert.strictEqual(L.filtroAttivo(ver), false); // crea il filtro vuoto
+  ver.filtro.soloDaCorreggere = true;
+  assert.strictEqual(L.filtroAttivo(ver), true);
+  const v = L.costruisciVista(db, ver, 'studente', 'cognome', 1);
+  assert.deepStrictEqual(Array.from(v.map(g => g.label)), ['Rossi Mario', 'Verdi Luca']);
+  assert.strictEqual(v[0].keys.length, 3);
+  // chi è completo si calcola ignorando "solo da correggere"
+  assert.deepStrictEqual(Array.from(L.completiVisibili(db, ver).studenti), [anna.id]);
+});
+
 test('tipi della verifica con conteggio studenti', () => {
   const { db, ver } = dbProva();
   const t = L.tipiDellaVerifica(db, ver);
@@ -187,10 +203,10 @@ test('migra: filtro normalizzato e conservato', () => {
   const { db, ver } = dbProva();
   ver.filtro = { tipi: ['t_dsa', 'x"y'], studenti: ['abc', 'abc'], esercizi: [1, -1, 99, 'z'] };
   const m = L.migraDb(JSON.parse(JSON.stringify(db)));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(m.verifiche[0].filtro)), { tipi: ['t_dsa'], studenti: ['abc'], esercizi: [1] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(m.verifiche[0].filtro)), { tipi: ['t_dsa'], studenti: ['abc'], esercizi: [1], soloDaCorreggere: false });
   delete ver.filtro;
   const m2 = L.migraDb(JSON.parse(JSON.stringify(db)));
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(m2.verifiche[0].filtro)), { tipi: [], studenti: [], esercizi: [] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(m2.verifiche[0].filtro)), { tipi: [], studenti: [], esercizi: [], soloDaCorreggere: false });
 });
 
 test('punteggi fuori range ignorati', () => {
