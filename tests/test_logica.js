@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, testoVotoParziale, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -141,6 +141,56 @@ test('voto provvisorio: assente senza voto', () => {
   r.punti = [7];
   r.assente = true;
   assert.strictEqual(L.statoStudente(db, ver, mario).votoParziale, null);
+});
+
+test('filtro: tipi, studenti ed esercizi nascosti', () => {
+  const { db, ver } = dbProva();
+  assert.strictEqual(L.filtroAttivo(ver), false);
+  L.alternaFiltro(ver, 'tipi', 't_norm', true);
+  let v = L.costruisciVista(db, ver, 'studente', 'cognome', 1);
+  assert.deepStrictEqual(Array.from(v.map(g => g.label)), ['Bianchi Anna', 'Verdi Luca']);
+  L.alternaFiltro(ver, 'esercizi', 2, true);
+  v = L.costruisciVista(db, ver, 'studente', 'cognome', 1);
+  assert.strictEqual(v[0].keys.length, 2);
+  const anna = db.studenti.find(s => s.nome === 'Anna');
+  L.alternaFiltro(ver, 'studenti', anna.id, true);
+  L.alternaFiltro(ver, 'studenti', anna.id, true); // nessun doppione
+  assert.strictEqual(ver.filtro.studenti.length, 1);
+  assert.strictEqual(L.costruisciVista(db, ver, 'studente', 'cognome', 1).length, 1);
+  L.alternaFiltro(ver, 'tipi', 't_norm', false);
+  assert.strictEqual(L.filtroAttivo(ver), true);
+  // l'avanzamento totale non dipende dal filtro
+  assert.strictEqual(L.avanzamento(db, ver).totale, 10);
+});
+
+test('filtro: completi tra le righe visibili', () => {
+  const { db, ver } = dbProva();
+  const anna = db.studenti.find(s => s.nome === 'Anna');
+  const mario = db.studenti.find(s => s.nome === 'Mario');
+  L.rigaDi(db, ver, anna).punti = [5, 6, 7];
+  L.rigaDi(db, ver, mario).punti = [8, 8, 8];
+  let c = L.completiVisibili(db, ver);
+  assert.deepStrictEqual(Array.from(c.studenti), [anna.id]);
+  assert.deepStrictEqual(Array.from(c.esercizi), []);
+  L.alternaFiltro(ver, 'esercizi', 3, true); // Es.4 nascosto: Mario diventa completo
+  c = L.completiVisibili(db, ver);
+  assert.ok(c.studenti.includes(mario.id));
+});
+
+test('tipi della verifica con conteggio studenti', () => {
+  const { db, ver } = dbProva();
+  const t = L.tipiDellaVerifica(db, ver);
+  assert.deepStrictEqual(Array.from(t.map(x => x.nome + ':' + x.studenti)), ['Normale:1', 'DSA:2']);
+});
+
+test('migra: filtro normalizzato e conservato', () => {
+  const { db, ver } = dbProva();
+  ver.filtro = { tipi: ['t_dsa', 'x"y'], studenti: ['abc', 'abc'], esercizi: [1, -1, 99, 'z'] };
+  const m = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(m.verifiche[0].filtro)), { tipi: ['t_dsa'], studenti: ['abc'], esercizi: [1] });
+  delete ver.filtro;
+  const m2 = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(m2.verifiche[0].filtro)), { tipi: [], studenti: [], esercizi: [] });
 });
 
 test('punteggi fuori range ignorati', () => {

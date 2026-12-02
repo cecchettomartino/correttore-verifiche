@@ -139,6 +139,46 @@ def main():
         pg.click('.modale [data-az=chiudi]')
         verifica(pg.locator('.riga').count() == 10, f'assente escluso: {pg.locator(".riga").count()}')
 
+        # Filtri: solo DSA, nascondi completati, ripristino, persistenza
+        pg.locator('input[data-filtro-tipo=t_norm]').uncheck()
+        verifica(pg.locator('.riga').count() == 6, f'solo DSA: {pg.locator(".riga").count()}')
+        verifica('in vista 4/6' in pg.inner_text('#av-testo'), f'avanzamento in vista: {pg.inner_text("#av-testo")}')
+        pg.click('[data-az=nascondi-completati]')
+        verifica(pg.locator('.riga').count() == 3, 'completati nascosti')
+        verifica(pg.locator('[data-az=mostra-st]', has_text='Bianchi').count() == 1, 'chip studente nascosto')
+        pg.screenshot(path=f'{SHOT}/10_filtri.png')
+        pg.reload()
+        verifica(pg.locator('.riga').count() == 3, 'filtri conservati dopo ricarica')
+        pg.click('[data-az=mostra-st]')
+        verifica(pg.locator('.riga').count() == 6, 'studente di nuovo visibile')
+        pg.locator('input[data-filtro-tipo=t_norm]').check()
+        verifica(pg.locator('.riga').count() == 10, 'tutti i tipi di nuovo visibili')
+        pg.locator('.gruppo-testa', has_text='Rossi Mario').locator('[data-az=nascondi-gruppo]').click()
+        verifica(pg.locator('.riga').count() == 6, 'studente nascosto dall\'intestazione')
+        pg.click('[data-az=mostra-tutti]')
+        verifica(pg.locator('.riga').count() == 10, 'mostra tutti')
+        pg.select_option('select[data-imp=gruppo]', 'esercizio')
+        pg.locator('.gruppo-testa', has_text='Esercizio 4').locator('[data-az=nascondi-gruppo]').click()
+        verifica(pg.locator('.riga').count() == 9, 'esercizio nascosto')
+        verifica(pg.locator('[data-az=mostra-es]', has_text='Es. 4').count() == 1, 'chip esercizio nascosto')
+        pg.click('[data-az=mostra-es]')
+        verifica(pg.locator('.riga').count() == 10, 'esercizio di nuovo visibile')
+        # Unico tipo presente nascosto dall'intestazione: il chip deve restare per poterlo mostrare
+        pg.click('[data-az=partecipanti]')
+        pg.locator('.modale .elenco-st', has_text='Rossi').locator('input[data-campo=assente]').check()
+        pg.click('.modale [data-az=chiudi]')
+        pg.select_option('select[data-imp=gruppo]', 'tipo')
+        pg.locator('.gruppo-testa').first.locator('[data-az=nascondi-gruppo]').click()
+        verifica(pg.locator('.riga').count() == 0, 'unico tipo nascosto')
+        verifica(pg.locator('input[data-filtro-tipo]').count() == 1, 'chip del tipo nascosto ancora presente')
+        pg.locator('input[data-filtro-tipo]').click()  # il chip poi sparisce: un solo tipo, non nascosto
+        verifica(pg.locator('.riga').count() == 6, 'unico tipo di nuovo visibile')
+        pg.click('[data-az=partecipanti]')
+        pg.locator('.modale .elenco-st', has_text='Rossi').locator('input[data-campo=assente]').uncheck()
+        pg.click('.modale [data-az=chiudi]')
+        verifica(pg.locator('.riga').count() == 10, 'Rossi di nuovo presente')
+        pg.select_option('select[data-imp=gruppo]', 'studente')
+
         # Riepilogo e ordinamento
         pg.click('nav [data-tab=riepilogo]')
         verifica(pg.locator('table.tab tbody tr').count() == 4, 'riepilogo 4 studenti')
@@ -182,6 +222,15 @@ def main():
         pg.click('.modale [data-az=salva]')
         pg.click('nav [data-tab=correzione]')
         verifica(pg.is_disabled('#btn-annulla'), 'annulla vuoto sulla nuova verifica')
+
+        # Cambio verifica direttamente dalla scheda Correzione
+        opzioni_ver = pg.locator('select[data-imp=verifica] option')
+        verifica(opzioni_ver.count() == 2, 'due verifiche nel selettore')
+        valore = pg.locator('select[data-imp=verifica] option', has_text='Equazioni').get_attribute('value')
+        pg.select_option('select[data-imp=verifica]', valore)
+        verifica('Equazioni' in pg.inner_text('#verifica-corrente'), 'verifica cambiata')
+        verifica(pg.locator('.riga').count() == 10, 'righe della verifica scelta')
+        verifica(pg.is_disabled('#btn-annulla'), 'annulla svuotato al cambio verifica')
 
         # Ripristino da file ostile: rifiutato, nessuno script eseguito, dati intatti
         pg.click('nav [data-tab=impostazioni]')

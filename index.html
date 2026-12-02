@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.2.0
+  Correttore Verifiche — versione 1.3.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -101,6 +101,15 @@ label.campo > *{color:var(--ink)}
 .gruppo-testa .cont{font-weight:400;color:var(--muted);font-size:14px}
 .gruppo-testa .voto{margin-left:auto;font-size:14px;font-weight:600;color:var(--accent)}
 .gruppo-testa .voto.provv{color:var(--muted);font-weight:500}
+.gruppo-testa .nascondi{margin-left:8px;font-weight:400;min-height:34px;padding:4px 10px}
+.scelta-ver{margin-top:10px}
+.scelta-ver select{width:100%;font-weight:600}
+.filtri{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.filtri .nascosti{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;
+  padding:6px 12px;background:#fff;min-height:40px;font-size:14px}
+.chip input{width:20px;height:20px;margin:0}
+.chip.off{opacity:.55}
 .riga .info .sec.voto-riga{color:var(--accent);font-weight:600}
 .riga .info .sec.voto-riga.provv{color:var(--muted);font-weight:500}
 table.tab td.ipotetico{color:#adb5b0}
@@ -187,7 +196,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.2.0';
+const VERSIONE = '1.3.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -295,7 +304,20 @@ function normalizzaVerifica(v) {
     const r = v.righe[id];
     if (eOggetto(r)) righe[id] = { tipo: comeTesto(r.tipo), assente: !!r.assente, punti: Array.isArray(r.punti) ? r.punti : [] };
   });
-  return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe };
+  return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
+    filtro: normalizzaFiltro(v.filtro) };
+}
+
+/* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
+function nuovoFiltro() { return { tipi: [], studenti: [], esercizi: [] }; }
+
+function normalizzaFiltro(f) {
+  const out = nuovoFiltro();
+  if (!eOggetto(f)) return out;
+  if (Array.isArray(f.tipi)) out.tipi = [...new Set(f.tipi.filter(idValido))];
+  if (Array.isArray(f.studenti)) out.studenti = [...new Set(f.studenti.filter(idValido))];
+  if (Array.isArray(f.esercizi)) out.esercizi = [...new Set(f.esercizi.filter(k => Number.isInteger(k) && k >= 0 && k < MAX_ESERCIZI))];
+  return out;
 }
 
 function normalizzaUi(o) {
@@ -480,9 +502,54 @@ function confrontaRighe(db, a, b, ordine, dir) {
     || confrontaStudenti(a.st, b.st) || a.k - b.k;
 }
 
+function filtroDi(ver) {
+  if (!ver.filtro || !Array.isArray(ver.filtro.tipi)) ver.filtro = normalizzaFiltro(ver.filtro);
+  return ver.filtro;
+}
+
+function rigaVisibile(ver, r) {
+  const f = filtroDi(ver);
+  return !f.tipi.includes(r.tipo) && !f.studenti.includes(r.st.id) && !f.esercizi.includes(r.k);
+}
+
+function filtroAttivo(ver) {
+  const f = filtroDi(ver);
+  return f.tipi.length + f.studenti.length + f.esercizi.length > 0;
+}
+
+/* Inserisce o toglie un valore da una lista del filtro. */
+function alternaFiltro(ver, campo, valore, nascondi) {
+  const f = filtroDi(ver);
+  const i = f[campo].indexOf(valore);
+  if (nascondi && i < 0) f[campo].push(valore);
+  if (!nascondi && i >= 0) f[campo].splice(i, 1);
+}
+
+/* Tipi con almeno un esercizio nella verifica e quanti studenti (non assenti) li fanno. */
+function tipiDellaVerifica(db, ver) {
+  const conteggi = new Map();
+  studentiDiClasse(db, ver.classe).forEach(st => {
+    const r = rigaDi(db, ver, st);
+    if (!r.assente && nEsercizi(ver, r.tipo) > 0) conteggi.set(r.tipo, (conteggi.get(r.tipo) || 0) + 1);
+  });
+  return db.tipi.filter(t => conteggi.has(t.id)).map(t => ({ id: t.id, nome: t.nome, studenti: conteggi.get(t.id) }));
+}
+
+/* Studenti ed esercizi completamente corretti tra le righe visibili. */
+function completiVisibili(db, ver) {
+  const perSt = new Map(), perEs = new Map();
+  righeCorrezione(db, ver).filter(r => rigaVisibile(ver, r)).forEach(r => {
+    const fatto = r.punto !== null;
+    perSt.set(r.st.id, (perSt.get(r.st.id) ?? true) && fatto);
+    perEs.set(r.k, (perEs.get(r.k) ?? true) && fatto);
+  });
+  const veri = m => [...m].filter(([, v]) => v).map(([k]) => k);
+  return { studenti: veri(perSt), esercizi: veri(perEs) };
+}
+
 /* Costruisce la vista: gruppi ordinati, ciascuno con le chiavi delle righe in ordine. */
 function costruisciVista(db, ver, gruppo, ordine, dir) {
-  const righe = righeCorrezione(db, ver);
+  const righe = righeCorrezione(db, ver).filter(r => rigaVisibile(ver, r));
   const mappa = new Map();
   righe.forEach(row => {
     const g = infoGruppo(db, row, gruppo);
@@ -809,7 +876,7 @@ function salvaEditorVerifica(velo, ver) {
     if (ver.classe !== dati.classe && Object.keys(ver.righe).length && !confirm('Cambiando classe i punteggi già inseriti non saranno visibili. Continuare?')) return false;
     Object.assign(ver, dati);
   } else {
-    ver = Object.assign({ id: uid(), righe: {} }, dati);
+    ver = Object.assign({ id: uid(), righe: {}, filtro: nuovoFiltro() }, dati);
     db.verifiche.push(ver);
     db.ui.verificaId = ver.id;
     stato.annulla = [];
@@ -857,12 +924,43 @@ function renderCorrezione(el) {
   const senza = studentiSenzaEsercizi(db, ver);
   const avviso = senza.length ? '<div class="avviso">' + senza.length + ' studente/i con un tipo di verifica senza esercizi (' +
     senza.map(s => esc(s.cognome)).join(', ') + '). Controlla in <b>👥 Studenti</b>.</div>' : '';
-  const corpo = vista.gruppi.length ? vista.gruppi.map(htmlGruppo).join('') :
-    '<div class="vuoto">Nessuna riga da correggere.</div>';
-  el.innerHTML = htmlStrumenti() + avviso + '<div id="elenco">' + corpo + '</div>';
+  const vuoto = filtroAttivo(ver) ? 'Nessuna riga da mostrare con i filtri attuali.' : 'Nessuna riga da correggere.';
+  const corpo = vista.gruppi.length ? vista.gruppi.map(htmlGruppo).join('') : '<div class="vuoto">' + vuoto + '</div>';
+  el.innerHTML = htmlSceltaVerifica(ver) + htmlFiltri(ver) + htmlStrumenti() + avviso + '<div id="elenco">' + corpo + '</div>';
   el.onclick = gestisciClickCorrezione;
   el.onchange = gestisciChangeCorrezione;
   aggiornaContatori();
+}
+
+function htmlSceltaVerifica(ver) {
+  const lista = [...db.verifiche].sort((a, b) => (b.data || '').localeCompare(a.data || '') || COLL.compare(a.classe, b.classe));
+  return '<div class="scelta-ver"><select data-imp="verifica" aria-label="Verifica">' +
+    opzioni(lista.map(v => [v.id, nomeVerifica(v)]), ver.id) + '</select></div>';
+}
+
+function htmlFiltri(ver) {
+  const f = filtroDi(ver);
+  const tipi = tipiDellaVerifica(db, ver);
+  let html = '<div class="filtri">';
+  /* Anche con un solo tipo, se è nascosto il chip resta: altrimenti non si potrebbe più mostrarlo. */
+  if (tipi.length > 1 || tipi.some(t => f.tipi.includes(t.id))) {
+    html += '<span class="muted piccolo">Mostra:</span>' + tipi.map(t => {
+      const on = !f.tipi.includes(t.id);
+      return '<label class="chip' + (on ? '' : ' off') + '"><input type="checkbox" data-filtro-tipo="' + esc(t.id) + '"' + (on ? ' checked' : '') + '>' +
+        esc(t.nome) + ' <span class="muted">(' + t.studenti + ')</span></label>';
+    }).join('');
+  }
+  html += '<button class="btn piccolo" data-az="nascondi-completati">🙈 Nascondi completati</button>';
+  const chips = f.studenti.map(id => {
+    const st = trovaStudente(db, id);
+    return st ? '<button class="chip" data-az="mostra-st" data-id="' + esc(id) + '">' + esc(st.cognome + ' ' + st.nome) + ' ✕</button>' : '';
+  }).join('') + [...f.esercizi].sort((a, b) => a - b).map(k =>
+    '<button class="chip" data-az="mostra-es" data-k="' + k + '">Es. ' + (k + 1) + ' ✕</button>').join('');
+  if (chips) {
+    html += '<div class="nascosti"><span class="muted piccolo">Nascosti (tocca per mostrare):</span>' + chips +
+      '<button class="btn piccolo tenue" data-az="mostra-tutti">Mostra tutti</button></div>';
+  }
+  return html + '</div>';
 }
 
 function htmlStrumenti() {
@@ -883,8 +981,13 @@ function htmlStrumenti() {
 function htmlGruppo(g) {
   const testa = db.ui.gruppo === 'nessuno' ? '' :
     '<div class="gruppo-testa" data-g="' + esc(g.id) + '"><span>' + esc(g.label) + '</span>' +
-    '<span class="cont"></span><span class="voto"></span></div>';
+    '<span class="cont"></span><span class="voto"></span>' + htmlBottoneNascondi(g) + '</div>';
   return testa + g.keys.map(htmlRiga).join('');
+}
+
+function htmlBottoneNascondi(g) {
+  const ok = ['studente', 'esercizio', 'tipo'].includes(db.ui.gruppo);
+  return ok ? '<button class="btn piccolo nascondi" data-az="nascondi-gruppo" data-g="' + esc(g.id) + '" title="Nascondi">🙈</button>' : '';
 }
 
 function datiRiga(key) {
@@ -943,7 +1046,7 @@ function aggiornaContatori() {
   aggiornaVotiRighe(ver);
   const a = avanzamento(db, ver);
   const t = $('#av-testo'), b = $('#av-barra');
-  if (t) t.textContent = 'Corretti ' + a.fatti + '/' + a.totale;
+  if (t) t.textContent = 'Corretti ' + a.fatti + '/' + a.totale + testoInVista(ver);
   if (b) b.style.width = (a.totale ? 100 * a.fatti / a.totale : 0) + '%';
   const ba = $('#btn-annulla');
   if (ba) ba.disabled = !stato.annulla.length;
@@ -951,6 +1054,13 @@ function aggiornaContatori() {
   if (bp) bp.disabled = !stato.ripeti.length;
   const br = $('#btn-riordina');
   if (br) br.classList.toggle('evidenzia', stato.vistaVecchia);
+}
+
+function testoInVista(ver) {
+  if (!filtroAttivo(ver) || !stato.vista) return '';
+  const keys = stato.vista.gruppi.flatMap(g => g.keys);
+  const fatti = keys.filter(k => { const d = datiRiga(k); return d && d.punto !== null; }).length;
+  return ' · in vista ' + fatti + '/' + keys.length;
 }
 
 function studenteCompleto(ver, stId) {
@@ -985,13 +1095,18 @@ function gestisciClickCorrezione(e) {
   const btnPunto = e.target.closest('.pulsanti button[data-v]');
   if (btnPunto) { premiPunteggio(btnPunto.closest('.riga').dataset.key, parseInt(btnPunto.dataset.v, 10)); return; }
   const b = e.target.closest('[data-az]');
-  if (b) { azioneCorrezione(b.dataset.az); return; }
+  if (b) { azioneCorrezione(b.dataset.az, b); return; }
   const riga = e.target.closest('.riga');
   if (riga) impostaFocus(riga.dataset.key, false);
 }
 
-function azioneCorrezione(az) {
+function azioneCorrezione(az, el) {
   switch (az) {
+    case 'nascondi-gruppo': nascondiGruppo(el.dataset.g); break;
+    case 'nascondi-completati': nascondiCompletati(); break;
+    case 'mostra-st': cambiaFiltro('studenti', el.dataset.id, false); break;
+    case 'mostra-es': cambiaFiltro('esercizi', parseInt(el.dataset.k, 10), false); break;
+    case 'mostra-tutti': mostraTutti(); break;
     case 'dir': db.ui.dir = -db.ui.dir; ricostruisciVista(); break;
     case 'riordina': ricostruisciVista(); break;
     case 'annulla': annullaUltima(); break;
@@ -1002,10 +1117,60 @@ function azioneCorrezione(az) {
 }
 
 function gestisciChangeCorrezione(e) {
+  if (e.target.dataset.filtroTipo) { cambiaFiltro('tipi', e.target.dataset.filtroTipo, !e.target.checked); return; }
   const imp = e.target.dataset.imp;
   if (!imp) return;
+  if (imp === 'verifica') { cambiaVerifica(e.target.value); return; }
   if (imp === 'avanza') { db.ui.avanza = e.target.checked; salva(); return; }
   db.ui[imp] = e.target.value;
+  ricostruisciVista();
+}
+
+function cambiaVerifica(id) {
+  if (!trovaVerifica(db, id)) return;
+  db.ui.verificaId = id;
+  stato.vista = null;
+  stato.focusKey = null;
+  stato.annulla = [];
+  stato.ripeti = [];
+  salva();
+  render();
+  window.scrollTo(0, 0);
+}
+
+function cambiaFiltro(campo, valore, nascondi) {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  alternaFiltro(ver, campo, valore, nascondi);
+  ricostruisciVista();
+}
+
+function nascondiGruppo(gid) {
+  const [tipo, val] = [gid.slice(0, 1), gid.slice(2)];
+  if (tipo === 's') cambiaFiltro('studenti', val, true);
+  else if (tipo === 'e') cambiaFiltro('esercizi', parseInt(val, 10), true);
+  else if (tipo === 't') cambiaFiltro('tipi', val, true);
+}
+
+function nascondiCompletati() {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  const c = completiVisibili(db, ver);
+  const perEsercizio = db.ui.gruppo === 'esercizio';
+  const lista = perEsercizio ? c.esercizi : c.studenti;
+  if (!lista.length) { toast(perEsercizio ? 'Nessun esercizio completato' : 'Nessuno studente completato'); return; }
+  lista.forEach(v => alternaFiltro(ver, perEsercizio ? 'esercizi' : 'studenti', v, true));
+  const n = lista.length;
+  toast(n === 1 ? (perEsercizio ? 'Nascosto 1 esercizio' : 'Nascosto 1 studente') : 'Nascosti ' + n + (perEsercizio ? ' esercizi' : ' studenti'));
+  ricostruisciVista();
+}
+
+function mostraTutti() {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  const f = filtroDi(ver);
+  f.studenti = [];
+  f.esercizi = [];
   ricostruisciVista();
 }
 
