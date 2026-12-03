@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.4.0
+  Correttore Verifiche — versione 1.4.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -199,7 +199,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.4.0';
+const VERSIONE = '1.4.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -471,6 +471,7 @@ function statoStudente(db, ver, st) {
   const mancanti = n - fatti.length;
   return { riga: r, n, punti, corretti: fatti.length, totale, completo,
     voto: completo ? calcolaVoto(totale, n) : null,
+    totaleParziale: fatti.length ? totale + mancanti * VALORE_MANCANTE : null,
     votoParziale: fatti.length ? calcolaVoto(totale + mancanti * VALORE_MANCANTE, n) : null };
 }
 
@@ -1117,7 +1118,7 @@ function testoVotoStudente(ver, stId) {
   if (!st) return '';
   const s = statoStudente(db, ver, st);
   if (!s.corretti) return '';
-  return 'Tot ' + s.totale + ' · Voto ' + testoVotoParziale(s);
+  return 'Tot ' + s.totaleParziale + ' · Voto ' + testoVotoParziale(s);
 }
 
 function gestisciClickCorrezione(e) {
@@ -1328,7 +1329,7 @@ function righeRiepilogo(ver) {
 function valoreColonna(x, col) {
   if (col === 'nome') return null;
   if (col === 'tipo') return indiceTipo(db, x.s.riga.tipo);
-  if (col === 'tot') return x.s.corretti ? x.s.totale : -1;
+  if (col === 'tot') return x.s.totaleParziale == null ? -1 : x.s.totaleParziale;
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   const k = parseInt(col.slice(1), 10);
   return x.s.punti[k] == null ? -1 : x.s.punti[k];
@@ -1367,7 +1368,7 @@ function renderRiepilogo(el) {
     '<td>' + formatta2(media) + '</td><td>' + votoQuarti(media) + '</td></tr>';
   el.innerHTML = '<div class="card"><h2>Riepilogo · ' + esc(nomeVerifica(ver)) + '</h2>' +
     '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare. Gli esercizi non ancora corretti contano come ' +
-    VALORE_MANCANTE + ' (in grigio) e il voto resta provvisorio finché non sono tutti corretti.</p>' +
+    VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti.</p>' +
     '<div class="tab-scroll"><table class="tab"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div></div>';
   el.onclick = e => {
@@ -1394,7 +1395,7 @@ function htmlRigaRiepilogo(x, m) {
   }
   const provv = s.completo ? '' : ' class="provv"';
   return '<tr>' + nome + '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>' + celle +
-    '<td>' + (s.corretti ? s.totale : '') + '</td><td' + provv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
+    '<td' + provv + '>' + (s.totaleParziale == null ? '' : s.totaleParziale) + '</td><td' + provv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
     '<td' + provv + '>' + votoQuarti(s.votoParziale) + '</td></tr>';
 }
 

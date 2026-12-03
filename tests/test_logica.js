@@ -126,6 +126,8 @@ test('voto provvisorio: mancanti contano 1', () => {
   s = L.statoStudente(db, ver, mario);
   // (7+6+8+1) = 22 → 0,9 × 22/4 + 1 = 5,95
   assert.strictEqual(L.formatta2(s.votoParziale), '5,95');
+  assert.strictEqual(s.totaleParziale, 22);
+  assert.strictEqual(s.totale, 21);
   assert.strictEqual(s.voto, null);
   assert.strictEqual(L.testoVotoParziale(s), 'provv. 5,95 (6)');
   r.punti[3] = 5;
