@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.4.1**
+Versione corrente: **1.5.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -69,7 +69,7 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
    - **🙈 Nascondi completati** nasconde gli studenti già corretti del tutto (con i gruppi per esercizio, gli esercizi completati). Il pulsante 🙈 su un'intestazione nasconde quello studente, esercizio o tipo. I nascosti compaiono in una riga di etichette: toccane una per farla ricomparire, oppure *Mostra tutti*. I filtri sono salvati per ogni verifica e non cambiano riepilogo né esportazione.
    - L'ordine resta fermo mentre correggi (le righe non "saltano"). Quando raggruppi o ordini per punteggio, **↻ Riordina** si evidenzia: toccalo per aggiornare.
    - Il **voto si aggiorna a ogni tocco**: nell'intestazione dello studente (gruppi per studente) o sotto il nome in ogni riga (altri gruppi). Finché mancano esercizi è scritto "provv." in grigio e conta i mancanti come 1.
-5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; gli esercizi non ancora corretti compaiono come **1 in grigio chiaro** e contano anche nel **totale**; totale e voto restano in grigio corsivo finché sono provvisori. La media considera solo i voti completi. Tocca un'intestazione per ordinare.
+5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; gli esercizi non ancora corretti compaiono come **1 in grigio chiaro** e contano anche nel **totale**; totale e voto restano in grigio corsivo finché sono provvisori. Le celle di voto e voto a quarti sono colorate per fascia: ogni voto prende il colore del suo intero, fino al "meno" del successivo (5 … 6- giallo, 6 … 7- verde chiarissimo, e così via; sotto il 5 rossi). La media considera solo i voti completi. Tocca un'intestazione per ordinare.
 6. **Esporta** (il voto viene esportato solo quando lo studente è corretto del tutto): formato largo (una riga per studente) o lungo (una riga per esercizio) → *Copia* → incolla nella cella A1 di un foglio Google.
 
 Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più intenso salendo).
@@ -87,6 +87,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.5.0** — 03/12/2026 — Riepilogo: voti (anche provvisori e media) colorati con le stesse gradazioni dei punteggi, per fasce dal voto intero al "meno" del successivo.
 - **1.4.1** — 03/12/2026 — Il totale (Riepilogo e intestazioni in Correzione) conta già 1 punto per ogni esercizio non corretto, coerente con il voto provvisorio. L'esportazione resta sui punti reali.
 - **1.4.0** — 02/12/2026 — In Correzione: spunte per mostrare/nascondere ogni esercizio e interruttore "Nascondi righe già corrette". Basta riaprire l'app due volte; i dati restano.
 - **1.3.0** — 02/12/2026 — In Correzione: cambio verifica dal menu in alto, filtro per tipo di verifica, possibilità di nascondere studenti/esercizi/tipi (anche tutti i completati) con ripristino. Basta riaprire l'app due volte; i dati restano.

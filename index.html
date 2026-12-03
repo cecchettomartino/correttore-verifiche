@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.4.1
+  Correttore Verifiche — versione 1.5.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -199,7 +199,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.4.1';
+const VERSIONE = '1.5.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -458,6 +458,13 @@ function votoQuarti(v) {
   if (fraz === 0.25) return intero + '+';
   if (fraz === 0.5) return intero + '½';
   return (intero + 1) + '-';
+}
+
+/* Fascia di colore di un voto: dal voto intero fino al successivo "meno" (6 … 7- → 6; 5 … 6- → 5). */
+function fasciaVoto(v) {
+  if (v == null) return null;
+  const q = Math.round(v * 4 + 1e-9) / 4;
+  return Math.min(10, Math.max(1, Math.floor(q)));
 }
 
 function statoStudente(db, ver, st) {
@@ -1365,7 +1372,7 @@ function renderRiepilogo(el) {
   const completi = righe.filter(x => x.s.completo);
   const media = completi.length ? completi.reduce((a, x) => a + x.s.voto, 0) / completi.length : null;
   const piede = '<tr><td class="nome" colspan="' + (m + 3) + '">Media voti (' + completi.length + ' completi)</td>' +
-    '<td>' + formatta2(media) + '</td><td>' + votoQuarti(media) + '</td></tr>';
+    '<td' + classeCellaVoto(media, false) + '>' + formatta2(media) + '</td><td' + classeCellaVoto(media, false) + '>' + votoQuarti(media) + '</td></tr>';
   el.innerHTML = '<div class="card"><h2>Riepilogo · ' + esc(nomeVerifica(ver)) + '</h2>' +
     '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare. Gli esercizi non ancora corretti contano come ' +
     VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti.</p>' +
@@ -1394,9 +1401,17 @@ function htmlRigaRiepilogo(x, m) {
     else celle += '<td></td>';
   }
   const provv = s.completo ? '' : ' class="provv"';
+  const cv = classeCellaVoto(s.votoParziale, !s.completo);
   return '<tr>' + nome + '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>' + celle +
-    '<td' + provv + '>' + (s.totaleParziale == null ? '' : s.totaleParziale) + '</td><td' + provv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
-    '<td' + provv + '>' + votoQuarti(s.votoParziale) + '</td></tr>';
+    '<td' + provv + '>' + (s.totaleParziale == null ? '' : s.totaleParziale) + '</td><td' + cv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
+    '<td' + cv + '>' + votoQuarti(s.votoParziale) + '</td></tr>';
+}
+
+/* Attributo class per le celle del voto: colore della fascia + stile provvisorio. */
+function classeCellaVoto(v, provvisorio) {
+  const f = fasciaVoto(v);
+  const cls = (f ? 'cella-p s' + f : '') + (provvisorio ? ' provv' : '');
+  return cls.trim() ? ' class="' + cls.trim() + '"' : '';
 }
 
 /* ---------- 5.4 Esporta ---------- */

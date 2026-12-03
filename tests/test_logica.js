@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -98,6 +98,13 @@ test('voto a quarti', () => {
     [5.75, '6-'], [5.25, '5+'], [1.9, '2'], [10, '10'], [9.8, '10-'], [4.4, '4½']];
   casi.forEach(([v, atteso]) => assert.strictEqual(L.votoQuarti(v), atteso, v + ' → ' + L.votoQuarti(v)));
   assert.strictEqual(L.votoQuarti(null), '');
+});
+
+test('fascia di colore del voto (dal voto al successivo meno)', () => {
+  const casi = [[5, 5], [5.25, 5], [5.5, 5], [5.75, 5], [5.8, 5], [5.9, 6], [6, 6], [6.74, 6], [6.75, 6], [6.88, 7],
+    [4.3, 4], [1.9, 2], [10, 10], [9.8, 9]];
+  casi.forEach(([v, f]) => assert.strictEqual(L.fasciaVoto(v), f, v + ' → ' + L.fasciaVoto(v)));
+  assert.strictEqual(L.fasciaVoto(null), null);
 });
 
 test('stato studente: voto solo se completo', () => {
