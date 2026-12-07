@@ -322,6 +322,28 @@ def main():
         pg.screenshot(path=f'{SHOT}/12_riepilogo_orizzontale.png')
         pg.set_viewport_size({'width': 800, 'height': 1280})
 
+        # 1.7.0 — Media complessiva anche nella scheda Correzione
+        pg.click('nav [data-tab=correzione]')
+        pg.select_option('select[data-imp=gruppo]', 'studente')
+        media_r = pg.locator('.gruppo-testa', has_text='Rossi Mario').locator('.media')
+        verifica('media 10,00' in media_r.inner_text(), 'media nell\'intestazione dello studente')
+        verifica('provv' not in (media_r.get_attribute('class') or ''), 'media non grigia con tutto completo')
+        media_b = pg.locator('.gruppo-testa', has_text='Bianchi Anna').locator('.media')
+        verifica('media' in media_b.inner_text() and 'provv' in media_b.get_attribute('class'), 'media grigia: altra verifica incompleta')
+        verifica(pg.locator('.gruppo-testa', has_text='Verdi').count() == 0 or pg.locator('.gruppo-testa', has_text='Verdi').locator('.media').inner_text() == '',
+                 'assente senza media')
+        pg.screenshot(path=f'{SHOT}/13_correzione_media.png')
+        pg.select_option('select[data-imp=gruppo]', 'esercizio')
+        verifica('media' in pg.locator('.riga', has_text='Rossi').first.locator('.voto-riga').inner_text(), 'media sotto il nome nelle righe')
+        pg.screenshot(path=f'{SHOT}/14_correzione_media_righe.png')
+        # la media si aggiorna al tocco: tolgo un punteggio a Rossi (10 → cancellato) e la media diventa provvisoria
+        riga = pg.locator('.riga', has_text='Rossi').first
+        testo_prima = riga.locator('.voto-riga').inner_text()
+        riga.locator('button[data-v="10"]').click()
+        verifica(riga.locator('.voto-riga').inner_text() != testo_prima, 'media e voto cambiano al tocco')
+        verifica('provv' in riga.locator('.voto-riga .m').get_attribute('class'), 'media grigia dopo aver tolto un punteggio')
+        pg.select_option('select[data-imp=gruppo]', 'studente')
+
         # Ripristino da file ostile: rifiutato, nessuno script eseguito, dati intatti
         pg.click('nav [data-tab=impostazioni]')
         n_prima = pg.locator('.elenco-st[data-st]').count()
