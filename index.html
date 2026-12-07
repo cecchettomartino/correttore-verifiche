@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.5.0
+  Correttore Verifiche — versione 1.6.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -27,6 +27,7 @@
   --b-rosso:#c46d66; --b-giallo:#c3a240; --b-verde:#5f9a52;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-tap-highlight-color:transparent}
@@ -151,9 +152,23 @@ table.tab th{background:#f0f3ef;font-weight:600;position:sticky;top:0;user-selec
 table.tab th[data-col]{cursor:pointer}
 table.tab th .freccia{color:var(--accent);font-size:12px}
 table.tab td.nome,table.tab th.nome{text-align:left}
+table.tab td.nome,table.tab th.nome{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line)}
+table.tab th.nome{background:#f0f3ef}
+table.tab td.media,table.tab th.media{position:sticky;right:0;z-index:2;background:#fff;box-shadow:-1px 0 0 var(--line)}
+table.tab th.media{background:#f0f3ef}
+table.tab tfoot td.nome{background:#f7f8f6}
 table.tab td.cella-p{background:var(--c)}
+table.tab .sub{display:block;font-size:11px;font-weight:400;line-height:1.1;color:var(--muted)}
+table.tab td.provv .sub{color:#a3aca6}
+table.tab th.altra{min-width:58px}
+table.tab td.muted{color:#b3bab5}
 table.tab tr.assente td{color:#999}
 table.tab tfoot td{font-weight:600;background:#f7f8f6}
+.rapporto{margin-top:10px;font-size:14px}
+.rapporto p{margin:4px 0}
+.rapporto .ok{color:var(--b-verde)}
+.rapporto .att{color:var(--warn)}
+.rapporto .elenco{font-size:13px;color:var(--muted);margin:0 0 4px 12px}
 
 /* Elenchi impostazioni */
 .elenco-st{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -199,7 +214,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.5.0';
+const VERSIONE = '1.6.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -625,6 +640,137 @@ function esportaLungo(db, ver) {
   return righe.join('\n');
 }
 
+/* ---------- Altre verifiche della classe e media complessiva (1.6.0) ---------- */
+
+/* Verifiche della stessa classe diverse da `ver`, in ordine di data (a parità, di inserimento). */
+function altreVerifiche(db, ver) {
+  return db.verifiche.map((v, i) => ({ v, i }))
+    .filter(x => x.v !== ver && x.v.classe === ver.classe)
+    .sort((a, b) => (a.v.data || '').localeCompare(b.v.data || '') || a.i - b.i)
+    .map(x => x.v);
+}
+
+/* Stato dello studente in un'altra verifica, senza creare righe mancanti (nessun effetto collaterale). */
+function statoInAltra(db, v, st) {
+  return v.righe[st.id] ? statoStudente(db, v, st) : null;
+}
+
+/* Media dei voti dello studente su tutte le verifiche della classe: `ver` (quella in correzione) conta col
+   voto provvisorio. `provvisoria` = la verifica in correzione, o un'altra già iniziata, non è completa. */
+function mediaComplessiva(db, ver, st, altre) {
+  const voti = [];
+  let provvisoria = false;
+  const s = statoStudente(db, ver, st);
+  if (!s.riga.assente && s.n > 0) {
+    if (s.votoParziale != null) voti.push(s.votoParziale);
+    if (!s.completo) provvisoria = true;
+  }
+  altre.forEach(v => {
+    const a = statoInAltra(db, v, st);
+    if (!a || a.riga.assente || a.n === 0) return;
+    if (a.votoParziale != null) voti.push(a.votoParziale);
+    if (a.corretti > 0 && !a.completo) provvisoria = true;
+  });
+  const media = voti.length ? voti.reduce((x, y) => x + y, 0) / voti.length : null;
+  return { media, quanti: voti.length, provvisoria };
+}
+
+/* Esportazione di tutte le verifiche della classe: un voto definitivo per verifica + media. */
+function esportaRiepilogo(db, ver) {
+  const tutte = [ver].concat(altreVerifiche(db, ver))
+    .map((v, i) => ({ v, i })).sort((a, b) => (a.v.data || '').localeCompare(b.v.data || '') || a.i - b.i).map(x => x.v);
+  const testa = ['Cognome', 'Nome', 'Classe'];
+  tutte.forEach(v => testa.push(formattaData(v.data) + (v.argomento ? ' ' + v.argomento : '')));
+  testa.push('Media', 'Media (quarti)');
+  const righe = [rigaTsv(testa)];
+  studentiDiClasse(db, ver.classe).forEach(st => {
+    const voti = tutte.map(v => { const s = statoInAltra(db, v, st); return s && s.completo ? s.voto : null; });
+    const validi = voti.filter(x => x != null);
+    const media = validi.length ? validi.reduce((a, b) => a + b, 0) / validi.length : null;
+    righe.push(rigaTsv([st.cognome, st.nome, st.classe].concat(voti.map(formatta2), [formatta2(media), votoQuarti(media)])));
+  });
+  return righe.join('\n');
+}
+
+/* ---------- Importazione di una verifica già corretta (1.6.0) ----------
+   Testo incollato dal vecchio foglio: Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN
+   Celle vuote o "-" = esercizio non corretto; valori ammessi: interi 1–10. */
+const CELLE_VUOTE = ['', '-', '–', '—'];
+
+function parsePunteggioImport(c) {
+  const t = pulisci(c);
+  if (CELLE_VUOTE.includes(t)) return { vuoto: true, valore: null };
+  if (/^(10|[1-9])$/.test(t)) return { vuoto: false, valore: parseInt(t, 10) };
+  return { vuoto: false, valore: null, invalido: t };
+}
+
+function analizzaImportazione(db, testo) {
+  const out = { errore: null, classe: null, n: 0, trovati: [], nonTrovati: [], duplicati: [], scartate: [],
+    senzaPunteggi: [], invalidi: [], incompleti: 0, nonElencati: 0, mediaVoti: null, votiCompleti: 0 };
+  const righe = [];
+  let vistaIntestazione = false;
+  String(testo || '').split(/\r?\n/).forEach((linea, i) => {
+    if (!linea.trim()) return;
+    const c = linea.split('\t').map(pulisci);
+    if (!vistaIntestazione) {
+      vistaIntestazione = true;
+      if (/^cognome$/i.test(c[0] || '')) return;
+    }
+    if (c.length < 3 || !c[0] || !c[2]) { out.scartate.push(i + 1); return; }
+    righe.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), celle: c.slice(3) });
+  });
+  if (!righe.length) { out.errore = 'Nessuna riga valida: servono Cognome, Nome, Classe e i punteggi, separati da tabulazione'; return out; }
+  const classi = [...new Set(righe.map(r => r.classe))];
+  if (classi.length > 1) { out.errore = 'Ci sono più classi (' + classi.join(', ') + '): importa una classe alla volta'; return out; }
+  out.classe = classi[0];
+  /* N = posizione dell'ultimo esercizio con qualcosa dentro (anche un valore non valido) */
+  righe.forEach(r => r.celle.forEach((c, k) => { if (!CELLE_VUOTE.includes(c) && k + 1 > out.n) out.n = k + 1; }));
+  if (!out.n) { out.errore = 'Nessun punteggio trovato nelle righe incollate'; return out; }
+  if (out.n > MAX_ESERCIZI) { out.errore = 'Troppi esercizi (' + out.n + '): il massimo è ' + MAX_ESERCIZI; return out; }
+  const indice = new Map(db.studenti.map(s => [chiaveStudente(s), s]));
+  const visti = new Set();
+  let sommaVoti = 0;
+  righe.forEach(r => {
+    const nomeCompleto = r.cognome + ' ' + r.nome;
+    const st = indice.get(chiaveStudente(r));
+    if (!st) { out.nonTrovati.push(nomeCompleto); return; }
+    if (visti.has(st.id)) { out.duplicati.push(nomeCompleto); return; }
+    visti.add(st.id);
+    const punti = [];
+    for (let k = 0; k < out.n; k++) {
+      const p = parsePunteggioImport(r.celle[k]);
+      if (p.invalido !== undefined) out.invalidi.push(nomeCompleto + ' E' + (k + 1) + ': "' + p.invalido + '"');
+      punti.push(p.valore);
+    }
+    const fatti = punti.filter(p => p !== null);
+    if (!fatti.length) { out.senzaPunteggi.push(nomeCompleto); out.trovati.push({ st, punti: [], assente: true }); return; }
+    if (fatti.length < out.n) out.incompleti++;
+    else { sommaVoti += calcolaVoto(fatti.reduce((a, b) => a + b, 0), out.n); out.votiCompleti++; }
+    out.trovati.push({ st, punti, assente: false });
+  });
+  if (!out.trovati.length) { out.errore = 'Nessuno studente riconosciuto: controlla Cognome, Nome e Classe rispetto all\'anagrafica'; return out; }
+  /* La classe è quella scritta in anagrafica (l'abbinamento ignora maiuscole/minuscole) */
+  out.classe = out.trovati[0].st.classe;
+  out.nonElencati = studentiDiClasse(db, out.classe).filter(st => !visti.has(st.id)).length;
+  out.mediaVoti = out.votiCompleti ? sommaVoti / out.votiCompleti : null;
+  return out;
+}
+
+/* Crea la verifica dall'analisi: tutti gli studenti della classe hanno una riga, di tipo Normale;
+   chi non ha punteggi o non è nell'elenco è segnato assente. */
+function creaVerificaImportata(db, analisi, dati) {
+  const tipo = trovaTipo(db, 't_norm') ? 't_norm' : db.tipoDefault;
+  const ver = { id: uid(), classe: analisi.classe, data: dataValida(dati.data) ? dati.data : oggiIso(), argomento: pulisci(dati.argomento),
+    esercizi: { [tipo]: analisi.n }, righe: {}, filtro: nuovoFiltro() };
+  const perId = new Map(analisi.trovati.map(t => [t.st.id, t]));
+  studentiDiClasse(db, analisi.classe).forEach(st => {
+    const t = perId.get(st.id);
+    ver.righe[st.id] = t && !t.assente ? { tipo, assente: false, punti: t.punti.slice() } : { tipo, assente: true, punti: [] };
+  });
+  db.verifiche.push(ver);
+  return ver;
+}
+
 function haPunteggi(db) {
   return db.verifiche.some(v => Object.values(v.righe).some(r => (r.punti || []).some(p => p != null)));
 }
@@ -798,6 +944,7 @@ function renderVerifiche(el) {
   }
   el.innerHTML = avvisi.join('') +
     '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">Verifiche</h2>' +
+    '<button class="btn" data-az="importa-verifica"' + (classi.length ? '' : ' disabled') + '>⬇ Importa</button>' +
     '<button class="btn primario" data-az="nuova"' + (classi.length ? '' : ' disabled') + '>＋ Nuova verifica</button></div>' +
     corpo + '</div>';
   el.onclick = gestisciClickVerifiche;
@@ -823,6 +970,7 @@ function gestisciClickVerifiche(e) {
   const id = voce ? voce.dataset.id : null;
   switch (b.dataset.az) {
     case 'nuova': apriEditorVerifica(null); break;
+    case 'importa-verifica': apriImportaVerifica(); break;
     case 'modifica': apriEditorVerifica(trovaVerifica(db, id)); break;
     case 'apri': apriVerifica(id); break;
     case 'backup': scaricaBackup(); break;
@@ -900,6 +1048,72 @@ function salvaEditorVerifica(velo, ver) {
   stato.vista = null;
   salva();
   render();
+  return true;
+}
+
+/* ---------- Importazione di una verifica già corretta (1.6.0) ---------- */
+function htmlRapportoImportazione(a) {
+  if (a.errore) return '<p class="att">⚠️ ' + esc(a.errore) + '</p>';
+  const elenco = (lista, max) => '<p class="elenco">' + lista.slice(0, max).map(esc).join(', ') + (lista.length > max ? ' … (+' + (lista.length - max) + ')' : '') + '</p>';
+  let h = '<p class="ok">✅ Classe <b>' + esc(a.classe) + '</b> · <b>' + a.n + '</b> esercizi · <b>' + a.trovati.length + '</b> studenti riconosciuti' +
+    (a.mediaVoti != null ? ' · media dei voti completi <b>' + formatta2(a.mediaVoti) + '</b> (' + a.votiCompleti + ')' : '') + '</p>';
+  if (a.nonTrovati.length) h += '<p class="att">⚠️ Non trovati in anagrafica, <b>non importati</b> (' + a.nonTrovati.length + '):</p>' + elenco(a.nonTrovati, 12);
+  if (a.senzaPunteggi.length) h += '<p class="att">⚠️ Senza punteggi, segnati <b>assenti</b> (' + a.senzaPunteggi.length + '):</p>' + elenco(a.senzaPunteggi, 12);
+  if (a.nonElencati) h += '<p class="att">⚠️ ' + a.nonElencati + ' studenti della classe non sono nell\'elenco: segnati <b>assenti</b>.</p>';
+  if (a.incompleti) h += '<p class="att">⚠️ ' + a.incompleti + ' studenti con esercizi vuoti o "-" prima dell\'ultimo: il loro voto resterà <b>provvisorio</b> (mancanti = ' + VALORE_MANCANTE + ').</p>';
+  if (a.invalidi.length) h += '<p class="att">⚠️ Valori non validi (contano come mancanti; ammessi interi 1–10), ' + a.invalidi.length + ':</p>' + elenco(a.invalidi, 8);
+  if (a.duplicati.length) h += '<p class="att">⚠️ Righe ripetute, ignorate (' + a.duplicati.length + '): ' + a.duplicati.slice(0, 6).map(esc).join(', ') + '</p>';
+  if (a.scartate.length) h += '<p class="att">⚠️ Righe scartate (mancano Cognome o Classe): ' + a.scartate.join(', ') + '</p>';
+  h += '<p class="piccolo muted">Tipo della verifica: Normale per tutti; poi puoi cambiarlo in Correzione → 👥 Studenti. Il voto è ricalcolato con la formula dell\'app.</p>';
+  return h;
+}
+
+function apriImportaVerifica() {
+  const html = '<h2>Importa verifica già corretta</h2>' +
+    '<p class="piccolo muted">Incolla le righe copiate da Google Fogli con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN</b> ' +
+    '(N = ultimo esercizio; vuoto o "-" = non corretto). Una classe alla volta; gli studenti devono essere già in anagrafica. ' +
+    'La riga di intestazione è facoltativa.</p>' +
+    '<div class="griglia2"><label class="campo">Data<input type="date" id="imp-data" value="' + esc(oggiIso()) + '"></label>' +
+    '<label class="campo">Argomento<input type="text" id="imp-arg" placeholder="es. Equazioni di secondo grado"></label></div>' +
+    '<label class="campo" style="margin-top:10px">Punteggi<textarea id="imp-testo" placeholder="Rossi&#9;Mario&#9;3B&#9;8&#9;7&#9;-&#9;9"></textarea></label>' +
+    '<div id="imp-rapporto" class="rapporto"></div>' +
+    '<div class="azioni"><button class="btn" data-az="annulla">Annulla</button>' +
+    '<button class="btn" data-az="controlla">Controlla</button>' +
+    '<button class="btn primario" data-az="conferma" hidden>Importa</button></div>';
+  const velo = apriModale(html, (e, chiudi, v) => {
+    const b = e.target.closest('[data-az]');
+    if (!b) return;
+    if (b.dataset.az === 'annulla') chiudi();
+    if (b.dataset.az === 'controlla') controllaImportazione(v);
+    if (b.dataset.az === 'conferma' && confermaImportazione(v)) chiudi();
+  });
+  /* Se il testo cambia dopo il controllo, bisogna ricontrollare prima di importare */
+  velo.querySelector('#imp-testo').addEventListener('input', () => {
+    velo.querySelector('[data-az="conferma"]').hidden = true;
+    velo.querySelector('#imp-rapporto').innerHTML = '';
+  });
+}
+
+function controllaImportazione(velo) {
+  const a = analizzaImportazione(db, velo.querySelector('#imp-testo').value);
+  velo.querySelector('#imp-rapporto').innerHTML = htmlRapportoImportazione(a);
+  velo.querySelector('[data-az="conferma"]').hidden = !!a.errore;
+}
+
+function confermaImportazione(velo) {
+  const a = analizzaImportazione(db, velo.querySelector('#imp-testo').value);
+  if (a.errore) { velo.querySelector('#imp-rapporto').innerHTML = htmlRapportoImportazione(a); return false; }
+  const dati = { data: velo.querySelector('#imp-data').value, argomento: velo.querySelector('#imp-arg').value };
+  const data = dataValida(dati.data) ? dati.data : oggiIso();
+  const arg = pulisci(dati.argomento);
+  if (db.verifiche.some(v => v.classe === a.classe && v.data === data && pulisci(v.argomento) === arg) &&
+      !confirm('Esiste già una verifica di ' + a.classe + ' con la stessa data e lo stesso argomento. Importare comunque?')) return false;
+  const ver = creaVerificaImportata(db, a, dati);
+  if (!verificaCorrente()) db.ui.verificaId = ver.id;
+  stato.vista = null;
+  salva();
+  render();
+  toast('Importata: ' + nomeVerifica(ver));
   return true;
 }
 
@@ -1330,7 +1544,9 @@ function apriPartecipanti() {
 
 /* ---------- 5.3 Riepilogo ---------- */
 function righeRiepilogo(ver) {
-  return studentiDiClasse(db, ver.classe).map(st => ({ st, s: statoStudente(db, ver, st) }));
+  const altre = altreVerifiche(db, ver);
+  return studentiDiClasse(db, ver.classe).map(st => ({ st, s: statoStudente(db, ver, st),
+    altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, altre) }));
 }
 
 function valoreColonna(x, col) {
@@ -1338,6 +1554,11 @@ function valoreColonna(x, col) {
   if (col === 'tipo') return indiceTipo(db, x.s.riga.tipo);
   if (col === 'tot') return x.s.totaleParziale == null ? -1 : x.s.totaleParziale;
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
+  if (col === 'media') return x.m.media == null ? -1 : x.m.media;
+  if (col.startsWith('x')) {
+    const a = x.altri[parseInt(col.slice(1), 10)];
+    return !a || a.riga.assente || a.votoParziale == null ? -1 : a.votoParziale;
+  }
   const k = parseInt(col.slice(1), 10);
   return x.s.punti[k] == null ? -1 : x.s.punti[k];
 }
@@ -1351,9 +1572,19 @@ function ordinaRiepilogo(righe) {
   });
 }
 
-function thOrd(col, testo, cls) {
+function thOrd(col, testo, cls, titolo) {
   const f = stato.riepOrd.col === col ? ' <span class="freccia">' + (stato.riepOrd.dir === 1 ? '▲' : '▼') + '</span>' : '';
-  return '<th data-col="' + col + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + testo + f + '</th>';
+  return '<th data-col="' + col + '"' + (cls ? ' class="' + cls + '"' : '') + (titolo ? ' title="' + esc(titolo) + '"' : '') + '>' + testo + f + '</th>';
+}
+
+function dataBreve(iso) {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? m[2] + '/' + m[1] : (iso || '');
+}
+
+function mediaDi(valori) {
+  const v = valori.filter(x => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
 function renderRiepilogo(el) {
@@ -1364,18 +1595,34 @@ function renderRiepilogo(el) {
     return;
   }
   const m = maxEsercizi(ver);
+  const altre = altreVerifiche(db, ver);
   const righe = ordinaRiepilogo(righeRiepilogo(ver));
   let th = thOrd('nome', 'Studente', 'nome') + thOrd('tipo', 'Tipo');
   for (let k = 0; k < m; k++) th += thOrd('e' + k, 'E' + (k + 1));
   th += thOrd('tot', 'Tot') + thOrd('voto', 'Voto') + '<th>Quarti</th>';
+  altre.forEach((v, i) => {
+    th += thOrd('x' + i, esc(dataBreve(v.data)) + (v.argomento ? '<span class="sub">' + esc(v.argomento.slice(0, 10)) + '</span>' : ''),
+      'altra', nomeVerifica(v));
+  });
+  th += thOrd('media', 'Media', 'media');
   const corpo = righe.map(x => htmlRigaRiepilogo(x, m)).join('');
+  /* Piede: media di classe per ogni colonna di voto (solo studenti con voto definitivo per la verifica in corso) */
   const completi = righe.filter(x => x.s.completo);
-  const media = completi.length ? completi.reduce((a, x) => a + x.s.voto, 0) / completi.length : null;
-  const piede = '<tr><td class="nome" colspan="' + (m + 3) + '">Media voti (' + completi.length + ' completi)</td>' +
-    '<td' + classeCellaVoto(media, false) + '>' + formatta2(media) + '</td><td' + classeCellaVoto(media, false) + '>' + votoQuarti(media) + '</td></tr>';
+  const mediaCorr = mediaDi(completi.map(x => x.s.voto));
+  const cellaMedia = (v, provv, extra) => '<td' + classeCellaVoto(v, provv, extra) + '>' + (v == null ? '' : '<b>' + formatta2(v) + '</b>') + '</td>';
+  let piede = '<tr><td class="nome">Media classe</td><td></td>' + '<td></td>'.repeat(m + 1) +
+    cellaMedia(mediaCorr, false) + '<td' + classeCellaVoto(mediaCorr, false) + '>' + votoQuarti(mediaCorr) + '</td>';
+  altre.forEach((v, i) => {
+    const stati = righe.map(x => x.altri[i]).filter(a => a && !a.riga.assente && a.votoParziale != null);
+    piede += cellaMedia(mediaDi(stati.map(a => a.votoParziale)), stati.some(a => !a.completo));
+  });
+  const medieStudenti = righe.map(x => x.m.media);
+  piede += cellaMedia(mediaDi(medieStudenti), righe.some(x => x.m.provvisoria), 'media') + '</tr>';
   el.innerHTML = '<div class="card"><h2>Riepilogo · ' + esc(nomeVerifica(ver)) + '</h2>' +
     '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare. Gli esercizi non ancora corretti contano come ' +
-    VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti.</p>' +
+    VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti. ' +
+    (altre.length ? 'A destra i voti delle altre verifiche della classe e la <b>media</b> di tutte, compresa questa; è in grigio finché questa verifica non è completa.' :
+      'Quando la classe avrà altre verifiche (anche importate dal vecchio foglio) compariranno qui di fianco, con la media complessiva.') + '</p>' +
     '<div class="tab-scroll"><table class="tab"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div></div>';
   el.onclick = e => {
@@ -1390,8 +1637,16 @@ function renderRiepilogo(el) {
 function htmlRigaRiepilogo(x, m) {
   const { st, s } = x;
   const nome = '<td class="nome">' + esc(st.cognome + ' ' + st.nome) + '</td>';
+  const celleAltre = x.altri.map(a => {
+    if (!a) return '<td class="muted">·</td>';
+    if (a.riga.assente) return '<td class="muted">ass.</td>';
+    if (a.votoParziale == null) return '<td class="muted">·</td>';
+    return '<td' + classeCellaVoto(a.votoParziale, !a.completo) + '><b>' + formatta2(a.votoParziale) + '</b><span class="sub">' + votoQuarti(a.votoParziale) + '</span></td>';
+  }).join('');
+  const cm = x.m.media == null ? '<td class="media muted">·</td>'
+    : '<td' + classeCellaVoto(x.m.media, x.m.provvisoria, 'media') + '><b>' + formatta2(x.m.media) + '</b><span class="sub">' + votoQuarti(x.m.media) + '</span></td>';
   if (s.riga.assente) {
-    return '<tr class="assente">' + nome + '<td><span class="tag ass">assente</span></td>' + '<td></td>'.repeat(m + 3) + '</tr>';
+    return '<tr class="assente">' + nome + '<td><span class="tag ass">assente</span></td>' + '<td></td>'.repeat(m + 3) + celleAltre + cm + '</tr>';
   }
   let celle = '';
   for (let k = 0; k < m; k++) {
@@ -1404,13 +1659,13 @@ function htmlRigaRiepilogo(x, m) {
   const cv = classeCellaVoto(s.votoParziale, !s.completo);
   return '<tr>' + nome + '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>' + celle +
     '<td' + provv + '>' + (s.totaleParziale == null ? '' : s.totaleParziale) + '</td><td' + cv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
-    '<td' + cv + '>' + votoQuarti(s.votoParziale) + '</td></tr>';
+    '<td' + cv + '>' + votoQuarti(s.votoParziale) + '</td>' + celleAltre + cm + '</tr>';
 }
 
 /* Attributo class per le celle del voto: colore della fascia + stile provvisorio. */
-function classeCellaVoto(v, provvisorio) {
+function classeCellaVoto(v, provvisorio, extra) {
   const f = fasciaVoto(v);
-  const cls = (f ? 'cella-p s' + f : '') + (provvisorio ? ' provv' : '');
+  const cls = (f ? 'cella-p s' + f : '') + (provvisorio ? ' provv' : '') + (extra ? ' ' + extra : '');
   return cls.trim() ? ' class="' + cls.trim() + '"' : '';
 }
 
@@ -1425,10 +1680,14 @@ function renderEsporta(el) {
   const blocco = (id, titolo, desc, testo) => '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">' + titolo + '</h2>' +
     '<button class="btn primario" data-copia="' + id + '">Copia</button></div>' +
     '<p class="piccolo muted">' + desc + '</p><textarea id="' + id + '" readonly>' + esc(testo) + '</textarea></div>';
-  el.innerHTML = '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incolla nella cella A1 di un foglio Google.</p>' +
+  el.innerHTML = '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
+    '<button class="btn" data-az="importa-verifica">⬇ Importa verifica</button></div>' +
+    '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incolla nella cella A1 di un foglio Google.</p>' +
     blocco('exp-largo', 'Formato largo', 'Una riga per studente: esercizi, totale e voto.', esportaLargo(db, ver)) +
-    blocco('exp-lungo', 'Formato lungo', 'Una riga per studente ed esercizio (gli assenti sono esclusi).', esportaLungo(db, ver));
+    blocco('exp-lungo', 'Formato lungo', 'Una riga per studente ed esercizio (gli assenti sono esclusi).', esportaLungo(db, ver)) +
+    blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
   el.onclick = e => {
+    if (e.target.closest('[data-az="importa-verifica"]')) { apriImportaVerifica(); return; }
     const b = e.target.closest('[data-copia]');
     if (!b) return;
     const area = document.getElementById(b.dataset.copia);

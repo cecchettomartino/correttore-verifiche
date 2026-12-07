@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -377,6 +377,209 @@ test('promemoria backup', () => {
 
 test('escape HTML', () => {
   assert.strictEqual(L.esc('<b>"x"&\'</b>'), '&lt;b&gt;&quot;x&quot;&amp;&#39;&lt;/b&gt;');
+});
+
+/* ---------- 1.6.0: importazione, altre verifiche, media complessiva ---------- */
+function importa(db, testo, extra) {
+  const a = L.analizzaImportazione(db, testo);
+  assert.strictEqual(a.errore, null, a.errore);
+  return { a, ver: L.creaVerificaImportata(db, a, Object.assign({ data: '2026-10-10', argomento: 'Vecchia' }, extra || {})) };
+}
+const VECCHIA = 'Cognome\tNome\tClasse\tEs1\tEs2\tEs3\tEs4\nRossi\tMario\t3b\t10\t10\t10\t10\nBianchi\tAnna\t3B\t5\t5\t-\t-\nVerdi\tLuca\t3B\t-\t-\t-\t-\n';
+
+test('import: parsePunteggioImport', () => {
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(L.parsePunteggioImport(' 7 '))), { vuoto: false, valore: 7 });
+  assert.strictEqual(L.parsePunteggioImport('10').valore, 10);
+  assert.strictEqual(L.parsePunteggioImport('-').vuoto, true);
+  assert.strictEqual(L.parsePunteggioImport('').vuoto, true);
+  ['0', '11', '7,5', 'x', '1.0'].forEach(x => assert.strictEqual(L.parsePunteggioImport(x).invalido, x));
+});
+
+test('import: N = ultimo esercizio usato, intestazione facoltativa, classe in maiuscolo', () => {
+  const { db } = dbProva();
+  const a = L.analizzaImportazione(db, VECCHIA);
+  assert.strictEqual(a.errore, null);
+  assert.strictEqual(a.n, 4);
+  assert.strictEqual(a.classe, '3B');
+  assert.strictEqual(a.trovati.length, 3);
+  const senzaTesta = L.analizzaImportazione(db, VECCHIA.split('\n').slice(1).join('\n'));
+  assert.strictEqual(senzaTesta.n, 4);
+  // colonna 10 tutta con "-": non conta
+  const larga = L.analizzaImportazione(db, 'Rossi\tMario\t3B\t6\t6\t-\t-\t-\t-\t-\t-\t-\nBianchi\tAnna\t3B\t7\t7\t-\t-\t-\t-\t-\t-\t-');
+  assert.strictEqual(larga.n, 2);
+});
+
+test('import: voto ricalcolato e media dei completi', () => {
+  const { db } = dbProva();
+  const a = L.analizzaImportazione(db, VECCHIA);
+  assert.strictEqual(a.votiCompleti, 1);          // solo Rossi ha tutti e 4 gli esercizi
+  assert.strictEqual(a.mediaVoti, 10);            // 0,9 * 40 / 4 + 1
+  assert.strictEqual(a.incompleti, 1);            // Bianchi: es3 e es4 vuoti
+  assert.deepStrictEqual(Array.from(a.senzaPunteggi), ['Verdi Luca']);
+});
+
+test('import: non trovati, duplicati, righe scartate, valori non validi', () => {
+  const { db } = dbProva();
+  const a = L.analizzaImportazione(db, 'Rossi\tMario\t3B\t5\t0\nRossi\tMario\t3B\t9\t9\nSconosciuto\tMax\t3B\t5\t5\nsolo\n\nBianchi\tAnna\t3B\t5\tx');
+  assert.strictEqual(a.errore, null);
+  assert.deepStrictEqual(Array.from(a.nonTrovati), ['Sconosciuto Max']);
+  assert.deepStrictEqual(Array.from(a.duplicati), ['Rossi Mario']);
+  assert.deepStrictEqual(Array.from(a.scartate), [4]);
+  assert.strictEqual(a.invalidi.length, 2);
+  assert.strictEqual(a.trovati.length, 2);
+  assert.strictEqual(a.trovati[0].punti[1], null);  // lo 0 non è valido: mancante
+});
+
+test('import: errori (più classi, nessuno riconosciuto, troppi esercizi, vuoto)', () => {
+  const { db } = dbProva();
+  assert.ok(L.analizzaImportazione(db, 'Rossi\tMario\t3B\t5\nNeri\tGiulia\t4A\t5').errore.includes('più classi'));
+  assert.ok(L.analizzaImportazione(db, 'Pinco\tPallo\t3B\t5').errore.includes('Nessuno studente'));
+  assert.ok(L.analizzaImportazione(db, 'Rossi\tMario\t3B\t' + new Array(35).fill('5').join('\t')).errore.includes('Troppi'));
+  assert.ok(L.analizzaImportazione(db, '').errore);
+  assert.ok(L.analizzaImportazione(db, 'Rossi\tMario\t3B\t-\t-').errore.includes('Nessun punteggio'));
+});
+
+test('import: crea la verifica, tutti Normale, assenti per chi non ha punteggi o manca', () => {
+  const { db } = dbProva();
+  const { ver } = importa(db, 'Rossi\tMario\t3B\t8\t8\t8\nVerdi\tLuca\t3B\t-\t-\t-');
+  assert.strictEqual(ver.classe, '3B');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ver.esercizi)), { t_norm: 3 });
+  const per = n => db.studenti.find(s => s.cognome === n);
+  const rossi = ver.righe[per('Rossi').id];
+  assert.strictEqual(rossi.tipo, 't_norm');
+  assert.strictEqual(rossi.assente, false);
+  assert.deepStrictEqual(Array.from(rossi.punti), [8, 8, 8]);
+  assert.strictEqual(ver.righe[per('Verdi').id].assente, true);      // senza punteggi
+  assert.strictEqual(ver.righe[per('Bianchi').id].assente, true);    // non nell'elenco (DSA, ma resta Normale)
+  assert.strictEqual(ver.righe[per('Bianchi').id].tipo, 't_norm');
+  assert.strictEqual(ver.righe[per('Neri').id], undefined);          // altra classe
+  const s = L.statoStudente(db, ver, per('Rossi'));
+  assert.strictEqual(s.completo, true);
+  assert.strictEqual(L.formatta2(s.voto), '8,20');
+});
+
+test('import: tipo Normale mancante → tipo predefinito', () => {
+  const { db } = dbProva();
+  db.tipi = db.tipi.filter(t => t.id !== 't_norm');
+  db.tipoDefault = 't_rec';
+  const { ver } = importa(db, 'Rossi\tMario\t3B\t8');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ver.esercizi)), { t_rec: 1 });
+});
+
+test('import: l\'analisi non modifica il database', () => {
+  const { db } = dbProva();
+  const prima = JSON.stringify(db);
+  L.analizzaImportazione(db, VECCHIA);
+  assert.strictEqual(JSON.stringify(db), prima);
+});
+
+test('import: sopravvive a migraDb (salvataggio/ripristino)', () => {
+  const { db } = dbProva();
+  importa(db, VECCHIA);
+  const m = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.strictEqual(m.verifiche.length, db.verifiche.length);
+  const v = m.verifiche[m.verifiche.length - 1];
+  assert.strictEqual(Object.keys(v.righe).length, 3);
+});
+
+test('altre verifiche: stessa classe, ordine per data, esclusa quella corrente', () => {
+  const { db, ver } = dbProva();
+  importa(db, VECCHIA, { data: '2026-10-10' });
+  importa(db, VECCHIA, { data: '2026-09-01', argomento: 'Prima' });
+  db.verifiche.push({ id: 'altra', classe: '4A', data: '2026-01-01', argomento: '', esercizi: { t_norm: 2 }, righe: {} });
+  const altre = L.altreVerifiche(db, ver);
+  assert.strictEqual(altre.length, 2);
+  assert.strictEqual(altre[0].argomento, 'Prima');
+  assert.ok(!altre.includes(ver));
+});
+
+test('media complessiva: provvisoria finché la verifica in corso non è completa', () => {
+  const { db, ver } = dbProva();
+  importa(db, 'Rossi\tMario\t3B\t10\t10\t10\t10');            // voto 10
+  const rossi = db.studenti.find(s => s.cognome === 'Rossi');
+  const altre = L.altreVerifiche(db, ver);
+  // verifica in corso: nessun punteggio → solo la vecchia, ma provvisoria
+  let m = L.mediaComplessiva(db, ver, rossi, altre);
+  assert.strictEqual(m.media, 10);
+  assert.strictEqual(m.quanti, 1);
+  assert.strictEqual(m.provvisoria, true);
+  // primo punteggio: voto provvisorio (mancanti = 1): (5+1+1+1)=8 → 0,9*8/4+1 = 2,8; media = (10+2,8)/2
+  L.rigaDi(db, ver, rossi).punti[0] = 5;
+  m = L.mediaComplessiva(db, ver, rossi, altre);
+  assert.strictEqual(m.quanti, 2);
+  assert.strictEqual(L.formatta2(m.media), '6,40');
+  assert.strictEqual(m.provvisoria, true);
+  // completa: 4 esercizi da 6 → totale 24 → 0,9*6+1 = 6,4; media = (10+6,4)/2 = 8,2
+  L.rigaDi(db, ver, rossi).punti = [6, 6, 6, 6];
+  m = L.mediaComplessiva(db, ver, rossi, altre);
+  assert.strictEqual(L.formatta2(m.media), '8,20');
+  assert.strictEqual(m.provvisoria, false);
+});
+
+test('media complessiva: assenti esclusi, nessuna riga = nessun effetto collaterale', () => {
+  const { db, ver } = dbProva();
+  const { ver: vecchia } = importa(db, 'Rossi\tMario\t3B\t4\t4');
+  const verdi = db.studenti.find(s => s.cognome === 'Verdi');
+  const altre = L.altreVerifiche(db, ver);
+  // Verdi è assente nella vecchia, nella corrente non ha punteggi
+  let m = L.mediaComplessiva(db, ver, verdi, altre);
+  assert.strictEqual(m.media, null);
+  // studente nuovo senza riga nella vecchia: nessuna riga creata
+  const nuovo = { id: 'nuovoSt', cognome: 'Gialli', nome: 'Eva', classe: '3B', dsa: false };
+  db.studenti.push(nuovo);
+  m = L.mediaComplessiva(db, ver, nuovo, altre);
+  assert.strictEqual(vecchia.righe.nuovoSt, undefined);
+  assert.strictEqual(m.quanti, 0);
+});
+
+test('media complessiva: una verifica non iniziata non rende provvisoria la media', () => {
+  const { db, ver } = dbProva();
+  const rossi = db.studenti.find(s => s.cognome === 'Rossi');
+  importa(db, 'Rossi\tMario\t3B\t7\t7');
+  // seconda verifica creata ma mai iniziata
+  db.verifiche.push({ id: 'vuota', classe: '3B', data: '2026-11-01', argomento: '', esercizi: { t_norm: 3 }, righe: { [rossi.id]: { tipo: 't_norm', assente: false, punti: [] } } });
+  ver.righe[rossi.id] = { tipo: 't_norm', assente: false, punti: [8, 8, 8, 8] };
+  const m = L.mediaComplessiva(db, ver, rossi, L.altreVerifiche(db, ver));
+  assert.strictEqual(m.quanti, 2);
+  assert.strictEqual(m.provvisoria, false);
+});
+
+test('esporta riepilogo: voti definitivi per verifica e media, in ordine di data', () => {
+  const { db, ver } = dbProva();
+  importa(db, 'Rossi\tMario\t3B\t10\t10\nBianchi\tAnna\t3B\t5\t-', { data: '2026-09-01', argomento: 'Prima' });
+  const rossi = db.studenti.find(s => s.cognome === 'Rossi');
+  ver.righe[rossi.id] = { tipo: 't_norm', assente: false, punti: [5, 5, 5, 5] };   // 0,9*5+1 = 5,5
+  const righe = L.esportaRiepilogo(db, ver).split('\n').map(r => r.split('\t'));
+  assert.deepStrictEqual(righe[0], ['Cognome', 'Nome', 'Classe', '01/09/2026 Prima', '01/12/2026 Equazioni', 'Media', 'Media (quarti)']);
+  const r = righe.find(x => x[0] === 'Rossi');
+  assert.deepStrictEqual(r.slice(3), ['10,00', '5,50', '7,75', '8-']);
+  const b = righe.find(x => x[0] === 'Bianchi');          // 1 esercizio vuoto nella vecchia → non definitivo → vuoto
+  assert.deepStrictEqual(b.slice(3), ['', '', '', '']);
+});
+
+test('colori: classeCellaVoto con classe extra', () => {
+  assert.strictEqual(L.classeCellaVoto(6.3, true, 'media'), ' class="cella-p s6 provv media"');
+  assert.strictEqual(L.classeCellaVoto(null, false, 'media'), ' class="media"');
+  assert.strictEqual(L.classeCellaVoto(null, false), '');
+});
+
+test('dataBreve e mediaDi', () => {
+  assert.strictEqual(L.dataBreve('2026-12-03'), '03/12');
+  assert.strictEqual(L.mediaDi([2, null, 4]), 3);
+  assert.strictEqual(L.mediaDi([null]), null);
+});
+
+test('import: classe in anagrafica non in maiuscolo (backup vecchio) → righe create comunque', () => {
+  const db = L.nuovoDb();
+  db.studenti.push({ id: 'a1', cognome: 'Rossi', nome: 'Mario', classe: '3b', dsa: false },
+    { id: 'a2', cognome: 'Verdi', nome: 'Luca', classe: '3b', dsa: false });
+  const a = L.analizzaImportazione(db, 'Rossi\tMario\t3B\t8\t7');
+  assert.strictEqual(a.errore, null);
+  assert.strictEqual(a.classe, '3b');
+  assert.strictEqual(a.nonElencati, 1);
+  const ver = L.creaVerificaImportata(db, a, { data: '2026-10-01', argomento: '' });
+  assert.strictEqual(JSON.stringify(ver.righe.a1.punti), '[8,7]');
+  assert.strictEqual(ver.righe.a2.assente, true);
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

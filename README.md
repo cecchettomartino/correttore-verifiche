@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.5.0**
+Versione corrente: **1.6.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -69,8 +69,10 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
    - **🙈 Nascondi completati** nasconde gli studenti già corretti del tutto (con i gruppi per esercizio, gli esercizi completati). Il pulsante 🙈 su un'intestazione nasconde quello studente, esercizio o tipo. I nascosti compaiono in una riga di etichette: toccane una per farla ricomparire, oppure *Mostra tutti*. I filtri sono salvati per ogni verifica e non cambiano riepilogo né esportazione.
    - L'ordine resta fermo mentre correggi (le righe non "saltano"). Quando raggruppi o ordini per punteggio, **↻ Riordina** si evidenzia: toccalo per aggiornare.
    - Il **voto si aggiorna a ogni tocco**: nell'intestazione dello studente (gruppi per studente) o sotto il nome in ogni riga (altri gruppi). Finché mancano esercizi è scritto "provv." in grigio e conta i mancanti come 1.
-5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; gli esercizi non ancora corretti compaiono come **1 in grigio chiaro** e contano anche nel **totale**; totale e voto restano in grigio corsivo finché sono provvisori. Le celle di voto e voto a quarti sono colorate per fascia: ogni voto prende il colore del suo intero, fino al "meno" del successivo (5 … 6- giallo, 6 … 7- verde chiarissimo, e così via; sotto il 5 rossi). La media considera solo i voti completi. Tocca un'intestazione per ordinare.
-6. **Esporta** (il voto viene esportato solo quando lo studente è corretto del tutto): formato largo (una riga per studente) o lungo (una riga per esercizio) → *Copia* → incolla nella cella A1 di un foglio Google.
+5. **Riepilogo**: tabella per studente con esercizi colorati, totale, voto (2 decimali) e voto a quarti; gli esercizi non ancora corretti compaiono come **1 in grigio chiaro** e contano anche nel **totale**; totale e voto restano in grigio corsivo finché sono provvisori. Le celle di voto e voto a quarti sono colorate per fascia: ogni voto prende il colore del suo intero, fino al "meno" del successivo (5 … 6- giallo, 6 … 7- verde chiarissimo, e così via; sotto il 5 rossi). Tocca un'intestazione per ordinare.
+   - **Altre verifiche (1.6.0)**: a destra del voto compare una colonna per ogni altra verifica della stessa classe (in ordine di data, con data e argomento), con voto e voto a quarti; "ass." se lo studente era assente. L'ultima colonna, **Media**, è la media semplice di tutti i voti dello studente: la verifica che stai correggendo conta col voto provvisorio (mancanti = 1), quindi la media si aggiorna a ogni punteggio ed è **in grigio finché quella verifica non è completa**. I recuperi contano come voti a sé. Le colonne **Studente** e **Media** restano ferme mentre scorri in orizzontale. Nel piede la media di classe per ogni colonna (per la verifica in corso solo gli studenti completi).
+6. **Esporta** (il voto viene esportato solo quando lo studente è corretto del tutto): formato largo (una riga per studente), lungo (una riga per esercizio) o **Tutte le verifiche della classe** (una riga per studente: il voto di ogni verifica completa e la media) → *Copia* → incolla nella cella A1 di un foglio Google.
+7. **Importa una verifica già corretta (1.6.0)**: scheda *Verifiche* (o *Esporta*) → **⬇ Importa**. Scegli data e argomento, incolla da Google Fogli le colonne **Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN** (N = ultimo esercizio; cella vuota o "-" = esercizio non corretto; ammessi interi da 1 a 10; riga di intestazione facoltativa; una classe alla volta; gli studenti devono già essere in anagrafica) e tocca **Controlla**: il rapporto elenca gli studenti non trovati (non importati), quelli senza punteggi (segnati assenti), i valori non validi e la media dei voti completi, da confrontare col vecchio foglio. Poi **Importa**. La verifica nasce di tipo **Normale** per tutti, con N esercizi; il voto è ricalcolato con la formula dell'app. Per chi ha fatto un altro tipo (DSA, recupero) cambia il tipo in *Correzione → 👥 Studenti* e imposta in *Modifica* il numero di esercizi di quel tipo. Gli studenti della classe non presenti nell'elenco sono segnati assenti.
 
 Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più intenso salendo).
 
@@ -87,6 +89,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.6.0** — 07/12/2026 — Importazione di verifiche già corrette dal vecchio foglio (Cognome, Nome, Classe, es1…esN, con rapporto di controllo prima di confermare). Riepilogo: colonne con i voti delle altre verifiche della classe e **media complessiva in tempo reale** (grigia finché la verifica in corso non è completa), colonne Studente e Media fisse. Nuova esportazione "Tutte le verifiche della classe". I dati salvati restano compatibili; basta riaprire l'app due volte.
 - **1.5.0** — 03/12/2026 — Riepilogo: voti (anche provvisori e media) colorati con le stesse gradazioni dei punteggi, per fasce dal voto intero al "meno" del successivo.
 - **1.4.1** — 03/12/2026 — Il totale (Riepilogo e intestazioni in Correzione) conta già 1 punto per ogni esercizio non corretto, coerente con il voto provvisorio. L'esportazione resta sui punti reali.
 - **1.4.0** — 02/12/2026 — In Correzione: spunte per mostrare/nascondere ogni esercizio e interruttore "Nascondi righe già corrette". Basta riaprire l'app due volte; i dati restano.

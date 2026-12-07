@@ -261,6 +261,67 @@ def main():
         verifica(pg.locator('.riga').count() == 10, 'righe della verifica scelta')
         verifica(pg.is_disabled('#btn-annulla'), 'annulla svuotato al cambio verifica')
 
+        # 1.6.0 — Importa una verifica già corretta e Riepilogo con le altre verifiche
+        pg.click('nav [data-tab=verifiche]')
+        n_ver = pg.locator('.verifica').count()
+        pg.click('[data-az=importa-verifica]')
+        pg.fill('#imp-data', '2026-10-10')
+        pg.fill('#imp-arg', 'Vecchia <img src=x onerror="window.__xss2=1">')
+        verifica(pg.locator('[data-az=conferma]').is_hidden(), 'Importa nascosto prima del controllo')
+        pg.fill('#imp-testo', 'Cognome\tNome\tClasse\tEs1\tEs2\tEs3\tEs4\nRossi\tMario\t3B\t10\t10\t10\t10\nBianchi\tAnna\t3B\t5\t5\t-\t-\n'
+                              'Neri\tGiulia\t3B\t-\t-\t-\t-\nSconosciuto\tMax\t3B\t5\t5\t5\t5')
+        pg.click('[data-az=controlla]')
+        rapporto = pg.inner_text('#imp-rapporto')
+        verifica('3B' in rapporto and '4 esercizi' in rapporto, 'rapporto: classe ed esercizi')
+        verifica('Sconosciuto Max' in rapporto, 'rapporto: studente non trovato')
+        verifica('assenti' in rapporto and 'Neri Giulia' in rapporto, 'rapporto: senza punteggi segnato assente')
+        verifica('provvisorio' in rapporto, 'rapporto: voto provvisorio per esercizi vuoti')
+        verifica(pg.locator('[data-az=conferma]').is_visible(), 'Importa visibile dopo il controllo')
+        pg.fill('#imp-testo', 'Rossi\tMario\t3B\t10\t10\t10\t10\nBianchi\tAnna\t3B\t5\t5\t-\t-\nNeri\tGiulia\t3B\t-\t-\t-\t-')
+        verifica(pg.locator('[data-az=conferma]').is_hidden(), 'modificando il testo serve ricontrollare')
+        pg.screenshot(path=f'{SHOT}/10_importa.png')
+        pg.click('[data-az=controlla]')
+        pg.click('[data-az=conferma]')
+        verifica(pg.locator('.verifica').count() == n_ver + 1, 'verifica importata in elenco')
+        verifica(pg.evaluate('window.__xss2') is None, 'nessun XSS dall\'argomento importato')
+
+        pg.click('nav [data-tab=riepilogo]')
+        verifica(pg.locator('table.tab th.altra').count() == n_ver, 'una colonna per ogni altra verifica della classe')
+        riga_rossi = pg.locator('table.tab tbody tr', has_text='Rossi')
+        verifica('10,00' in riga_rossi.inner_text(), 'voto 10 della verifica importata')
+        verifica(riga_rossi.locator('td.media').count() == 1, 'colonna media presente')
+        verifica('provv' in riga_rossi.locator('td.media').get_attribute('class'), 'media grigia: verifica in corso non completa')
+        riga_bianchi = pg.locator('table.tab tbody tr', has_text='Bianchi')
+        verifica('3,70' in riga_bianchi.inner_text(), 'voto provvisorio della verifica importata (esercizi vuoti = 1)')
+        verifica('ass.' in pg.locator('table.tab tbody tr', has_text='Neri').inner_text(), 'senza punteggi = assente')
+        verifica(pg.eval_on_selector('table.tab td.nome', 'e => getComputedStyle(e).position') == 'sticky', 'colonna nome fissa')
+        verifica(pg.eval_on_selector('table.tab td.media', 'e => getComputedStyle(e).position') == 'sticky', 'colonna media fissa')
+        pg.click('th[data-col=media]')
+        verifica(pg.locator('table.tab th[data-col=media] .freccia').count() == 1, 'ordinamento per media')
+        pg.screenshot(path=f'{SHOT}/11_riepilogo_altre.png')
+        # la media segue i punteggi: completo tutta la verifica in corso di Rossi e la media diventa definitiva
+        pg.click('nav [data-tab=correzione]')
+        for _ in range(12):
+            r = pg.locator('.riga').filter(has_not=pg.locator('.on')).first
+            if r.count() == 0: break
+            r.locator('button[data-v="10"]').click()
+        pg.click('nav [data-tab=riepilogo]')
+        verifica('provv' not in pg.locator('table.tab tbody tr', has_text='Rossi').locator('td.media').get_attribute('class'),
+                 'media definitiva quando la verifica è completa')
+        # esportazione di tutte le verifiche
+        pg.click('nav [data-tab=esporta]')
+        tutte = pg.input_value('#exp-riepilogo')
+        verifica(tutte.split('\n')[0].startswith('Cognome\tNome\tClasse\t10/10/2026 Vecchia') and tutte.split('\n')[0].endswith('Media\tMedia (quarti)'),
+                 'export di tutte le verifiche')
+        # persistenza
+        pg.reload()
+        pg.click('nav [data-tab=verifiche]')
+        verifica(pg.locator('.verifica').count() == n_ver + 1, 'verifica importata dopo ricaricamento')
+        pg.set_viewport_size({'width': 1280, 'height': 800})
+        pg.click('nav [data-tab=riepilogo]')
+        pg.screenshot(path=f'{SHOT}/12_riepilogo_orizzontale.png')
+        pg.set_viewport_size({'width': 800, 'height': 1280})
+
         # Ripristino da file ostile: rifiutato, nessuno script eseguito, dati intatti
         pg.click('nav [data-tab=impostazioni]')
         n_prima = pg.locator('.elenco-st[data-st]').count()
@@ -289,6 +350,20 @@ def main():
         verifica(pg.locator('.elenco-st[data-st]').count() == 1, 'backup malformato ripristinato')
         pg.click('nav [data-tab=correzione]')
         verifica(pg.locator('.riga').count() == 2, 'correzione funzionante dopo ripristino malformato')
+
+        # Data non valida in un'altra verifica (backup modificato): l'intestazione del Riepilogo non esegue script
+        data_ostile = {'schema': 1, 'tipi': [{'id': 't_norm', 'nome': 'Normale'}],
+                       'studenti': [{'id': 's1', 'cognome': 'Blu', 'nome': 'Ada', 'classe': '5C'}],
+                       'verifiche': [{'id': 'v1', 'classe': '5C', 'data': '2026-11-30', 'esercizi': {'t_norm': 1}, 'righe': {}},
+                                     {'id': 'v2', 'classe': '5C', 'data': '<img src=x onerror="window.__xss3=1">',
+                                      'esercizi': {'t_norm': 1}, 'righe': {'s1': {'tipo': 't_norm', 'assente': False, 'punti': [6]}}}],
+                       'ui': {'tab': 'riepilogo', 'verificaId': 'v1'}}
+        pg.evaluate("j => localStorage.setItem('correttore.db', j)", json.dumps(data_ostile))
+        pg.reload()
+        pg.click('nav [data-tab=riepilogo]')
+        pg.wait_for_timeout(200)
+        verifica(pg.locator('table.tab th.altra').count() == 1, 'riepilogo con data ostile visualizzato')
+        verifica(pg.evaluate('window.__xss3') is None, 'nessun XSS dalla data di un\'altra verifica')
 
         # Dati salvati illeggibili (o con id ostili): nessuno script, copia conservata
         pg.evaluate("j => localStorage.setItem('correttore.db', j)", json.dumps(ostile))
