@@ -329,6 +329,8 @@ def main():
         pg.fill('[data-stampa=intestazione]', 'Matematica')
         pg.fill('[data-stampa=titolo]', 'Prova di stampa')
         pg.select_option('[data-stampa=voto]', 'entrambi')
+        verifica(pg.is_checked('[data-stampa=taglio]'), 'ordine per il taglio attivo di base')
+        pg.uncheck('[data-stampa=taglio]')
         with pg.expect_download() as dl:
             pg.click('[data-az=pdf-scarica]')
         verifica(dl.value.suggested_filename.startswith('griglie_3B_') and dl.value.suggested_filename.endswith('.pdf'), 'nome del PDF')
@@ -339,6 +341,8 @@ def main():
         pg.click('nav [data-tab=riepilogo]')
         pg.click('nav [data-tab=esporta]')
         verifica(pg.input_value('[data-stampa=titolo]') == 'Prova di stampa' and pg.input_value('[data-stampa=voto]') == 'entrambi', 'opzioni di stampa salvate')
+        verifica(not pg.is_checked('[data-stampa=taglio]'), 'taglio disattivato resta salvato')
+        pg.check('[data-stampa=taglio]')
         pg.screenshot(path=f'{SHOT}/15_griglie.png')
         # persistenza
         pg.reload()

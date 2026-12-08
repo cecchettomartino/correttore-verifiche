@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.8.0
+  Correttore Verifiche — versione 1.9.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.8.0';
+const VERSIONE = '1.9.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -808,7 +808,7 @@ const CORPI_GRIGLIA = [7.6, 7.2, 6.8, 6.4, 6]; // dal più grande: si usa il pri
 const FORMATI_VOTO = [['quarti', 'A quarti (es. 7-)'], ['decimale', 'Decimale (es. 6,70)'], ['entrambi', 'Entrambi']];
 const FORMATI_FOGLIO = [['a4', 'A4 con 2 griglie A5 affiancate'], ['a5', 'Una griglia per pagina A5']];
 
-function nuovaStampa() { return { intestazione: '', voto: 'quarti', firma: false, formato: 'a4' }; }
+function nuovaStampa() { return { intestazione: '', voto: 'quarti', firma: false, formato: 'a4', taglio: true }; }
 
 function normalizzaStampa(o) {
   const out = nuovaStampa();
@@ -817,6 +817,7 @@ function normalizzaStampa(o) {
   if (FORMATI_VOTO.some(f => f[0] === o.voto)) out.voto = o.voto;
   if (FORMATI_FOGLIO.some(f => f[0] === o.formato)) out.formato = o.formato;
   out.firma = o.firma === true;
+  out.taglio = o.taglio !== false;
   return out;
 }
 
@@ -1095,10 +1096,18 @@ function disegnaGriglia(p, x0, scheda, opz) {
   }
 }
 
+/* Ordine per il taglio a metà dei fogli A4: le sinistre sono la prima metà dell'elenco, le destre la seconda
+   (con 25 schede: 1-14, 2-15, …, 13 da sola). Dopo il taglio, blocco sinistro sopra il destro = elenco in ordine. */
+function ordinePerTaglio(schede) {
+  const meta = Math.ceil(schede.length / 2);
+  return schede.slice(0, meta).flatMap((s, i) => schede[i + meta] ? [s, schede[i + meta]] : [s]);
+}
+
 function pagineGriglie(schede, opz) {
   const perPagina = opz.formato === 'a5' ? 1 : 2;
   const dim = perPagina === 1 ? A5 : A4_ORIZZ;
   const pagine = [];
+  if (perPagina === 2 && opz.taglio) schede = ordinePerTaglio(schede);
   for (let i = 0; i < schede.length; i += perPagina) {
     const p = nuovaPagina(dim.w, dim.h);
     schede.slice(i, i + perPagina).forEach((s, j) => disegnaGriglia(p, j * dim.w / 2, s, opz));
@@ -2085,7 +2094,8 @@ function htmlCardGriglie(ver) {
     '<label class="campo">Foglio<select data-stampa="formato">' + opzioni(FORMATI_FOGLIO, o.formato) + '</select></label>' +
     '<label class="campo">Studente<select id="pdf-studente">' +
       opzioni([['', 'Tutti quelli pronti']].concat(d.schede.map(s => [s.stId, s.nome])), '') + '</select></label>' +
-    '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label></div>' +
+    '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label>' +
+    '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi (Drive)</button>' : '') + '</div></div>';
 }
@@ -2093,7 +2103,7 @@ function htmlCardGriglie(ver) {
 function salvaOpzioneStampa(ver, el) {
   const campo = el.dataset.stampa;
   if (campo === 'titolo') ver.titoloStampa = pulisci(el.value);
-  else if (campo === 'firma') db.stampa.firma = el.checked;
+  else if (campo === 'firma' || campo === 'taglio') db.stampa[campo] = el.checked;
   else db.stampa[campo] = el.value;
   salva();
 }

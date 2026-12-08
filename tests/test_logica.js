@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, grigliaStaNellaPagina };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, grigliaStaNellaPagina };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -687,6 +687,31 @@ test('griglia: salvata nel backup, normalizzata e stampata nel PDF', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(letta)), [{ punti: '6', voci: ['descrittore finto'] }]);
   const pdf = L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { griglia: letta })));
   assert.ok(pdf.includes('(descrittore finto)'));
+});
+
+test('taglio: 25 schede = 1-14, 2-15, … e 13 da sola', () => {
+  const n = k => Array.from({ length: k }, (_, i) => i + 1);
+  const o = Array.from(L.ordinePerTaglio(n(25)));
+  assert.deepStrictEqual(o.slice(0, 4), [1, 14, 2, 15]);
+  assert.deepStrictEqual(o.slice(-3), [12, 25, 13]);
+  assert.strictEqual(o.length, 25);
+  const sinistre = o.filter((_, i) => i % 2 === 0), destre = o.filter((_, i) => i % 2 === 1);
+  assert.deepStrictEqual(sinistre.concat(destre), n(25));
+  assert.deepStrictEqual(Array.from(L.ordinePerTaglio(n(4))), [1, 3, 2, 4]);
+  assert.deepStrictEqual(Array.from(L.ordinePerTaglio(n(1))), [1]);
+  assert.deepStrictEqual(Array.from(L.ordinePerTaglio([])), []);
+});
+
+test('taglio: attivo di base (anche su dati 1.8.0), disattivabile, ignorato in A5', () => {
+  assert.strictEqual(L.nuovaStampa().taglio, true);
+  assert.strictEqual(L.normalizzaStampa({ formato: 'a4' }).taglio, true);
+  assert.strictEqual(L.normalizzaStampa({ taglio: false }).taglio, false);
+  const quattro = [1, 2, 3, 4].map(scheda);
+  const nomi = opz => Array.from(L.pagineGriglie(quattro, Object.assign(L.nuovaStampa(), opz)),
+    p => (p.op.join(' ').match(/\(Prova \d\)/g) || []).join(''));
+  assert.deepStrictEqual(nomi({}), ['(Prova 1)(Prova 3)', '(Prova 2)(Prova 4)']);
+  assert.deepStrictEqual(nomi({ taglio: false }), ['(Prova 1)(Prova 2)', '(Prova 3)(Prova 4)']);
+  assert.deepStrictEqual(nomi({ formato: 'a5' }), ['(Prova 1)', '(Prova 2)', '(Prova 3)', '(Prova 4)']);
 });
 
 test('pdf: caratteri, a capo e troncamento', () => {
