@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, grigliaStaNellaPagina };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -612,6 +612,139 @@ test('testoMediaStudente: assenti o senza voti altrove → niente riga', () => {
   const rossi = db.studenti.find(s => s.cognome === 'Rossi');
   L.rigaDi(db, ver, rossi).assente = true;
   assert.strictEqual(L.testoMediaStudente(db, ver, rossi, altre), null);
+});
+
+/* ---------- Griglie PDF (1.8.0) ---------- */
+function dbCorretto() {
+  const { db, ver } = dbProva();
+  const [bianchi, rossi] = L.studentiDiClasse(db, '3B');
+  L.rigaDi(db, ver, bianchi).punti = [7, 7, 6];
+  L.rigaDi(db, ver, rossi).punti = [8, 5];
+  return { db, ver };
+}
+const scheda = n => ({ nome: 'Prova ' + n, classe: '3B', data: '01/12/2026', titolo: 'T (1) \\ fine', punti: [6, 7], totale: 13, voto: 6.85 });
+
+test('griglie: solo studenti completi, gli altri elencati, mai il tipo di verifica', () => {
+  const { db, ver } = dbCorretto();
+  const d = L.datiGriglie(db, ver);
+  assert.strictEqual(d.schede.length, 1);
+  assert.strictEqual(d.schede[0].nome, 'Bianchi Anna');
+  assert.strictEqual(d.schede[0].totale, 20);
+  assert.strictEqual(d.schede[0].titolo, 'Equazioni');
+  assert.strictEqual(d.incompleti.length, 2);
+  assert.ok(!JSON.stringify(d.schede).includes('DSA'));
+});
+
+test('griglie: assenti esclusi e titolo personalizzato', () => {
+  const { db, ver } = dbCorretto();
+  L.rigaDi(db, ver, L.studentiDiClasse(db, '3B')[2]).assente = true;
+  ver.titoloStampa = 'Verifica n. 2';
+  const d = L.datiGriglie(db, ver);
+  assert.strictEqual(d.assenti.length, 1);
+  assert.strictEqual(d.schede[0].titolo, 'Verifica n. 2');
+});
+
+test('griglie: formati del voto e nome file', () => {
+  assert.strictEqual(L.testoVotoStampa(6.7, 'quarti'), '7-');
+  assert.strictEqual(L.testoVotoStampa(6.7, 'decimale'), '6,70');
+  assert.strictEqual(L.testoVotoStampa(6.7, 'entrambi'), '7-  (6,70)');
+  assert.strictEqual(L.nomeFilePdf({ classe: '3 B/x', data: '2026-12-01' }), 'griglie_3_B_x_2026-12-01.pdf');
+});
+
+test('griglie: opzioni di stampa normalizzate e compatibili con vecchi backup', () => {
+  const vecchio = JSON.parse(JSON.stringify(L.nuovoDb()));
+  delete vecchio.stampa;
+  assert.strictEqual(L.migraDb(vecchio).stampa.formato, 'a4');
+  const o = L.normalizzaStampa({ voto: 'x', formato: 'a5', firma: 'si', intestazione: 3 });
+  assert.deepStrictEqual([o.voto, o.formato, o.firma, o.intestazione], ['quarti', 'a5', false, '3']);
+  const { db, ver } = dbProva();
+  ver.titoloStampa = 'Titolo';
+  assert.strictEqual(L.migraDb(JSON.parse(JSON.stringify(db))).verifiche[0].titoloStampa, 'Titolo');
+});
+
+test('griglia incollata: colonne, celle vuote, celle su più righe, testo semplice', () => {
+  const a = L.parseGriglia('Punti\tDescrittori\n1\tfinto uno\n2 - 3\tfinto due\n\tfinto tre\n4\t"riga a\nriga ""b"""\n');
+  assert.strictEqual(a.errore, null);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.fasce)), [{ punti: '1', voci: ['finto uno'] },
+    { punti: '2-3', voci: ['finto due', 'finto tre'] }, { punti: '4', voci: ['riga a', 'riga "b"'] }]);
+  const b = L.parseGriglia('7–8\nfinto, con virgola\naltro\n9-10\nultimo');
+  assert.deepStrictEqual(Array.from(b.fasce, f => f.punti + ':' + f.voci.length), ['7-8:2', '9-10:1']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(L.parseGriglia(L.testoGriglia(a.fasce)).fasce)), JSON.parse(JSON.stringify(a.fasce)));
+});
+
+test('griglia incollata: errori', () => {
+  assert.ok(L.parseGriglia('').errore);
+  assert.ok(L.parseGriglia('6\n7\nx').errore.includes('6'));
+  assert.deepStrictEqual(Array.from(L.parseGriglia('1\ta\nboh\tb').scartate), [2]);
+  assert.ok(L.parseGriglia('1\n' + 'parola '.repeat(2000)).errore.includes('A5'));
+});
+
+test('griglia: salvata nel backup, normalizzata e stampata nel PDF', () => {
+  const db = L.nuovoDb();
+  assert.strictEqual(db.griglia.length, 0);
+  db.griglia = [{ punti: '6', voci: ['descrittore finto', ''] }, { punti: '', voci: ['x'] }, null];
+  const letta = L.migraDb(JSON.parse(JSON.stringify(db))).griglia;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(letta)), [{ punti: '6', voci: ['descrittore finto'] }]);
+  const pdf = L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { griglia: letta })));
+  assert.ok(pdf.includes('(descrittore finto)'));
+});
+
+test('pdf: caratteri, a capo e troncamento', () => {
+  assert.strictEqual(L.winAnsi('č’½è'), 'c\u0092½è');
+  assert.strictEqual(L.winAnsi('√'), '?');
+  const righe = L.aCapo('a'.repeat(200), 'F1', 10, 100);
+  assert.ok(righe.length > 1 && Array.from(righe).every(r => L.larghezza(r, 'F1', 10) <= 100));
+  const corte = L.limitaRighe(righe, 2, 'F1', 10, 100);
+  assert.strictEqual(corte.length, 2);
+  assert.ok(corte[1].endsWith('…'));
+});
+
+test('pdf: due griglie per foglio A4 o una per pagina A5', () => {
+  const tre = [scheda(1), scheda(2), scheda(3)];
+  const a4 = L.pagineGriglie(tre, L.nuovaStampa());
+  assert.strictEqual(a4.length, 2);
+  assert.strictEqual(Math.round(a4[0].w), 842);
+  const a5 = L.pagineGriglie(tre, Object.assign(L.nuovaStampa(), { formato: 'a5' }));
+  assert.strictEqual(a5.length, 3);
+  assert.strictEqual(Math.round(a5[0].w), 420);
+});
+
+test('pdf: contenuto entro la pagina anche con 30 esercizi e testi lunghi', () => {
+  const s = Object.assign(scheda(1), { punti: Array(30).fill(10), titolo: 'lungo '.repeat(80), nome: 'Nome '.repeat(40) });
+  const griglia = Array.from({ length: 6 }, (_, i) => ({ punti: String(i + 1), voci: Array(3).fill('descrittore di prova abbastanza lungo') }));
+  assert.ok(L.grigliaStaNellaPagina(griglia, 30));
+  const [p] = L.pagineGriglie([s], { griglia, intestazione: 'x '.repeat(200), voto: 'entrambi', firma: true, formato: 'a5' });
+  const ys = Array.from(p.op).map(o => / (-?[\d.]+) Td /.exec(o)).filter(Boolean).map(m => Number(m[1]));
+  assert.ok(Math.min(...ys) >= 24, 'testo troppo in basso: ' + Math.min(...ys));
+});
+
+test('pdf: struttura, xref ed escape', () => {
+  const pdf = L.documentoPdf(L.pagineGriglie([scheda(1), scheda(2), scheda(3)], L.nuovaStampa()));
+  assert.ok(pdf.startsWith('%PDF-1.4') && pdf.endsWith('%%EOF\n'));
+  assert.ok(pdf.includes('T \\(1\\) \\\\ fine'));
+  assert.ok(Array.from(pdf).every(c => c.charCodeAt(0) < 256));
+  const inizio = Number(/startxref\n(\d+)/.exec(pdf)[1]);
+  assert.strictEqual(pdf.slice(inizio, inizio + 4), 'xref');
+  [...pdf.slice(inizio).matchAll(/(\d{10}) 00000 n/g)].forEach((m, i) => {
+    assert.ok(pdf.startsWith((i + 1) + ' 0 obj', Number(m[1])), 'offset oggetto ' + (i + 1));
+  });
+});
+
+test('pdf: classe lunga troncata, non si sovrappone alla data', () => {
+  const s = Object.assign(scheda(1), { classe: 'W'.repeat(60) });
+  const [p] = L.pagineGriglie([s], Object.assign(L.nuovaStampa(), { formato: 'a5' }));
+  const op = Array.from(p.op).find(o => o.includes('(Classe: '));
+  const testo = /\((.*)\) Tj/.exec(op)[1];
+  const fine = Number(/ ([\d.]+) [\d.]+ Td/.exec(op)[1]) + L.larghezza(testo, 'F1', 11);
+  const opData = Array.from(p.op).find(o => o.includes('(Data: '));
+  const inizioData = Number(/ ([\d.]+) [\d.]+ Td/.exec(opData)[1]);
+  assert.ok(testo.startsWith('Classe: WWW') && testo.endsWith('\u0085') && fine < inizioData, 'classe fino a ' + fine + ', data da ' + inizioData);
+});
+
+test('griglia da backup: fasce con punti non validi scartate', () => {
+  const db = L.nuovoDb();
+  db.griglia = [{ punti: 'WWWWWWWW', voci: ['finto'] }, { punti: '7-8', voci: ['finto'] }];
+  assert.deepStrictEqual(Array.from(L.migraDb(JSON.parse(JSON.stringify(db))).griglia, f => f.punti), ['7-8']);
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

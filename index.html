@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.7.0
+  Correttore Verifiche — versione 1.8.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.7.0';
+const VERSIONE = '1.8.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -262,6 +262,8 @@ function nuovoDb() {
     tipoDefaultDsa: 't_dsa',
     verifiche: [],
     ultimoBackup: null,
+    stampa: nuovaStampa(),
+    griglia: [],
     ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true },
   };
 }
@@ -282,6 +284,8 @@ function migraDb(obj) {
   db.tipoDefaultDsa = obj.tipoDefaultDsa;
   db.ultimoBackup = dataValida(obj.ultimoBackup) ? obj.ultimoBackup : null;
   db.ui = normalizzaUi(obj.ui);
+  db.stampa = normalizzaStampa(obj.stampa);
+  db.griglia = normalizzaGriglia(obj.griglia);
   if (!db.tipi.length) db.tipi = tipiPredefiniti();
   if (!trovaTipo(db, db.tipoDefault)) db.tipoDefault = db.tipi[0].id;
   if (!trovaTipo(db, db.tipoDefaultDsa)) db.tipoDefaultDsa = db.tipoDefault;
@@ -328,7 +332,7 @@ function normalizzaVerifica(v) {
     if (eOggetto(r)) righe[id] = { tipo: comeTesto(r.tipo), assente: !!r.assente, punti: Array.isArray(r.punti) ? r.punti : [] };
   });
   return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
-    filtro: normalizzaFiltro(v.filtro) };
+    filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa) };
 }
 
 /* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
@@ -795,6 +799,341 @@ function serveBackup(db, oggi) {
   const giorni = (oggi - new Date(db.ultimoBackup)) / 86400000;
   return giorni >= GIORNI_PROMEMORIA_BACKUP;
 }
+
+/* ---------- Griglie di valutazione da stampare in PDF (1.8.0) ---------- */
+/* Il testo della griglia di valutazione NON sta nel codice: lo incolla l'utente (Impostazioni)
+   e resta in db.griglia = [{ punti: '2-3', voci: ['…', '…'] }]. */
+const MAX_FASCE = 12;
+const CORPI_GRIGLIA = [7.6, 7.2, 6.8, 6.4, 6]; // dal più grande: si usa il primo che sta nella pagina
+const FORMATI_VOTO = [['quarti', 'A quarti (es. 7-)'], ['decimale', 'Decimale (es. 6,70)'], ['entrambi', 'Entrambi']];
+const FORMATI_FOGLIO = [['a4', 'A4 con 2 griglie A5 affiancate'], ['a5', 'Una griglia per pagina A5']];
+
+function nuovaStampa() { return { intestazione: '', voto: 'quarti', firma: false, formato: 'a4' }; }
+
+function normalizzaStampa(o) {
+  const out = nuovaStampa();
+  if (!eOggetto(o)) return out;
+  out.intestazione = comeTesto(o.intestazione);
+  if (FORMATI_VOTO.some(f => f[0] === o.voto)) out.voto = o.voto;
+  if (FORMATI_FOGLIO.some(f => f[0] === o.formato)) out.formato = o.formato;
+  out.firma = o.firma === true;
+  return out;
+}
+
+function normalizzaGriglia(g) {
+  if (!Array.isArray(g)) return [];
+  return g.filter(eOggetto).map(f => ({ punti: pulisci(comeTesto(f.punti)).slice(0, 8),
+    voci: Array.isArray(f.voci) ? f.voci.map(v => pulisci(comeTesto(v))).filter(Boolean) : [] }))
+    .filter(f => FASCIA_PUNTI.test(f.punti) && f.voci.length).slice(0, MAX_FASCE);
+}
+
+/* Celle di un testo copiato da Google Fogli: tabulazioni; le celle con più righe sono tra virgolette. */
+function celleTsv(testo) {
+  const righe = [];
+  const re = /("(?:[^"]|"")*"(?=\t|\r?\n|$)|[^\t\r\n]*)(\t|\r?\n|$)/g;
+  let riga = [], m;
+  const t = String(testo || '');
+  while ((m = re.exec(t))) {
+    const c = m[1];
+    riga.push(c.length > 1 && c[0] === '"' && c.endsWith('"') ? c.slice(1, -1).replace(/""/g, '"') : c);
+    if (m[2] !== '\t') { righe.push(riga); riga = []; }
+    if (!m[2]) break;
+  }
+  return righe;
+}
+
+const FASCIA_PUNTI = /^\d{1,2}(\s*[-–]\s*\d{1,2})?$/;
+
+/* Griglia incollata: "punti ⇥ descrittore" (cella punti vuota = continua la fascia sopra),
+   oppure testo semplice con i punti da soli su una riga e sotto i descrittori. */
+function parseGriglia(testo) {
+  const fasce = [], scartate = [];
+  celleTsv(testo).forEach((celle, i) => {
+    if (!celle.some(c => c.trim())) return;
+    let punti = pulisci(celle[0]), resto = celle.slice(1);
+    if (!fasce.length && /^punt(i|eggio)$/i.test(punti)) return; // riga di intestazione
+    if (!FASCIA_PUNTI.test(punti)) {
+      if (celle.length > 1 && punti) { scartate.push(i + 1); return; }
+      if (celle.length === 1) resto = celle;
+      punti = '';
+    }
+    if (punti) fasce.push({ punti: punti.replace(/\s/g, '').replace('–', '-'), voci: [] });
+    const voci = resto.join('\n').split(/\r?\n/).map(pulisci).filter(Boolean);
+    if (!voci.length) return;
+    if (!fasce.length) { scartate.push(i + 1); return; }
+    fasce[fasce.length - 1].voci.push(...voci);
+  });
+  let errore = null;
+  const vuote = fasce.filter(f => !f.voci.length).map(f => f.punti);
+  if (!fasce.length) errore = 'Nessuna fascia trovata: ogni fascia inizia con i punti (es. 6 oppure 7-8)';
+  else if (vuote.length) errore = 'Fasce senza descrittori: ' + vuote.join(', ');
+  else if (fasce.length > MAX_FASCE) errore = 'Troppe fasce (' + fasce.length + '): il massimo è ' + MAX_FASCE;
+  else if (!grigliaStaNellaPagina(fasce, 10)) errore = 'Testo troppo lungo: la griglia non sta in un foglio A5';
+  return { fasce, scartate, errore };
+}
+
+function testoGriglia(griglia) {
+  return griglia.map(f => f.voci.map((v, i) => (i ? '' : f.punti) + '\t' + v).join('\n')).join('\n');
+}
+
+/* Una scheda per ogni studente corretto del tutto; gli altri sono elencati a parte.
+   Il tipo di verifica (es. DSA) non entra mai nella scheda consegnata allo studente. */
+function datiGriglie(db, ver) {
+  const schede = [], assenti = [], incompleti = [];
+  studentiDiClasse(db, ver.classe).forEach(st => {
+    const s = statoStudente(db, ver, st);
+    const nome = st.cognome + ' ' + st.nome;
+    if (s.riga.assente) { assenti.push(nome); return; }
+    if (!s.completo) { incompleti.push(nome); return; }
+    schede.push({ stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(ver.data),
+      titolo: pulisci(ver.titoloStampa) || pulisci(ver.argomento) || 'Verifica di matematica',
+      punti: s.punti.slice(), totale: s.totale, voto: s.voto });
+  });
+  return { schede, assenti, incompleti };
+}
+
+function testoVotoStampa(v, formato) {
+  if (formato === 'decimale') return formatta2(v);
+  if (formato === 'entrambi') return votoQuarti(v) + '  (' + formatta2(v) + ')';
+  return votoQuarti(v);
+}
+
+function nomeFilePdf(ver) {
+  const parte = x => pulisci(x).replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_+|_+$/g, '');
+  return ['griglie', parte(ver.classe), parte(ver.data)].filter(Boolean).join('_') + '.pdf';
+}
+
+/* ---------- Mini generatore PDF (senza librerie): testo Helvetica, linee e rettangoli ---------- */
+/* Larghezze (millesimi di corpo) dei caratteri WinAnsi dal 32 al 255. */
+const LARGHEZZE = {
+  F1: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],
+  F2: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556],
+};
+const WINANSI_EXTRA = { '€': 128, '…': 133, 'Š': 138, 'Œ': 140, 'Ž': 142, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149,
+  '–': 150, '—': 151, 'š': 154, 'œ': 156, 'ž': 158, 'Ÿ': 159, '−': 45, 'đ': 100, 'Đ': 68, 'ł': 108, 'Ł': 76 };
+
+/* Converte in byte WinAnsi (un carattere = un byte); le lettere non previste perdono l'accento (č → c). */
+function winAnsi(testo) {
+  let out = '';
+  for (const ch of String(testo).normalize('NFC')) {
+    const c = ch.codePointAt(0);
+    if ((c >= 32 && c < 127) || (c >= 160 && c <= 255)) out += ch;
+    else if (WINANSI_EXTRA[ch]) out += String.fromCharCode(WINANSI_EXTRA[ch]);
+    else {
+      const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
+      out += /^[ -~]+$/.test(base) ? base : '?';
+    }
+  }
+  return out;
+}
+
+function larghezza(testo, font, corpo) {
+  let tot = 0;
+  for (const ch of winAnsi(testo)) tot += LARGHEZZE[font][ch.charCodeAt(0) - 32] || 556;
+  return tot * corpo / 1000;
+}
+
+/* Manda a capo per parole; spezza le parole più larghe della colonna. */
+function aCapo(testo, font, corpo, max) {
+  const righe = [];
+  let riga = '';
+  pulisci(testo).split(' ').forEach(parola => {
+    const prova = riga ? riga + ' ' + parola : parola;
+    if (larghezza(prova, font, corpo) <= max) { riga = prova; return; }
+    if (riga) righe.push(riga);
+    riga = '';
+    for (const ch of parola) {
+      if (riga && larghezza(riga + ch, font, corpo) > max) { righe.push(riga); riga = ''; }
+      riga += ch;
+    }
+  });
+  if (riga) righe.push(riga);
+  return righe;
+}
+
+/* Al massimo n righe: se il testo non ci sta, l'ultima finisce con "…". */
+function limitaRighe(righe, n, font, corpo, max) {
+  if (righe.length <= n) return righe;
+  const out = righe.slice(0, n);
+  let ultima = out[n - 1];
+  while (ultima && larghezza(ultima + '…', font, corpo) > max) ultima = ultima.slice(0, -1);
+  out[n - 1] = ultima + '…';
+  return out;
+}
+
+const num = x => x.toFixed(2);
+
+/* Pagina con coordinate dall'alto verso il basso (in punti). */
+function nuovaPagina(w, h) { return { w, h, op: [] }; }
+
+function scrivi(p, x, y, testo, font, corpo, allinea) {
+  const larg = larghezza(testo, font, corpo);
+  const xx = allinea === 'centro' ? x - larg / 2 : allinea === 'destra' ? x - larg : x;
+  const sicuro = winAnsi(testo).replace(/[\\()]/g, '\\$&');
+  p.op.push('BT /' + font + ' ' + corpo + ' Tf ' + num(xx) + ' ' + num(p.h - y) + ' Td (' + sicuro + ') Tj ET');
+}
+
+function linea(p, x1, y1, x2, y2, spessore) {
+  p.op.push(num(spessore || 0.6) + ' w ' + num(x1) + ' ' + num(p.h - y1) + ' m ' + num(x2) + ' ' + num(p.h - y2) + ' l S');
+}
+
+function rettangolo(p, x, y, w, h, grigio) {
+  const dati = num(x) + ' ' + num(p.h - y - h) + ' ' + num(w) + ' ' + num(h) + ' re';
+  p.op.push(grigio ? grigio + ' g ' + dati + ' f 0 g' : '0.6 w ' + dati + ' S');
+}
+
+const A5 = { w: 419.53, h: 595.28 };
+const A4_ORIZZ = { w: 841.89, h: 595.28 };
+const MARGINE = 24;
+
+function testataGriglia(p, x, w, scheda, opz) {
+  let y = MARGINE + 8;
+  const centrate = (testo, font, corpo, max) => limitaRighe(aCapo(testo, font, corpo, w), max, font, corpo, w).forEach(r => {
+    scrivi(p, x + w / 2, y, r, font, corpo, 'centro');
+    y += corpo * 1.25;
+  });
+  if (pulisci(opz.intestazione)) centrate(opz.intestazione, 'F1', 9, 2);
+  y += 4;
+  centrate(scheda.titolo, 'F2', 12, 2);
+  y += 7;
+  let corpo = 11;
+  const etichetta = 'Cognome e nome: ';
+  const spazio = w - larghezza(etichetta, 'F1', 11);
+  while (corpo > 7 && larghezza(scheda.nome, 'F2', corpo) > spazio) corpo -= 0.5;
+  scrivi(p, x, y, etichetta, 'F1', 11);
+  scrivi(p, x + w - spazio, y, limitaRighe(aCapo(scheda.nome, 'F2', corpo, spazio), 1, 'F2', corpo, spazio)[0] || '', 'F2', corpo);
+  y += 16;
+  const unaRiga = (testo, max) => {
+    let t = pulisci(testo).slice(0, 200);
+    if (larghezza(t, 'F1', 11) <= max) return t;
+    while (t && larghezza(t + '…', 'F1', 11) > max) t = t.slice(0, -1);
+    return t + '…';
+  };
+  const data = unaRiga('Data: ' + scheda.data, w / 2);
+  scrivi(p, x, y, unaRiga('Classe: ' + scheda.classe, w - larghezza(data, 'F1', 11) - 12), 'F1', 11);
+  scrivi(p, x + w, y, data, 'F1', 11, 'destra');
+  return y + 10;
+}
+
+/* Righe di una fascia già mandate a capo: [testo, rientro]. */
+function righeFascia(voci, corpo, largTesto) {
+  return voci.flatMap(v => aCapo(v, 'F1', corpo, largTesto - 8).map((r, i) => [r, i ? 8 : 0]));
+}
+
+const COL_PUNTI = 36;
+const passoRiga = corpo => corpo * 1.2;
+
+function altezzaDescrittori(griglia, w, corpo) {
+  return griglia.reduce((tot, f) => tot + righeFascia(f.voci, corpo, w - COL_PUNTI - 6).length * passoRiga(corpo) + 4, 15);
+}
+
+function tabellaDescrittori(p, x, y, w, griglia, corpo) {
+  const passo = passoRiga(corpo);
+  linea(p, x, y, x + w, y, 1);
+  y += 11;
+  scrivi(p, x + COL_PUNTI / 2, y, 'PUNTI', 'F2', 8, 'centro');
+  scrivi(p, x + COL_PUNTI + 4, y, 'DESCRITTORI DI LIVELLO', 'F2', 8);
+  y += 4;
+  linea(p, x, y, x + w, y);
+  griglia.forEach(f => {
+    const righe = righeFascia(f.voci, corpo, w - COL_PUNTI - 6);
+    const alto = righe.length * passo + 4;
+    righe.forEach(([r, rientro], i) => scrivi(p, x + COL_PUNTI + 4 + rientro, y + corpo + 1.2 + i * passo, r, 'F1', corpo));
+    scrivi(p, x + COL_PUNTI / 2, y + alto / 2 + 3, f.punti, 'F2', 8.5, 'centro');
+    y += alto;
+    linea(p, x, y, x + w, y);
+  });
+  return y;
+}
+
+/* Corpo del testo della griglia che sta nello spazio disponibile (null se nessuno ci sta).
+   Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma. */
+function corpoGriglia(griglia, nEs) {
+  const testata = 142, punteggi = Math.ceil(nEs / 10) * 35, coda = 10 + 5 + 28 + 22;
+  const spazio = A5.h - MARGINE - testata - punteggi - coda;
+  return CORPI_GRIGLIA.find(c => altezzaDescrittori(griglia, A5.w - 2 * MARGINE, c) <= spazio) || null;
+}
+
+function grigliaStaNellaPagina(griglia, nEs) { return corpoGriglia(griglia, nEs) !== null; }
+
+/* Esercizi e punteggi, 10 per fascia. */
+function tabellaPunteggi(p, x, y, w, punti) {
+  const testa = 54, cella = (w - testa) / 10, alto = 15;
+  for (let da = 0; da < punti.length; da += 10) {
+    const fascia = punti.slice(da, da + 10);
+    const larg = testa + cella * fascia.length;
+    rettangolo(p, x, y, larg, alto, 0.9);
+    [0, 1, 2].forEach(i => linea(p, x, y + i * alto, x + larg, y + i * alto));
+    [0].concat(fascia.map((_, i) => testa + i * cella), [larg]).forEach(dx => linea(p, x + dx, y, x + dx, y + 2 * alto));
+    scrivi(p, x + 4, y + 10.5, 'Esercizio', 'F1', 8.5);
+    scrivi(p, x + 4, y + alto + 10.5, 'Punti', 'F1', 8.5);
+    fascia.forEach((v, i) => {
+      const cx = x + testa + i * cella + cella / 2;
+      scrivi(p, cx, y + 10.5, String(da + i + 1), 'F1', 8.5, 'centro');
+      scrivi(p, cx, y + alto + 11, String(v), 'F2', 10, 'centro');
+    });
+    y += 2 * alto + 5;
+  }
+  return y;
+}
+
+/* Disegna una griglia A5 con l'angolo sinistro in x0. */
+function disegnaGriglia(p, x0, scheda, opz) {
+  const x = x0 + MARGINE, w = A5.w - 2 * MARGINE;
+  let y = testataGriglia(p, x, w, scheda, opz);
+  const griglia = opz.griglia || [];
+  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length) || 6);
+  y += 10;
+  y = tabellaPunteggi(p, x, y, w, scheda.punti) + 5;
+  scrivi(p, x, y + 18, 'Totale: ' + scheda.totale + ' / ' + (10 * scheda.punti.length), 'F1', 11);
+  rettangolo(p, x + w - 150, y, 150, 28);
+  scrivi(p, x + w - 142, y + 18, 'VOTO', 'F2', 11);
+  scrivi(p, x + w - 55, y + 19, testoVotoStampa(scheda.voto, opz.voto), 'F2', 14, 'centro');
+  if (opz.firma) {
+    scrivi(p, x, A5.h - MARGINE, 'Firma del docente', 'F1', 9);
+    linea(p, x + 82, A5.h - MARGINE + 2, x + 230, A5.h - MARGINE + 2);
+  }
+}
+
+function pagineGriglie(schede, opz) {
+  const perPagina = opz.formato === 'a5' ? 1 : 2;
+  const dim = perPagina === 1 ? A5 : A4_ORIZZ;
+  const pagine = [];
+  for (let i = 0; i < schede.length; i += perPagina) {
+    const p = nuovaPagina(dim.w, dim.h);
+    schede.slice(i, i + perPagina).forEach((s, j) => disegnaGriglia(p, j * dim.w / 2, s, opz));
+    if (perPagina === 2) p.op.push('q [3 3] 0 d 0.5 G 0.5 w ' + num(dim.w / 2) + ' 0 m ' + num(dim.w / 2) + ' ' + num(dim.h) + ' l S Q');
+    pagine.push(p);
+  }
+  return pagine;
+}
+
+/* Assembla il file PDF: restituisce una stringa con un carattere per byte. */
+function documentoPdf(pagine) {
+  const font = nome => '<< /Type /Font /Subtype /Type1 /BaseFont /' + nome + ' /Encoding /WinAnsiEncoding >>';
+  const oggetti = ['<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count ' + pagine.length + ' /Kids [' + pagine.map((_, i) => (5 + 2 * i) + ' 0 R').join(' ') + '] >>',
+    font('Helvetica'), font('Helvetica-Bold')];
+  pagine.forEach((p, i) => {
+    const flusso = p.op.join('\n');
+    oggetti.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + num(p.w) + ' ' + num(p.h) + '] ' +
+      '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + 2 * i) + ' 0 R >>');
+    oggetti.push('<< /Length ' + flusso.length + ' >>\nstream\n' + flusso + '\nendstream');
+  });
+  let pdf = '%PDF-1.4\n';
+  const posizioni = oggetti.map((o, i) => {
+    const inizio = pdf.length;
+    pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n';
+    return inizio;
+  });
+  const xref = pdf.length;
+  pdf += 'xref\n0 ' + (oggetti.length + 1) + '\n0000000000 65535 f \n' +
+    posizioni.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('') +
+    'trailer\n<< /Size ' + (oggetti.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+  return pdf;
+}
+
+function byteDi(testo) { return Uint8Array.from(testo, c => c.charCodeAt(0)); }
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1708,14 +2047,18 @@ function renderEsporta(el) {
   const blocco = (id, titolo, desc, testo) => '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">' + titolo + '</h2>' +
     '<button class="btn primario" data-copia="' + id + '">Copia</button></div>' +
     '<p class="piccolo muted">' + desc + '</p><textarea id="' + id + '" readonly>' + esc(testo) + '</textarea></div>';
-  el.innerHTML = '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
+  el.innerHTML = htmlCardGriglie(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
     '<button class="btn" data-az="importa-verifica">⬇ Importa verifica</button></div>' +
     '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incolla nella cella A1 di un foglio Google.</p>' +
     blocco('exp-largo', 'Formato largo', 'Una riga per studente: esercizi, totale e voto.', esportaLargo(db, ver)) +
     blocco('exp-lungo', 'Formato lungo', 'Una riga per studente ed esercizio (gli assenti sono esclusi).', esportaLungo(db, ver)) +
     blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
+  el.onchange = e => { if (e.target.dataset.stampa) salvaOpzioneStampa(ver, e.target); };
   el.onclick = e => {
     if (e.target.closest('[data-az="importa-verifica"]')) { apriImportaVerifica(); return; }
+    if (e.target.closest('[data-az="vai-impostazioni"]')) { vaiA('impostazioni'); return; }
+    if (e.target.closest('[data-az="pdf-scarica"]')) { scaricaGriglie(ver); return; }
+    if (e.target.closest('[data-az="pdf-condividi"]')) { condividiGriglie(ver); return; }
     const b = e.target.closest('[data-copia]');
     if (!b) return;
     const area = document.getElementById(b.dataset.copia);
@@ -1723,9 +2066,86 @@ function renderEsporta(el) {
   };
 }
 
+/* ---------- 5.4 bis Griglie PDF ---------- */
+function htmlCardGriglie(ver) {
+  const d = datiGriglie(db, ver), o = db.stampa;
+  const elenco = (titolo, lista) => lista.length ? '<p class="piccolo muted">' + titolo + ' (' + lista.length + '): ' + lista.map(esc).join(', ') + '</p>' : '';
+  const spento = d.schede.length && db.griglia.length ? '' : ' disabled';
+  const senzaGriglia = db.griglia.length ? '' : '<div class="avviso riga-flex"><span class="spazio">Prima carica la tua griglia di valutazione.</span>' +
+    '<button class="btn piccolo" data-az="vai-impostazioni">Carica griglia</button></div>';
+  return '<div class="card" id="card-griglie"><h2>🖨 Griglie da consegnare (PDF)</h2>' +
+    '<p class="piccolo muted">Una griglia per ogni studente corretto del tutto: <b>' + d.schede.length + '</b> pronte.</p>' +
+    senzaGriglia + elenco('Non ancora completi, esclusi', d.incompleti) + elenco('Assenti, esclusi', d.assenti) +
+    '<div class="griglia2">' +
+    '<label class="campo">Titolo della verifica<input type="text" data-stampa="titolo" value="' + esc(ver.titoloStampa || '') +
+      '" placeholder="' + esc(ver.argomento || 'Verifica di matematica') + '"></label>' +
+    '<label class="campo">Intestazione (facoltativa)<input type="text" data-stampa="intestazione" value="' + esc(o.intestazione) +
+      '" placeholder="es. Matematica · a.s. 2026/27"></label>' +
+    '<label class="campo">Voto<select data-stampa="voto">' + opzioni(FORMATI_VOTO, o.voto) + '</select></label>' +
+    '<label class="campo">Foglio<select data-stampa="formato">' + opzioni(FORMATI_FOGLIO, o.formato) + '</select></label>' +
+    '<label class="campo">Studente<select id="pdf-studente">' +
+      opzioni([['', 'Tutti quelli pronti']].concat(d.schede.map(s => [s.stId, s.nome])), '') + '</select></label>' +
+    '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label></div>' +
+    '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
+    (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi (Drive)</button>' : '') + '</div></div>';
+}
+
+function salvaOpzioneStampa(ver, el) {
+  const campo = el.dataset.stampa;
+  if (campo === 'titolo') ver.titoloStampa = pulisci(el.value);
+  else if (campo === 'firma') db.stampa.firma = el.checked;
+  else db.stampa[campo] = el.value;
+  salva();
+}
+
+function puoCondividerePdf() {
+  try {
+    return !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] });
+  } catch (e) {
+    return false;
+  }
+}
+
+function creaFilePdf(ver) {
+  const schedeTutte = datiGriglie(db, ver).schede;
+  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length))) return null;
+  const scelto = $('#pdf-studente').value;
+  const schede = schedeTutte.filter(s => !scelto || s.stId === scelto);
+  if (!schede.length) return null;
+  const nome = scelto ? nomeFilePdf(ver).replace(/\.pdf$/, '_singola.pdf') : nomeFilePdf(ver);
+  const opz = Object.assign({ griglia: db.griglia }, db.stampa);
+  return new File([byteDi(documentoPdf(pagineGriglie(schede, opz)))], nome, { type: 'application/pdf' });
+}
+
+function scaricaFile(file) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function scaricaGriglie(ver) {
+  const file = creaFilePdf(ver);
+  if (!file) { toast('PDF non creato: nessuna griglia pronta o testo troppo lungo per la pagina'); return; }
+  scaricaFile(file);
+  toast('PDF salvato in Download');
+}
+
+function condividiGriglie(ver) {
+  const file = creaFilePdf(ver);
+  if (!file) { toast('PDF non creato: nessuna griglia pronta o testo troppo lungo per la pagina'); return; }
+  navigator.share({ files: [file], title: file.name }).catch(e => {
+    if (e.name !== 'AbortError') toast('Condivisione non riuscita: usa Scarica PDF');
+  });
+}
+
 /* ---------- 5.5 Impostazioni ---------- */
 function renderImpostazioni(el) {
-  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardBackup() + htmlCardInfo();
+  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardGriglia() + htmlCardBackup() + htmlCardInfo();
   el.onclick = gestisciClickImpostazioni;
   el.onchange = gestisciChangeImpostazioni;
 }
@@ -1758,6 +2178,37 @@ function htmlCardTipi() {
     '<label class="campo">Tipo predefinito per DSA<select data-campo="tipo-default-dsa">' + opzioni(op, db.tipoDefaultDsa) + '</select></label></div></div>';
 }
 
+function htmlCardGriglia() {
+  const n = db.griglia.length;
+  return '<div class="card" id="card-griglia"><h2>Griglia di valutazione</h2>' +
+    '<p class="piccolo muted">Incolla le colonne <b>Punti ⇥ Descrittore</b> da Google Fogli (cella dei punti vuota = stessa fascia), ' +
+    'oppure testo con i punti da soli su una riga e sotto i descrittori. Resta solo su questo dispositivo e nei tuoi backup.</p>' +
+    '<textarea id="imp-griglia" placeholder="6&#9;primo descrittore&#10;&#9;secondo descrittore">' + esc(testoGriglia(db.griglia)) + '</textarea>' +
+    '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa-griglia">Importa griglia</button>' +
+    (n ? '<button class="btn pericolo" data-az="rimuovi-griglia">Rimuovi</button>' : '') + '</div>' +
+    '<div id="griglia-stato" class="rapporto">' + (n ? '<p class="ok">✅ Griglia caricata: fasce ' +
+      db.griglia.map(f => esc(f.punti) + ' (' + f.voci.length + ')').join(' · ') + '</p>' : '<p class="muted">Nessuna griglia caricata.</p>') + '</div></div>';
+}
+
+function importaGriglia() {
+  const r = parseGriglia($('#imp-griglia').value);
+  if (r.errore || r.scartate.length) {
+    $('#griglia-stato').innerHTML = '<p class="att">⚠️ ' + esc(r.errore || 'Righe non riconosciute: ' + r.scartate.join(', ')) + '. Griglia non modificata.</p>';
+    return;
+  }
+  db.griglia = r.fasce;
+  salva();
+  render();
+  toast('Griglia importata: ' + r.fasce.length + ' fasce');
+}
+
+function rimuoviGriglia() {
+  if (!confirm('Rimuovere la griglia di valutazione da questo dispositivo?')) return;
+  db.griglia = [];
+  salva();
+  render();
+}
+
 function htmlCardBackup() {
   const ult = db.ultimoBackup ? new Date(db.ultimoBackup).toLocaleString('it-IT') : 'mai';
   const pers = stato.persistente === true ? '✅ attiva: Chrome non cancellerà i dati da solo'
@@ -1783,6 +2234,8 @@ function gestisciClickImpostazioni(e) {
   const tipo = b.closest('[data-tipo]');
   switch (b.dataset.az) {
     case 'importa': importaStudenti(); break;
+    case 'importa-griglia': importaGriglia(); break;
+    case 'rimuovi-griglia': rimuoviGriglia(); break;
     case 'elimina-st': eliminaStudente(st.dataset.st); break;
     case 'elimina-classe': eliminaClasse(b.dataset.classe); break;
     case 'aggiungi-tipo': aggiungiTipo(); break;

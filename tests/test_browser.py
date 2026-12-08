@@ -313,6 +313,33 @@ def main():
         tutte = pg.input_value('#exp-riepilogo')
         verifica(tutte.split('\n')[0].startswith('Cognome\tNome\tClasse\t10/10/2026 Vecchia') and tutte.split('\n')[0].endswith('Media\tMedia (quarti)'),
                  'export di tutte le verifiche')
+        # 1.8.0 — Griglie PDF
+        verifica(pg.locator('#card-griglie').count() == 1, 'riquadro griglie presente')
+        verifica(pg.is_disabled('[data-az=pdf-scarica]'), 'senza griglia il PDF è disattivato')
+        pg.click('#card-griglie [data-az=vai-impostazioni]')
+        pg.fill('#imp-griglia', 'boh')
+        pg.click('[data-az=importa-griglia]')
+        verifica('non modificata' in pg.inner_text('#griglia-stato'), 'griglia non valida rifiutata')
+        pg.fill('#imp-griglia', 'Punti\tDescrittori\n1-5\tdescrittore finto <img src=x onerror="window.__xss4=1">\n6-10\taltro finto')
+        pg.click('[data-az=importa-griglia]')
+        verifica('Griglia caricata' in pg.inner_text('#griglia-stato'), 'griglia importata')
+        verifica(pg.evaluate('window.__xss4') is None, 'nessun XSS dalla griglia')
+        pg.screenshot(path=f'{SHOT}/16_griglia_impostazioni.png', full_page=True)
+        pg.click('nav [data-tab=esporta]')
+        pg.fill('[data-stampa=intestazione]', 'Matematica')
+        pg.fill('[data-stampa=titolo]', 'Prova di stampa')
+        pg.select_option('[data-stampa=voto]', 'entrambi')
+        with pg.expect_download() as dl:
+            pg.click('[data-az=pdf-scarica]')
+        verifica(dl.value.suggested_filename.startswith('griglie_3B_') and dl.value.suggested_filename.endswith('.pdf'), 'nome del PDF')
+        pdf_out = f'{SHOT}/griglie.pdf'
+        dl.value.save_as(pdf_out)
+        with open(pdf_out, 'rb') as fh: dati = fh.read()
+        verifica(dati.startswith(b'%PDF-1.4') and b'(Prova di stampa)' in dati and b'(Matematica)' in dati and b'(altro finto)' in dati, 'PDF con titolo e intestazione')
+        pg.click('nav [data-tab=riepilogo]')
+        pg.click('nav [data-tab=esporta]')
+        verifica(pg.input_value('[data-stampa=titolo]') == 'Prova di stampa' and pg.input_value('[data-stampa=voto]') == 'entrambi', 'opzioni di stampa salvate')
+        pg.screenshot(path=f'{SHOT}/15_griglie.png')
         # persistenza
         pg.reload()
         pg.click('nav [data-tab=verifiche]')
