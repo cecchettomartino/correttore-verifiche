@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.9.0
+  Correttore Verifiche — versione 1.10.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.9.0';
+const VERSIONE = '1.10.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1143,6 +1143,13 @@ function documentoPdf(pagine) {
 }
 
 function byteDi(testo) { return Uint8Array.from(testo, c => c.charCodeAt(0)); }
+
+/* Contenuto del backup: tutto il database, con la data di questo salvataggio. */
+function testoBackup(db, quando) {
+  return JSON.stringify(Object.assign({}, db, { ultimoBackup: quando }), null, 1);
+}
+
+function nomeBackup() { return 'correttore_backup_' + oggiIso() + '.json'; }
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2224,8 +2231,9 @@ function htmlCardBackup() {
   const pers = stato.persistente === true ? '✅ attiva: Chrome non cancellerà i dati da solo'
     : stato.persistente === false ? '⚠️ non concessa: fai backup regolari' : 'non disponibile';
   return '<div class="card"><h2>Backup</h2>' +
-    '<p class="piccolo muted">Il backup salva tutti i dati in un file .json nella cartella Download. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
-    '<div class="riga-flex"><button class="btn primario" data-az="backup">💾 Scarica backup</button>' +
+    '<p class="piccolo muted">Il backup salva tutti i dati e le impostazioni in un unico file .json: <b>Salva backup in…</b> fa scegliere cartella e nome (se il tuo Chrome lo permette), <b>Scarica backup</b> lo mette in Download. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
+    '<div class="riga-flex">' + (window.showSaveFilePicker ? '<button class="btn primario" data-az="backup-in">📁 Salva backup in…</button>' : '') +
+    '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' +
     '<button class="btn" data-az="ripristina">📂 Ripristina da file</button>' +
     '<input type="file" id="file-ripristino" accept=".json,application/json" hidden></div>' +
     '<p class="piccolo muted">Archiviazione persistente: ' + pers + '</p></div>';
@@ -2251,6 +2259,7 @@ function gestisciClickImpostazioni(e) {
     case 'aggiungi-tipo': aggiungiTipo(); break;
     case 'elimina-tipo': eliminaTipo(tipo.dataset.tipo); break;
     case 'backup': scaricaBackup(); break;
+    case 'backup-in': salvaBackupIn(); break;
     case 'ripristina': chiediFileRipristino(); break;
     case 'cancella-tutto': cancellaTutto(); break;
   }
@@ -2336,14 +2345,39 @@ function eliminaTipo(tipoId) {
   render();
 }
 
+/* "Salva con nome": cartella e nome scelti dall'utente. La data dell'ultimo backup cambia solo se la scrittura riesce. */
+let backupInCorso = false;
+async function salvaBackupIn() {
+  if (backupInCorso) return; // doppio tocco: la finestra di scelta è già aperta
+  backupInCorso = true;
+  let scrittura = null;
+  try {
+    const file = await window.showSaveFilePicker({ suggestedName: nomeBackup(),
+      types: [{ description: 'Backup del Correttore', accept: { 'application/json': ['.json'] } }] });
+    const quando = new Date().toISOString();
+    scrittura = await file.createWritable();
+    await scrittura.write(testoBackup(db, quando));
+    await scrittura.close();
+    db.ultimoBackup = quando;
+    salva();
+    render();
+    toast('Backup salvato: ' + file.name);
+  } catch (e) {
+    if (scrittura) scrittura.abort().catch(() => {});
+    if (e.name !== 'AbortError' || scrittura) toast('Salvataggio non riuscito: usa Scarica backup');
+  } finally {
+    backupInCorso = false;
+  }
+}
+
 function scaricaBackup() {
   db.ultimoBackup = new Date().toISOString();
   salva();
-  const blob = new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' });
+  const blob = new Blob([testoBackup(db, db.ultimoBackup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'correttore_backup_' + oggiIso() + '.json';
+  a.download = nomeBackup();
   document.body.appendChild(a);
   a.click();
   a.remove();

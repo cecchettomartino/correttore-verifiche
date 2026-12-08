@@ -231,6 +231,35 @@ def main():
             pg.click('[data-az=backup]')
         verifica(dl.value.suggested_filename.startswith('correttore_backup_'), 'nome file backup')
 
+        # 1.10.0 — Salva backup in… (finestra di scelta simulata)
+        ultimo = "JSON.parse(localStorage.getItem('correttore.db')).ultimoBackup"
+        prima_bk = pg.evaluate(ultimo)
+        pg.evaluate("() => { window.showSaveFilePicker = () => Promise.reject(new DOMException('x', 'AbortError')); }")
+        pg.click('nav [data-tab=riepilogo]'); pg.click('nav [data-tab=impostazioni]')
+        pg.click('[data-az=backup-in]')
+        pg.wait_for_timeout(200)
+        verifica(pg.evaluate(ultimo) == prima_bk, 'scelta annullata: data backup invariata')
+        pg.evaluate('''() => { window.showSaveFilePicker = async () => ({ name: 'x.json', createWritable: async () => ({
+            write: async () => { throw new Error('disco') }, close: async () => {}, abort: async () => {} }) }); }''')
+        pg.click('[data-az=backup-in]')
+        pg.wait_for_timeout(200)
+        verifica('non riuscito' in pg.inner_text('#toast') and pg.evaluate(ultimo) == prima_bk, 'scrittura fallita segnalata')
+        pg.evaluate('''() => { window.showSaveFilePicker = async o => ({ name: o.suggestedName, createWritable: async () => ({
+            write: async t => { window.__bk = t }, close: async () => {}, abort: async () => {} }) }); }''')
+        pg.wait_for_timeout(100)
+        pg.click('[data-az=backup-in]')
+        pg.wait_for_timeout(200)
+        scritto = json.loads(pg.evaluate('window.__bk'))
+        verifica(len(scritto['studenti']) == 5 and scritto['ultimoBackup'] == pg.evaluate(ultimo) != prima_bk, 'backup scritto nel file scelto')
+        # doppio tocco: una sola finestra di scelta, nessun errore
+        pg.evaluate('''() => { window.__aperte = 0; window.showSaveFilePicker = async o => { window.__aperte++;
+            if (window.__aperte > 1) throw new DOMException('gia aperta', 'NotAllowedError');
+            await new Promise(r => setTimeout(r, 300));
+            return { name: o.suggestedName, createWritable: async () => ({ write: async () => {}, close: async () => {}, abort: async () => {} }) }; }; }''')
+        pg.click('[data-az=backup-in]'); pg.click('[data-az=backup-in]')
+        pg.wait_for_timeout(500)
+        verifica(pg.evaluate('window.__aperte') == 1 and 'Backup salvato' in pg.inner_text('#toast'), 'doppio tocco: una sola finestra di salvataggio')
+
         # Annulla dopo una modifica con gruppi per punteggio: "Riordina" va evidenziato
         pg.click('nav [data-tab=correzione]')
         pg.select_option('select[data-imp=gruppo]', 'punteggio')

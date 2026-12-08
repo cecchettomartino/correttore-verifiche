@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.9.0**
+Versione corrente: **1.10.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -81,7 +81,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 
 ## 4. Manutenzione, backup e dati personali
 
-- **Backup**: Impostazioni → *Scarica backup* salva un file `correttore_backup_AAAA-MM-GG.json` in Download. L'app ti ricorda di farlo se sono passati 14 giorni.
+- **Backup**: un unico file `correttore_backup_AAAA-MM-GG.json` con tutti i dati e le impostazioni (anche griglia e opzioni di stampa). Impostazioni → *Salva backup in…* (1.10.0) fa scegliere cartella e nome, se Chrome lo permette; *Scarica backup* lo mette in Download. L'app ti ricorda di farlo se sono passati 14 giorni.
 - **Ripristino**: Impostazioni → *Ripristina da file* (sostituisce tutti i dati attuali).
 - I dati si perdono se svuoti i dati di Chrome o disinstalli l'app: in quel caso si recuperano **solo** dal backup.
 - **Nuovo anno**: fai un backup, poi *Elimina classe* per le classi vecchie (o *Cancella tutti i dati*) e importa i nuovi elenchi.
@@ -92,6 +92,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.10.0** — 08/12/2026 — Impostazioni: **Salva backup in…** per scegliere dove salvare il backup. I dati restano; basta riaprire l'app due volte.
 - **1.9.0** — 08/12/2026 — Griglie PDF: opzione **Ordina per il taglio** (attiva di base) per avere dopo il taglio due blocchi già in ordine alfabetico. I dati restano; basta riaprire l'app due volte.
 - **1.8.0** — 08/12/2026 — **Griglie di valutazione in PDF** compilate dai punteggi (scheda Esporta; la griglia si incolla in Impostazioni e non è nel codice), 2 griglie A5 per foglio A4. I dati salvati restano compatibili; basta riaprire l'app due volte.
 - **1.7.0** — 07/12/2026 — Correzione: sotto al voto provvisorio di ogni studente compare la **media complessiva** con le altre verifiche della classe, aggiornata a ogni punteggio (grigia finché non è completa). Basta riaprire l'app due volte; i dati restano.

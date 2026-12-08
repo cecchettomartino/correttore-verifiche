@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, grigliaStaNellaPagina };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -712,6 +712,17 @@ test('taglio: attivo di base (anche su dati 1.8.0), disattivabile, ignorato in A
   assert.deepStrictEqual(nomi({}), ['(Prova 1)(Prova 3)', '(Prova 2)(Prova 4)']);
   assert.deepStrictEqual(nomi({ taglio: false }), ['(Prova 1)(Prova 2)', '(Prova 3)(Prova 4)']);
   assert.deepStrictEqual(nomi({ formato: 'a5' }), ['(Prova 1)', '(Prova 2)', '(Prova 3)', '(Prova 4)']);
+});
+
+test('backup: database completo con la data del salvataggio, senza modificare l\'originale', () => {
+  const { db } = dbProva();
+  db.griglia = [{ punti: '6', voci: ['finto'] }];
+  db.stampa.intestazione = 'Prova';
+  const letto = L.migraDb(JSON.parse(L.testoBackup(db, '2026-12-08T10:00:00.000Z')));
+  assert.strictEqual(letto.ultimoBackup, '2026-12-08T10:00:00.000Z');
+  assert.strictEqual(db.ultimoBackup, null);
+  assert.deepStrictEqual([letto.studenti.length, letto.verifiche.length, letto.griglia.length, letto.stampa.intestazione], [4, 1, 1, 'Prova']);
+  assert.match(L.nomeBackup(), /^correttore_backup_\d{4}-\d{2}-\d{2}\.json$/);
 });
 
 test('pdf: caratteri, a capo e troncamento', () => {
