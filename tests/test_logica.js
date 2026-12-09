@@ -647,7 +647,7 @@ test('griglie: assenti esclusi e titolo personalizzato', () => {
 test('griglie: formati del voto e nome file', () => {
   assert.strictEqual(L.testoVotoStampa(6.7, 'quarti'), '7-');
   assert.strictEqual(L.testoVotoStampa(6.7, 'decimale'), '6,70');
-  assert.strictEqual(L.testoVotoStampa(6.7, 'entrambi'), '7-  (6,70)');
+  assert.strictEqual(L.testoVotoStampa(6.7, 'entrambi'), '7-');
   assert.strictEqual(L.nomeFilePdf({ classe: '3 B/x', data: '2026-12-01' }), 'griglie_3_B_x_2026-12-01.pdf');
 });
 
@@ -777,21 +777,21 @@ test('pdf: classe lunga troncata, non si sovrappone alla data', () => {
   assert.ok(testo.endsWith('\u0085') && inizio + L.larghezza(testo, 'F2', corpo) < inizioData, 'classe fino a ' + (inizio + L.larghezza(testo, 'F2', corpo)) + ', data da ' + inizioData);
 });
 
-test('griglia stampata: formula con i numeri dello studente, legenda e righe osservazioni', () => {
+test('griglia stampata: riga del voto con il calcolo, senza formula né legenda, e righe osservazioni', () => {
   const testo = opz => L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { formato: 'a5' }, opz)));
   const q = testo({});
   assert.ok(q.includes('Voto = 1 + 9 · 13 / 20 = 6,85, arrotondato a quarti: 7-'), 'formula con i numeri');
-  assert.ok(q.includes('con Max = 10 × 2 esercizi = 20') && q.includes('Voto a quarti: 6+'), 'max e legenda');
+  assert.ok(!q.includes('Formula') && !q.includes('Max = 10') && !q.includes('Voto a quarti') && !q.includes('Tot / Max') && q.includes('(Totale)'), 'niente formula né legenda, intestazione Totale');
   assert.ok(!q.includes('Osservazioni'));
   const d = testo({ voto: 'decimale', osservazioni: true });
   assert.ok(!d.includes('arrotondato') && !d.includes('Voto a quarti') && d.includes('(Osservazioni:)'), 'decimale senza quarti, con osservazioni');
-  assert.ok(testo({ voto: 'entrambi' }).includes('7-  \\(6,85\\)'));
-  assert.ok(L.documentoPdf(L.pagineGriglie([Object.assign(scheda(1), { punti: [10], totale: 10, voto: 10 })], L.nuovaStampa())).includes('con Max = 10 × 1 esercizio = 10'));
+  assert.ok(!testo({ voto: 'entrambi' }).includes('\\(6,85\\)') && testo({ voto: 'entrambi' }).includes('arrotondato a quarti: 7-'), 'entrambi: nella cella solo il voto');
+  assert.ok(L.documentoPdf(L.pagineGriglie([Object.assign(scheda(1), { punti: [10], totale: 10, voto: 10 })], L.nuovaStampa())).includes('Voto = 1 + 9 · 10 / 10 = 10,00'));
 });
 
 test('griglia stampata: tabella a una riga fino a 10 esercizi, a fasce con riepilogo oltre; osservazioni attive tolgono spazio', () => {
   const sch = n => Object.assign(scheda(1), { punti: Array(n).fill(7), totale: 7 * n, voto: 7 });
-  const celle = n => (L.pagineGriglie([sch(n)], Object.assign(L.nuovaStampa(), { formato: 'a5' }))[0].op.join('\n').match(/\(Tot \/ Max\)/g) || []).length;
+  const celle = n => (L.pagineGriglie([sch(n)], Object.assign(L.nuovaStampa(), { formato: 'a5' }))[0].op.join('\n').match(/\(Totale\)/g) || []).length;
   assert.strictEqual(celle(10), 1);
   assert.strictEqual(celle(11), 1);
   assert.strictEqual(L.normalizzaStampa({ osservazioni: true }).osservazioni, true);

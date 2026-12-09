@@ -368,7 +368,7 @@ def main():
         pdf_out = f'{SHOT}/griglie.pdf'
         dl.value.save_as(pdf_out)
         with open(pdf_out, 'rb') as fh: dati = fh.read()
-        verifica(dati.startswith(b'%PDF-1.4') and b'(Prova di stampa)' in dati and b'(Matematica)' in dati and b'(altro finto)' in dati and b'(Osservazioni:)' in dati and b'Formula: Voto = 1 + 9' in dati, 'PDF con titolo e intestazione')
+        verifica(dati.startswith(b'%PDF-1.4') and b'(Prova di stampa)' in dati and b'(Matematica)' in dati and b'(altro finto)' in dati and b'(Osservazioni:)' in dati and b'Voto = 1 + 9' in dati, 'PDF con titolo e intestazione')
         pg.click('nav [data-tab=riepilogo]')
         pg.click('nav [data-tab=esporta]')
         verifica(pg.input_value('[data-stampa=titolo]') == 'Prova di stampa' and pg.input_value('[data-stampa=voto]') == 'entrambi', 'opzioni di stampa salvate')
