@@ -399,6 +399,9 @@ def main():
         verifica(pg.evaluate('window.__xss5') is None, 'cartellina: nessun XSS dai nomi')
         pg.screenshot(path=f'{SHOT}/17_cartellina_impostazioni.png', full_page=True)
         pg.click('nav [data-tab=esporta]')
+        verifica(pg.get_attribute('[data-cart=provaCartellina]', 'placeholder') == 'PROVA SCRITTA di MATEMATICA', 'cartellina: titolo predefinito proposto')
+        pg.fill('[data-cart=provaCartellina]', 'TEST di TEORIA di MATEMATICA')
+        pg.press('[data-cart=provaCartellina]', 'Tab')
         verifica('Automatico: 1° Trimestre' in pg.inner_text('[data-cart=periodo]'), 'cartellina: periodo proposto dalla data')
         pg.select_option('[data-cart=periodo]', '2° Pentamestre')
         pg.fill('[data-cart=consegna]', '2026-12-15')
@@ -408,7 +411,7 @@ def main():
         pdf_out = f'{SHOT}/cartellina.pdf'
         dl.value.save_as(pdf_out)
         with open(pdf_out, 'rb') as fh: dati = fh.read()
-        verifica(dati.startswith(b'%PDF-1.4') and b'/DCTDecode' in dati and b'(Insegnante Finto)' in dati and b'(15/12/2026)' in dati and b'(Rossi Mario)' in dati, 'cartellina: PDF con immagine, nomi, data e studenti')
+        verifica(dati.startswith(b'%PDF-1.4') and b'/DCTDecode' in dati and b'(Insegnante Finto)' in dati and b'(15/12/2026)' in dati and b'(Rossi Mario)' in dati and b'(TEST di TEORIA di MATEMATICA)' in dati, 'cartellina: PDF con immagine, nomi, data, studenti e titolo scelto')
         pg.click('[data-az=cart-nessuna-consegna]')
         verifica(pg.input_value('[data-cart=consegna]') == '' and pg.input_value('[data-cart=periodo]') == '2° Pentamestre', 'cartellina: data svuotata, periodo mantenuto')
         pg.screenshot(path=f'{SHOT}/18_cartellina_esporta.png')

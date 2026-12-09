@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.12.1
+  Correttore Verifiche — versione 1.12.2
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.12.1';
+const VERSIONE = '1.12.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -335,7 +335,7 @@ function normalizzaVerifica(v) {
   });
   return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
     filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa),
-    periodo: normalizzaPeriodo(v.periodo), consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
+    provaCartellina: pulisci(comeTesto(v.provaCartellina)).slice(0, 80), periodo: normalizzaPeriodo(v.periodo), consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
 }
 
 /* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
@@ -827,6 +827,7 @@ function normalizzaStampa(o) {
 
 /* Cartellina A3: intestazione (JPEG in base64, ridotto in fase di caricamento), nomi e dati fissi, salvati solo in locale. */
 const PERIODI = ['1° Trimestre', '2° Pentamestre'];
+const TITOLO_PROVA = 'PROVA SCRITTA di MATEMATICA';
 const PERIODO_NESSUNO = 'nessuno';   // scelta esplicita di lasciare il campo vuoto
 
 /* Periodo proposto dalla data della verifica: settembre-dicembre = 1° Trimestre, gennaio-agosto = 2° Pentamestre. */
@@ -847,7 +848,7 @@ function periodoDellaVerifica(ver) {
   return ver.periodo === PERIODO_NESSUNO ? '' : ver.periodo || periodoAutomatico(ver.data);
 }
 const MAX_IMMAGINE = 700000;
-function nuovaCartellina() { return { immagine: '', dirigente: '', insegnante: '', as: '', materia: 'MATEMATICA' }; }
+function nuovaCartellina() { return { immagine: '', dirigente: '', insegnante: '', as: '', titolo: TITOLO_PROVA }; }
 
 function normalizzaCartellina(o) {
   const out = nuovaCartellina();
@@ -856,7 +857,8 @@ function normalizzaCartellina(o) {
   out.dirigente = t(o.dirigente);
   out.insegnante = t(o.insegnante);
   out.as = t(o.as);
-  out.materia = t(o.materia) || out.materia;
+  // la 1.12.x salvava solo la materia: il titolo si ricostruisce
+  out.titolo = t(o.titolo) || (t(o.materia) ? 'PROVA SCRITTA di ' + t(o.materia).toUpperCase() : TITOLO_PROVA);
   if (typeof o.immagine === 'string' && o.immagine.length <= MAX_IMMAGINE && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(o.immagine) &&
       infoJpeg(binarioDaDataUrl(o.immagine))) out.immagine = o.immagine;
   return out;
@@ -1057,7 +1059,7 @@ const A4_ORIZZ = { w: 841.89, h: 595.28 };
 const MARGINE = 24;
 
 /* Etichetta, valore in grassetto (rimpicciolito o accorciato con "…" se non sta) e riga sotto, fino a "fine". */
-function campoRiga(p, xc, yc, etichetta, testo, fine) {
+function campoRiga(p, xc, yc, etichetta, testo, fine, centra) {
   scrivi(p, xc, yc, etichetta, 'F1', 11);
   const inizio = xc + larghezza(etichetta, 'F1', 11) + 4, spazio = fine - inizio;
   let t = pulisci(testo).slice(0, 200), corpo = 11;
@@ -1066,7 +1068,8 @@ function campoRiga(p, xc, yc, etichetta, testo, fine) {
     while (t && larghezza(t + '…', 'F2', corpo) > spazio) t = t.slice(0, -1);
     t = t.trim() + '…';
   }
-  scrivi(p, inizio + 2, yc, t, 'F2', corpo);
+  if (centra) scrivi(p, inizio + spazio / 2, yc, t, 'F2', corpo, 'centro');
+  else scrivi(p, inizio + 2, yc, t, 'F2', corpo);
   linea(p, inizio, yc + 3, fine, yc + 3, 0.6);
 }
 
@@ -1247,7 +1250,7 @@ function datiCartellina(db, ver) {
     return { nome: pulisci(st.cognome + ' ' + st.nome), voto: !s.riga.assente && s.completo ? s.voto : null };
   });
   return { classe: ver.classe, data: formattaData(ver.data), argomento: pulisci(ver.argomento) || pulisci(ver.titoloStampa),
-    periodo: periodoDellaVerifica(ver), consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, materia: c.materia,
+    periodo: periodoDellaVerifica(ver), consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, titolo: pulisci(ver.provaCartellina) || c.titolo,
     dirigente: c.dirigente, insegnante: c.insegnante, studenti };
 }
 
@@ -1270,19 +1273,19 @@ function disegnaCartellina(p, dati, img, studenti, primo) {
     y += ih + 16;
   }
   y += 14;
-  campoRiga(p, x, y, 'Anno Scolastico', dati.as, x + w * 0.38);
-  campoRiga(p, x + w * 0.42, y, 'Periodo', dati.periodo, x + w * 0.74);
-  campoRiga(p, x + w * 0.78, y, 'Classe', dati.classe, x + w);
+  campoRiga(p, x, y, 'Anno Scolastico', dati.as, x + w * 0.38, true);
+  campoRiga(p, x + w * 0.42, y, 'Periodo', dati.periodo, x + w * 0.74, true);
+  campoRiga(p, x + w * 0.78, y, 'Classe', dati.classe, x + w, true);
   y += 26;
-  let prova = 'PROVA SCRITTA di ' + pulisci(dati.materia).toUpperCase(), corpoProva = 11;
+  let prova = pulisci(dati.titolo), corpoProva = 11;
   while (corpoProva > 7 && larghezza(prova, 'F1', corpoProva) > w * 0.46 - 6) corpoProva -= 0.5;
   if (larghezza(prova, 'F1', corpoProva) > w * 0.46 - 6) {
     while (prova && larghezza(prova + '…', 'F1', corpoProva) > w * 0.46 - 6) prova = prova.slice(0, -1);
     prova = prova.trim() + '…';
   }
   scrivi(p, x, y, prova, 'F1', corpoProva);
-  campoRiga(p, x + w * 0.46, y, 'del', dati.data, x + w * 0.67);
-  campoRiga(p, x + w * 0.71, y, 'consegnato', dati.consegna, x + w);
+  campoRiga(p, x + w * 0.46, y, 'del', dati.data, x + w * 0.67, true);
+  campoRiga(p, x + w * 0.71, y, 'consegnato', dati.consegna, x + w, true);
   y += 26;
   campoRiga(p, x, y, 'ARGOMENTO:', dati.argomento, x + w);
   y += 34;
@@ -2290,7 +2293,7 @@ function renderEsporta(el) {
     blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
   el.onchange = e => {
     if (e.target.dataset.stampa) salvaOpzioneStampa(ver, e.target);
-    else if (e.target.dataset.cart) { ver[e.target.dataset.cart] = e.target.dataset.cart === 'periodo' ? (normalizzaPeriodo(e.target.value)) : (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''); salva(); }
+    else if (e.target.dataset.cart) { ver[e.target.dataset.cart] = e.target.dataset.cart === 'periodo' ? normalizzaPeriodo(e.target.value) : e.target.dataset.cart === 'provaCartellina' ? pulisci(e.target.value).slice(0, 80) : (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''); salva(); }
   };
   el.onclick = e => {
     if (e.target.closest('[data-az="cart-scarica"]')) { scaricaCartellina(ver, false); return; }
@@ -2341,7 +2344,8 @@ function htmlCardCartellina(ver) {
   return '<div class="card" id="card-cartellina"><h2>🗂 Cartellina A3 (PDF)</h2>' +
     '<p class="piccolo muted">Un foglio A3 orizzontale per la classe: intestazione, dati della prova e i nomi con il voto (<b>' + conVoto + '</b> su ' + d.studenti.length +
     '; assenti e incompleti restano senza voto). Tutto sulla metà destra, 30 righe per foglio.</p>' + avviso +
-    '<div class="griglia2"><label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', 'Automatico: ' + (periodoAutomatico(ver.data) || '—')]].concat(PERIODI.map(x => [x, x]), [[PERIODO_NESSUNO, '(lascia vuoto)']]), ver.periodo || '') + '</select></label>' +
+    '<div class="griglia2"><label class="campo" style="grid-column:1/-1">Titolo della prova (vuoto = quello predefinito)<input type="text" data-cart="provaCartellina" maxlength="80" value="' + esc(ver.provaCartellina || '') + '" placeholder="' + esc(c.titolo) + '"></label>' +
+    '<label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', 'Automatico: ' + (periodoAutomatico(ver.data) || '—')]].concat(PERIODI.map(x => [x, x]), [[PERIODO_NESSUNO, '(lascia vuoto)']]), ver.periodo || '') + '</select></label>' +
     '<label class="campo">Data di consegna (vuota = la scrivi a penna)<input type="date" data-cart="consegna" value="' + esc(ver.consegna || '') + '"></label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="cart-scarica"' + (d.studenti.length ? '' : ' disabled') + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="cart-condividi"' + (d.studenti.length ? '' : ' disabled') + '>📤 Condividi (Drive)</button>' : '') +
@@ -2477,7 +2481,7 @@ function htmlCardCartellinaImp() {
     '<label class="campo">Il Dirigente<input type="text" data-cart="dirigente" value="' + esc(c.dirigente) + '"></label>' +
     '<label class="campo">L\'Insegnante<input type="text" data-cart="insegnante" value="' + esc(c.insegnante) + '"></label>' +
     '<label class="campo">Anno scolastico<input type="text" data-cart="as" value="' + esc(c.as) + '" placeholder="es. 2026/27"></label>' +
-    '<label class="campo">Prova scritta di<input type="text" data-cart="materia" value="' + esc(c.materia) + '"></label></div></div>';
+    '<label class="campo" style="grid-column:1/-1">Titolo predefinito della prova<input type="text" data-cart="titolo" value="' + esc(c.titolo) + '"></label></div></div>';
 }
 
 /* Riduce l'immagine (max 1600 px di larghezza, su fondo bianco) e la restituisce come JPEG in base64. */

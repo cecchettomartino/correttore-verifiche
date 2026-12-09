@@ -839,14 +839,16 @@ test('griglia stampata: la firma del docente sta a destra, dentro il margine', (
 const JPEG_PROVA = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAIACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDpqKKKACiiigAooooA/9k=';
 
 test('cartellina: impostazioni normalizzate, immagine solo se JPEG valido', () => {
-  const ok = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: '  Dir  Finto ', insegnante: 'Ins', as: '2026/27', materia: '' });
+  const ok = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: '  Dir  Finto ', insegnante: 'Ins', as: '2026/27', titolo: '' });
   assert.strictEqual(ok.immagine, JPEG_PROVA);
   assert.strictEqual(ok.dirigente, 'Dir Finto');
-  assert.strictEqual(ok.materia, 'MATEMATICA');
+  assert.strictEqual(ok.titolo, 'PROVA SCRITTA di MATEMATICA');
+  assert.strictEqual(L.normalizzaCartellina({ materia: 'fisica' }).titolo, 'PROVA SCRITTA di FISICA');
+  assert.strictEqual(L.normalizzaCartellina({ titolo: 'TEST di TEORIA di MATEMATICA', materia: 'x' }).titolo, 'TEST di TEORIA di MATEMATICA');
   assert.strictEqual(JSON.stringify(L.infoJpeg(Buffer.from(JPEG_PROVA.split(',')[1], 'base64').toString('latin1'))), '{"w":40,"h":8,"comp":3}');
   ['data:image/png;base64,AAAA', 'data:image/jpeg;base64,AAAA', 'javascript:alert(1)', 5, null].forEach(x => assert.strictEqual(L.normalizzaCartellina({ immagine: x }).immagine, ''));
   assert.strictEqual(L.normalizzaCartellina({ immagine: JPEG_PROVA + 'A'.repeat(800000) }).immagine, '');
-  assert.deepStrictEqual(Object.keys(L.migraDb(JSON.parse(JSON.stringify(L.nuovoDb()))).cartellina).sort(), ['as', 'dirigente', 'immagine', 'insegnante', 'materia']);
+  assert.deepStrictEqual(Object.keys(L.migraDb(JSON.parse(JSON.stringify(L.nuovoDb()))).cartellina).sort(), ['as', 'dirigente', 'immagine', 'insegnante', 'titolo']);
 });
 
 test('cartellina: periodo e data di consegna della verifica', () => {
@@ -909,9 +911,9 @@ test('cartellina: data di consegna non stringa nel backup ignorata', () => {
   assert.strictEqual(v.consegna, '');
 });
 
-test('cartellina: materia lunghissima non invade il campo "del"', () => {
+test('cartellina: titolo lunghissimo non invade il campo "del"', () => {
   const { db, ver } = dbProva();
-  db.cartellina = L.normalizzaCartellina({ materia: 'MATEMATICA E COMPLEMENTI DI MATEMATICA APPLICATA ALLE SCIENZE E ALLA TECNICA' });
+  db.cartellina = L.normalizzaCartellina({ titolo: 'PROVA SCRITTA di MATEMATICA E COMPLEMENTI DI MATEMATICA APPLICATA ALLE SCIENZE E ALLA TECNICA' });
   const p = L.pagineCartellina(L.datiCartellina(db, ver), null)[0];
   const op = p.op.find(o => o.includes('(PROVA SCRITTA'));
   const [, corpo, xx, testo] = /\/F1 ([\d.]+) Tf ([\d.]+) [\d.]+ Td \((.*)\) Tj/.exec(op);
@@ -946,6 +948,34 @@ test('cartellina: dirigente e insegnante in corsivo (Helvetica-Oblique), il rest
   const pdf = L.documentoPdf([pagina], null);
   assert.ok(pdf.includes('/BaseFont /Helvetica-Oblique') && pdf.includes('/F3 '));
   assert.ok(L.documentoPdf(L.pagineGriglie([scheda(1)], L.nuovaStampa()), null).includes('%%EOF'));
+});
+
+test('cartellina: titolo della prova modificabile per verifica, predefinito se vuoto', () => {
+  const { db, ver } = dbProva();
+  assert.strictEqual(L.datiCartellina(db, ver).titolo, 'PROVA SCRITTA di MATEMATICA');
+  ver.provaCartellina = '  VERIFICA SCRITTA di EDUCAZIONE CIVICA ';
+  assert.strictEqual(L.datiCartellina(db, ver).titolo, 'VERIFICA SCRITTA di EDUCAZIONE CIVICA');
+  const pdf = L.documentoPdf(L.pagineCartellina(L.datiCartellina(db, ver), null), null);
+  assert.ok(pdf.includes('(VERIFICA SCRITTA di EDUCAZIONE CIVICA)') && !pdf.includes('(PROVA SCRITTA di MATEMATICA)'));
+  assert.strictEqual(L.normalizzaVerifica({ id: 'v', classe: '3B', provaCartellina: ['x'], righe: {}, esercizi: {} }).provaCartellina, 'x');
+  assert.strictEqual(L.normalizzaVerifica({ id: 'v', classe: '3B', provaCartellina: 'a'.repeat(200), righe: {}, esercizi: {} }).provaCartellina.length, 80);
+});
+
+test('cartellina: i valori dei campi sono centrati sulla riga; nelle griglie A5 restano a sinistra', () => {
+  const { db, ver } = dbProva();
+  db.cartellina = L.normalizzaCartellina({ as: '2026/27' });
+  const p = L.pagineCartellina(L.datiCartellina(db, ver), null)[0];
+  const x = 1190.55 / 2 + 32, w = 1190.55 / 2 - 64;
+  const pos = nome => { const o = p.op.find(q => q.includes('(' + nome + ')')); const m = /\/F2 ([\d.]+) Tf ([\d.]+) [\d.]+ Td/.exec(o); return { corpo: +m[1], x: +m[2] }; };
+  const inizio = x + L.larghezza('Anno Scolastico', 'F1', 11) + 4, fine = x + w * 0.38;
+  const a = pos('2026/27');
+  assert.ok(Math.abs(a.x + L.larghezza('2026/27', 'F2', a.corpo) / 2 - (inizio + fine) / 2) < 0.1, 'centro ' + a.x);
+  const ic = x + w * 0.78 + L.larghezza('Classe', 'F1', 11) + 4, c = pos('3B');
+  assert.ok(Math.abs(c.x + L.larghezza('3B', 'F2', c.corpo) / 2 - (ic + x + w) / 2) < 0.1, 'classe centrata');
+  const g = L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { formato: 'a5' }))[0];
+  const o = g.op.find(q => q.includes('(' + scheda(1).classe + ')'));
+  const xs = +/ ([\d.]+) [\d.]+ Td/.exec(o)[1];
+  assert.ok(Math.abs(xs - (28 + L.larghezza('Classe:', 'F1', 11) + 4 + 2 + 0)) < 60 && xs < 419.53 / 2, 'griglia A5 invariata a sinistra');
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));
