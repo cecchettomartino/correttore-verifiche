@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.11.1**
+Versione corrente: **1.11.2**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -92,6 +92,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Copia della struttura di una verifica su un'altra classe.
 
 ## 6. Changelog
+- **1.11.2** — 09/12/2026 — Griglie PDF: «Firma del docente» con la riga spostata in basso a destra.
 - **1.11.1** — 09/12/2026 — Griglie PDF più sobrie: nella cella solo il voto (niente decimale tra parentesi), intestazione «Totale» (resta 26 / 40 nei punti), tolte la riga «Formula» e la legenda dei quarti; resta solo la riga «Voto = 1 + 9 · … = …».
 - **1.11.0** — 09/12/2026 — Griglie PDF: tabella punteggi che si adatta agli esercizi con Tot/Max e Voto, formula con i numeri dello studente, legenda dei quarti, righe per le osservazioni (opzionali), campi nome/classe/data con riga. I dati restano; basta riaprire l'app due volte.
 - **1.10.0** — 08/12/2026 — Impostazioni: **Salva backup in…** per scegliere dove salvare il backup. I dati restano; basta riaprire l'app due volte.

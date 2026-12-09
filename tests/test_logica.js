@@ -818,4 +818,15 @@ test('griglia da backup: fasce con punti non validi scartate', () => {
   assert.deepStrictEqual(Array.from(L.migraDb(JSON.parse(JSON.stringify(db))).griglia, f => f.punti), ['7-8']);
 });
 
+test('griglia stampata: la firma del docente sta a destra, dentro il margine', () => {
+  const [p] = L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { formato: 'a5', firma: true }));
+  const op = Array.from(p.op).find(o => o.includes('(Firma del docente)'));
+  const x = Number(/ ([\d.]+) [\d.]+ Td/.exec(op)[1]);
+  const fineEtichetta = x + L.larghezza('Firma del docente', 'F1', 9);
+  assert.ok(x > 419.53 / 2 - 60 && fineEtichetta < 419.53 - 24 - 140, 'etichetta a ' + x);
+  const linee = Array.from(p.op).filter(o => / l S$/.test(o) && / m /.test(o));
+  const ultima = linee[linee.length - 1], fine = Number(/ ([\d.]+) [\d.]+ l S$/.exec(ultima)[1]);
+  assert.ok(Math.abs(fine - (419.53 - 24)) < 0.1, 'riga fino a ' + fine);
+});
+
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

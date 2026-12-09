@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.11.1
+  Correttore Verifiche — versione 1.11.2
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.11.1';
+const VERSIONE = '1.11.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1138,8 +1138,10 @@ function disegnaGriglia(p, x0, scheda, opz) {
   y = tabellaPunteggi(p, x, y, w, scheda, opz) + 7;
   pieDiGriglia(p, x, y, w, scheda, opz);
   if (opz.firma) {
-    scrivi(p, x, A5.h - MARGINE, 'Firma del docente', 'F1', 9);
-    linea(p, x + 82, A5.h - MARGINE + 2, x + 230, A5.h - MARGINE + 2);
+    // a destra: etichetta + riga di 148 pt che termina sul margine destro
+    const fine = x + w, inizioRiga = fine - 148;
+    scrivi(p, inizioRiga - 4, A5.h - MARGINE, 'Firma del docente', 'F1', 9, 'destra');
+    linea(p, inizioRiga, A5.h - MARGINE + 2, fine, A5.h - MARGINE + 2);
   }
 }
 

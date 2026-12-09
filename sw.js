@@ -1,11 +1,11 @@
 /*
-  Correttore Verifiche — service worker v1.11.1
+  Correttore Verifiche — service worker v1.11.2
   Mette in cache i file dell'app per farla funzionare offline.
   Strategia: risponde subito dalla cache e intanto scarica la versione
   aggiornata (visibile alla riapertura successiva).
   Non tocca i dati dell'utente, che stanno in localStorage.
 */
-const CACHE = 'correttore-v1.11.1';
+const CACHE = 'correttore-v1.11.2';
 const FILE_APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', evento => {
