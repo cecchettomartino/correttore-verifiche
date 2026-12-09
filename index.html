@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.10.0
+  Correttore Verifiche — versione 1.11.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.10.0';
+const VERSIONE = '1.11.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -808,7 +808,7 @@ const CORPI_GRIGLIA = [7.6, 7.2, 6.8, 6.4, 6]; // dal più grande: si usa il pri
 const FORMATI_VOTO = [['quarti', 'A quarti (es. 7-)'], ['decimale', 'Decimale (es. 6,70)'], ['entrambi', 'Entrambi']];
 const FORMATI_FOGLIO = [['a4', 'A4 con 2 griglie A5 affiancate'], ['a5', 'Una griglia per pagina A5']];
 
-function nuovaStampa() { return { intestazione: '', voto: 'quarti', firma: false, formato: 'a4', taglio: true }; }
+function nuovaStampa() { return { intestazione: '', voto: 'quarti', firma: false, formato: 'a4', taglio: true, osservazioni: false }; }
 
 function normalizzaStampa(o) {
   const out = nuovaStampa();
@@ -818,6 +818,7 @@ function normalizzaStampa(o) {
   if (FORMATI_FOGLIO.some(f => f[0] === o.formato)) out.formato = o.formato;
   out.firma = o.firma === true;
   out.taglio = o.taglio !== false;
+  out.osservazioni = o.osservazioni === true;
   return out;
 }
 
@@ -998,21 +999,22 @@ function testataGriglia(p, x, w, scheda, opz) {
   centrate(scheda.titolo, 'F2', 12, 2);
   y += 7;
   let corpo = 11;
-  const etichetta = 'Cognome e nome: ';
-  const spazio = w - larghezza(etichetta, 'F1', 11);
-  while (corpo > 7 && larghezza(scheda.nome, 'F2', corpo) > spazio) corpo -= 0.5;
-  scrivi(p, x, y, etichetta, 'F1', 11);
-  scrivi(p, x + w - spazio, y, limitaRighe(aCapo(scheda.nome, 'F2', corpo, spazio), 1, 'F2', corpo, spazio)[0] || '', 'F2', corpo);
-  y += 16;
-  const unaRiga = (testo, max) => {
-    let t = pulisci(testo).slice(0, 200);
-    if (larghezza(t, 'F1', 11) <= max) return t;
-    while (t && larghezza(t + '…', 'F1', 11) > max) t = t.slice(0, -1);
-    return t + '…';
+  const campo = (xc, yc, etichetta, testo, fine, grassetto) => {
+    scrivi(p, xc, yc, etichetta, 'F1', 11);
+    const inizio = xc + larghezza(etichetta, 'F1', 11) + 4, spazio = fine - inizio;
+    let t = pulisci(testo).slice(0, 200), corpo = 11;
+    while (corpo > 7 && larghezza(t, 'F2', corpo) > spazio) corpo -= 0.5;
+    if (larghezza(t, 'F2', corpo) > spazio) {
+      while (t && larghezza(t + '…', 'F2', corpo) > spazio) t = t.slice(0, -1);
+      t = t.trim() + '…';
+    }
+    scrivi(p, inizio + 2, yc, t, 'F2', corpo);
+    linea(p, inizio, yc + 3, fine, yc + 3, 0.6);
   };
-  const data = unaRiga('Data: ' + scheda.data, w / 2);
-  scrivi(p, x, y, unaRiga('Classe: ' + scheda.classe, w - larghezza(data, 'F1', 11) - 12), 'F1', 11);
-  scrivi(p, x + w, y, data, 'F1', 11, 'destra');
+  campo(x, y, 'Cognome e nome:', scheda.nome, x + w);
+  y += 17;
+  campo(x, y, 'Classe:', scheda.classe, x + w * 0.45);
+  campo(x + w * 0.52, y, 'Data:', scheda.data, x + w);
   return y + 10;
 }
 
@@ -1048,32 +1050,83 @@ function tabellaDescrittori(p, x, y, w, griglia, corpo) {
 }
 
 /* Corpo del testo della griglia che sta nello spazio disponibile (null se nessuno ci sta).
-   Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma. */
-function corpoGriglia(griglia, nEs) {
-  const testata = 142, punteggi = Math.ceil(nEs / 10) * 35, coda = 10 + 5 + 28 + 22;
+   Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma.
+   Testata reale nel caso peggiore: 122,5 pt (124 = margine minimo, così le griglie accettate fino alla 1.10 stanno ancora). */
+function corpoGriglia(griglia, nEs, opz) {
+  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 3 * 11 + 4 + (opz && opz.osservazioni ? 62 : 0) + 22;
   const spazio = A5.h - MARGINE - testata - punteggi - coda;
   return CORPI_GRIGLIA.find(c => altezzaDescrittori(griglia, A5.w - 2 * MARGINE, c) <= spazio) || null;
 }
 
-function grigliaStaNellaPagina(griglia, nEs) { return corpoGriglia(griglia, nEs) !== null; }
+function grigliaStaNellaPagina(griglia, nEs, opz) { return corpoGriglia(griglia, nEs, opz) !== null; }
 
-/* Esercizi e punteggi, 10 per fascia. */
-function tabellaPunteggi(p, x, y, w, punti) {
-  const testa = 54, cella = (w - testa) / 10, alto = 15;
-  for (let da = 0; da < punti.length; da += 10) {
-    const fascia = punti.slice(da, da + 10);
-    const larg = testa + cella * fascia.length;
-    rettangolo(p, x, y, larg, alto, 0.9);
-    [0, 1, 2].forEach(i => linea(p, x, y + i * alto, x + larg, y + i * alto));
-    [0].concat(fascia.map((_, i) => testa + i * cella), [larg]).forEach(dx => linea(p, x + dx, y, x + dx, y + 2 * alto));
-    scrivi(p, x + 4, y + 10.5, 'Esercizio', 'F1', 8.5);
-    scrivi(p, x + 4, y + alto + 10.5, 'Punti', 'F1', 8.5);
-    fascia.forEach((v, i) => {
-      const cx = x + testa + i * cella + cella / 2;
-      scrivi(p, cx, y + 10.5, String(da + i + 1), 'F1', 8.5, 'centro');
-      scrivi(p, cx, y + alto + 11, String(v), 'F2', 10, 'centro');
+const COL_ES = 34, COL_TOT = 46, COL_VOTO = 84;
+
+/* Altezza del blocco punteggi: fino a 10 esercizi una sola tabella con Tot e Voto; oltre, 10 per fascia + riepilogo. */
+function altezzaPunteggi(n) { return n <= 10 ? 38 : Math.ceil(n / 10) * 35 + 38; }
+
+/* Tabella a celle: larg = larghezze colonne, alti = altezze righe (la prima è l'intestazione, grigia);
+   celle[r][c] = { t: testo, f: font, c: corpo } oppure null. */
+function tabellaCelle(p, x, y, larg, alti, celle) {
+  const W = larg.reduce((a, b) => a + b, 0), H = alti.reduce((a, b) => a + b, 0);
+  rettangolo(p, x, y, W, alti[0], 0.9);
+  rettangolo(p, x, y, W, H);
+  let yy = y, xx = x;
+  alti.slice(0, -1).forEach(h => { yy += h; linea(p, x, yy, x + W, yy); });
+  larg.slice(0, -1).forEach(l => { xx += l; linea(p, xx, y, xx, y + H); });
+  yy = y;
+  celle.forEach((riga, r) => {
+    xx = x;
+    riga.forEach((c, k) => {
+      if (c) {
+        let corpo = c.c || 9;
+        while (corpo > 6 && larghezza(c.t, c.f || 'F1', corpo) > larg[k] - 5) corpo -= 0.5;
+        scrivi(p, xx + larg[k] / 2, yy + alti[r] / 2 + corpo * 0.35, c.t, c.f || 'F1', corpo, 'centro');
+      }
+      xx += larg[k];
     });
-    y += 2 * alto + 5;
+    yy += alti[r];
+  });
+  return y + H;
+}
+
+function tabellaPunteggi(p, x, y, w, scheda, opz) {
+  const punti = scheda.punti, n = punti.length, tot = scheda.totale + ' / ' + 10 * n;
+  const voto = { t: testoVotoStampa(scheda.voto, opz.voto), f: 'F2', c: 15 };
+  const cellePunti = (da, k) => punti.slice(da, da + k);
+  if (n <= 10) {
+    const cella = Math.min(60, (w - COL_ES - COL_TOT - COL_VOTO) / n);
+    const larg = [COL_ES].concat(Array(n).fill(cella), [COL_TOT, w - COL_ES - n * cella - COL_TOT]);
+    return tabellaCelle(p, x, y, larg, [14, 24], [
+      [{ t: 'Es', f: 'F2' }].concat(punti.map((_, i) => ({ t: String(i + 1) })), [{ t: 'Tot / Max', f: 'F2', c: 8 }, { t: 'Voto', f: 'F2' }]),
+      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(punti.map(v => ({ t: String(v), f: 'F2', c: 11 })), [{ t: tot, f: 'F2', c: 10 }, voto])]);
+  }
+  const cella = (w - COL_ES) / 10;
+  for (let da = 0; da < n; da += 10) {
+    const k = Math.min(10, n - da);
+    y = tabellaCelle(p, x, y, [COL_ES].concat(Array(k).fill(cella)), [15, 17], [
+      [{ t: 'Es', f: 'F2' }].concat(Array.from({ length: k }, (_, i) => ({ t: String(da + i + 1) }))),
+      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(cellePunti(da, k).map(v => ({ t: String(v), f: 'F2', c: 11 })))]) + 3;
+  }
+  return tabellaCelle(p, x, y, [w * 0.4, w * 0.6], [14, 24], [
+    [{ t: 'Tot / Max', f: 'F2', c: 8.5 }, { t: 'Voto', f: 'F2' }],
+    [{ t: tot, f: 'F2', c: 11 }, voto]]);
+}
+
+/* Formula con i numeri dello studente, legenda dei quarti e (facoltative) righe per le osservazioni. */
+function pieDiGriglia(p, x, y, w, scheda, opz) {
+  const n = scheda.punti.length, max = 10 * n;
+  let resto = ', arrotondato a quarti: ' + votoQuarti(scheda.voto);
+  if (opz.voto === 'decimale') resto = '';
+  const righe = ['Formula: Voto = 1 + 9 · Tot / Max, con Max = 10 × ' + n + (n === 1 ? ' esercizio = ' : ' esercizi = ') + max,
+    'Voto = 1 + 9 · ' + scheda.totale + ' / ' + max + ' = ' + formatta2(scheda.voto) + resto];
+  if (opz.voto !== 'decimale') righe.push('Voto a quarti: 6+ = 6,25 · 6½ = 6,5 · 7- = 6,75');
+  righe.forEach((r, i) => { scrivi(p, x, y + 9 + i * 11, r, 'F1', i === 2 ? 7.5 : 9); });
+  y += righe.length * 11 + 4;
+  if (opz.osservazioni) {
+    scrivi(p, x, y + 10, 'Osservazioni:', 'F2', 9);
+    for (let i = 1; i <= 3; i++) linea(p, x, y + 10 + i * 16, x + w, y + 10 + i * 16, 0.5);
+    y += 62;
   }
   return y;
 }
@@ -1083,13 +1136,10 @@ function disegnaGriglia(p, x0, scheda, opz) {
   const x = x0 + MARGINE, w = A5.w - 2 * MARGINE;
   let y = testataGriglia(p, x, w, scheda, opz);
   const griglia = opz.griglia || [];
-  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length) || 6);
+  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length, opz) || 6);
   y += 10;
-  y = tabellaPunteggi(p, x, y, w, scheda.punti) + 5;
-  scrivi(p, x, y + 18, 'Totale: ' + scheda.totale + ' / ' + (10 * scheda.punti.length), 'F1', 11);
-  rettangolo(p, x + w - 150, y, 150, 28);
-  scrivi(p, x + w - 142, y + 18, 'VOTO', 'F2', 11);
-  scrivi(p, x + w - 55, y + 19, testoVotoStampa(scheda.voto, opz.voto), 'F2', 14, 'centro');
+  y = tabellaPunteggi(p, x, y, w, scheda, opz) + 7;
+  pieDiGriglia(p, x, y, w, scheda, opz);
   if (opz.firma) {
     scrivi(p, x, A5.h - MARGINE, 'Firma del docente', 'F1', 9);
     linea(p, x + 82, A5.h - MARGINE + 2, x + 230, A5.h - MARGINE + 2);
@@ -2102,6 +2152,7 @@ function htmlCardGriglie(ver) {
     '<label class="campo">Studente<select id="pdf-studente">' +
       opzioni([['', 'Tutti quelli pronti']].concat(d.schede.map(s => [s.stId, s.nome])), '') + '</select></label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label>' +
+    '<label class="interruttore"><input type="checkbox" data-stampa="osservazioni"' + (o.osservazioni ? ' checked' : '') + '>Righe per le osservazioni</label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi (Drive)</button>' : '') + '</div></div>';
@@ -2110,7 +2161,7 @@ function htmlCardGriglie(ver) {
 function salvaOpzioneStampa(ver, el) {
   const campo = el.dataset.stampa;
   if (campo === 'titolo') ver.titoloStampa = pulisci(el.value);
-  else if (campo === 'firma' || campo === 'taglio') db.stampa[campo] = el.checked;
+  else if (campo === 'firma' || campo === 'taglio' || campo === 'osservazioni') db.stampa[campo] = el.checked;
   else db.stampa[campo] = el.value;
   salva();
 }
@@ -2125,7 +2176,7 @@ function puoCondividerePdf() {
 
 function creaFilePdf(ver) {
   const schedeTutte = datiGriglie(db, ver).schede;
-  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length))) return null;
+  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, db.stampa))) return null;
   const scelto = $('#pdf-studente').value;
   const schede = schedeTutte.filter(s => !scelto || s.stId === scelto);
   if (!schede.length) return null;

@@ -15,7 +15,7 @@ const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
 const ctx = { console, Intl, Date, Math, JSON };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -769,12 +769,47 @@ test('pdf: struttura, xref ed escape', () => {
 test('pdf: classe lunga troncata, non si sovrappone alla data', () => {
   const s = Object.assign(scheda(1), { classe: 'W'.repeat(60) });
   const [p] = L.pagineGriglie([s], Object.assign(L.nuovaStampa(), { formato: 'a5' }));
-  const op = Array.from(p.op).find(o => o.includes('(Classe: '));
+  const op = Array.from(p.op).find(o => o.includes('(WWW'));
   const testo = /\((.*)\) Tj/.exec(op)[1];
-  const fine = Number(/ ([\d.]+) [\d.]+ Td/.exec(op)[1]) + L.larghezza(testo, 'F1', 11);
-  const opData = Array.from(p.op).find(o => o.includes('(Data: '));
+  const inizio = Number(/ ([\d.]+) [\d.]+ Td/.exec(op)[1]), corpo = Number(/\/F2 ([\d.]+) Tf/.exec(op)[1]);
+  const opData = Array.from(p.op).find(o => o.includes('(Data:'));
   const inizioData = Number(/ ([\d.]+) [\d.]+ Td/.exec(opData)[1]);
-  assert.ok(testo.startsWith('Classe: WWW') && testo.endsWith('\u0085') && fine < inizioData, 'classe fino a ' + fine + ', data da ' + inizioData);
+  assert.ok(testo.endsWith('\u0085') && inizio + L.larghezza(testo, 'F2', corpo) < inizioData, 'classe fino a ' + (inizio + L.larghezza(testo, 'F2', corpo)) + ', data da ' + inizioData);
+});
+
+test('griglia stampata: formula con i numeri dello studente, legenda e righe osservazioni', () => {
+  const testo = opz => L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign(L.nuovaStampa(), { formato: 'a5' }, opz)));
+  const q = testo({});
+  assert.ok(q.includes('Voto = 1 + 9 · 13 / 20 = 6,85, arrotondato a quarti: 7-'), 'formula con i numeri');
+  assert.ok(q.includes('con Max = 10 × 2 esercizi = 20') && q.includes('Voto a quarti: 6+'), 'max e legenda');
+  assert.ok(!q.includes('Osservazioni'));
+  const d = testo({ voto: 'decimale', osservazioni: true });
+  assert.ok(!d.includes('arrotondato') && !d.includes('Voto a quarti') && d.includes('(Osservazioni:)'), 'decimale senza quarti, con osservazioni');
+  assert.ok(testo({ voto: 'entrambi' }).includes('7-  \\(6,85\\)'));
+  assert.ok(L.documentoPdf(L.pagineGriglie([Object.assign(scheda(1), { punti: [10], totale: 10, voto: 10 })], L.nuovaStampa())).includes('con Max = 10 × 1 esercizio = 10'));
+});
+
+test('griglia stampata: tabella a una riga fino a 10 esercizi, a fasce con riepilogo oltre; osservazioni attive tolgono spazio', () => {
+  const sch = n => Object.assign(scheda(1), { punti: Array(n).fill(7), totale: 7 * n, voto: 7 });
+  const celle = n => (L.pagineGriglie([sch(n)], Object.assign(L.nuovaStampa(), { formato: 'a5' }))[0].op.join('\n').match(/\(Tot \/ Max\)/g) || []).length;
+  assert.strictEqual(celle(10), 1);
+  assert.strictEqual(celle(11), 1);
+  assert.strictEqual(L.normalizzaStampa({ osservazioni: true }).osservazioni, true);
+  assert.strictEqual(L.normalizzaStampa({}).osservazioni, false);
+  const g = Array.from({ length: 6 }, (_, i) => ({ punti: String(i + 1), voci: Array(5).fill('descrittore di prova abbastanza lungo da andare a capo nella colonna stretta della griglia') }));
+  assert.ok(L.grigliaStaNellaPagina(g, 10, {}));
+  assert.ok(!L.grigliaStaNellaPagina(g, 30, { osservazioni: true }));
+});
+
+test('griglia stampata: le griglie accettate dalla 1.10 (fino a 10 esercizi, senza osservazioni) stanno ancora', () => {
+  // criterio 1.10: descrittori a corpo 6 entro 595.28 - 24 - 142 - 35 - 65 = 329.28 pt
+  const voce = 'descrittore di prova con parecchie parole che vanno a capo nella colonna dei descrittori';
+  for (let k = 1; k <= 80; k++) {
+    const g = Array.from({ length: 6 }, (_, i) => ({ punti: String(i + 1), voci: Array(Math.ceil((k - i) / 6)).fill(voce) })).filter(f => f.voci.length);
+    if (L.altezzaDescrittori(g, 419.53 - 48, 6) <= 595.28 - 24 - 142 - 35 - 65) {
+      [1, 5, 10].forEach(n => assert.ok(L.grigliaStaNellaPagina(g, n, {}), 'griglia con ' + k + ' voci, ' + n + ' esercizi'));
+    }
+  }
 });
 
 test('griglia da backup: fasce con punti non validi scartate', () => {
