@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.11.2
+  Correttore Verifiche — versione 1.12.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.11.2';
+const VERSIONE = '1.12.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -264,6 +264,7 @@ function nuovoDb() {
     ultimoBackup: null,
     stampa: nuovaStampa(),
     griglia: [],
+    cartellina: nuovaCartellina(),
     ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true },
   };
 }
@@ -286,6 +287,7 @@ function migraDb(obj) {
   db.ui = normalizzaUi(obj.ui);
   db.stampa = normalizzaStampa(obj.stampa);
   db.griglia = normalizzaGriglia(obj.griglia);
+  db.cartellina = normalizzaCartellina(obj.cartellina);
   if (!db.tipi.length) db.tipi = tipiPredefiniti();
   if (!trovaTipo(db, db.tipoDefault)) db.tipoDefault = db.tipi[0].id;
   if (!trovaTipo(db, db.tipoDefaultDsa)) db.tipoDefaultDsa = db.tipoDefault;
@@ -332,7 +334,8 @@ function normalizzaVerifica(v) {
     if (eOggetto(r)) righe[id] = { tipo: comeTesto(r.tipo), assente: !!r.assente, punti: Array.isArray(r.punti) ? r.punti : [] };
   });
   return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
-    filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa) };
+    filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa),
+    periodo: PERIODI.includes(v.periodo) ? v.periodo : '', consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
 }
 
 /* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
@@ -822,6 +825,51 @@ function normalizzaStampa(o) {
   return out;
 }
 
+/* Cartellina A3: intestazione (JPEG in base64, ridotto in fase di caricamento), nomi e dati fissi, salvati solo in locale. */
+const PERIODI = ['1° trimestre', '2° pentamestre'];
+const MAX_IMMAGINE = 700000;
+function nuovaCartellina() { return { immagine: '', dirigente: '', insegnante: '', as: '', materia: 'MATEMATICA' }; }
+
+function normalizzaCartellina(o) {
+  const out = nuovaCartellina();
+  if (!eOggetto(o)) return out;
+  const t = x => pulisci(comeTesto(x)).slice(0, 80);
+  out.dirigente = t(o.dirigente);
+  out.insegnante = t(o.insegnante);
+  out.as = t(o.as);
+  out.materia = t(o.materia) || out.materia;
+  if (typeof o.immagine === 'string' && o.immagine.length <= MAX_IMMAGINE && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/.test(o.immagine) &&
+      infoJpeg(binarioDaDataUrl(o.immagine))) out.immagine = o.immagine;
+  return out;
+}
+
+/* JPEG: dimensioni e numero di componenti dal primo blocco SOF (serve al PDF per incorporarlo). */
+function infoJpeg(bin) {
+  const c = i => bin.charCodeAt(i);
+  if (bin.length < 12 || c(0) !== 0xFF || c(1) !== 0xD8) return null;
+  let i = 2;
+  while (i + 9 < bin.length) {
+    if (c(i) !== 0xFF) { i++; continue; }
+    const m = c(i + 1);
+    if (m === 0xFF) { i++; continue; }
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+      const h = (c(i + 5) << 8) | c(i + 6), w = (c(i + 7) << 8) | c(i + 8), comp = c(i + 9);
+      return c(i + 4) === 8 && w > 0 && h > 0 && (comp === 1 || comp === 3 || comp === 4) ? { w, h, comp } : null;
+    }
+    i += 2 + ((c(i + 2) << 8) | c(i + 3));
+  }
+  return null;
+}
+
+/* atob lancia un errore su base64 di lunghezza sbagliata (es. backup ritoccato): allora nessuna immagine. */
+function binarioDaDataUrl(url) { try { return atob(url.slice(url.indexOf(',') + 1)); } catch (e) { return ''; } }
+
+function immaginePerPdf(c) {
+  if (!c || !c.immagine) return null;
+  const bin = binarioDaDataUrl(c.immagine), info = infoJpeg(bin);
+  return info ? { bin, w: info.w, h: info.h, comp: info.comp } : null;
+}
+
 function normalizzaGriglia(g) {
   if (!Array.isArray(g)) return [];
   return g.filter(eOggetto).map(f => ({ punti: pulisci(comeTesto(f.punti)).slice(0, 8),
@@ -988,6 +1036,20 @@ const A5 = { w: 419.53, h: 595.28 };
 const A4_ORIZZ = { w: 841.89, h: 595.28 };
 const MARGINE = 24;
 
+/* Etichetta, valore in grassetto (rimpicciolito o accorciato con "…" se non sta) e riga sotto, fino a "fine". */
+function campoRiga(p, xc, yc, etichetta, testo, fine) {
+  scrivi(p, xc, yc, etichetta, 'F1', 11);
+  const inizio = xc + larghezza(etichetta, 'F1', 11) + 4, spazio = fine - inizio;
+  let t = pulisci(testo).slice(0, 200), corpo = 11;
+  while (corpo > 7 && larghezza(t, 'F2', corpo) > spazio) corpo -= 0.5;
+  if (larghezza(t, 'F2', corpo) > spazio) {
+    while (t && larghezza(t + '…', 'F2', corpo) > spazio) t = t.slice(0, -1);
+    t = t.trim() + '…';
+  }
+  scrivi(p, inizio + 2, yc, t, 'F2', corpo);
+  linea(p, inizio, yc + 3, fine, yc + 3, 0.6);
+}
+
 function testataGriglia(p, x, w, scheda, opz) {
   let y = MARGINE + 8;
   const centrate = (testo, font, corpo, max) => limitaRighe(aCapo(testo, font, corpo, w), max, font, corpo, w).forEach(r => {
@@ -998,23 +1060,10 @@ function testataGriglia(p, x, w, scheda, opz) {
   y += 4;
   centrate(scheda.titolo, 'F2', 12, 2);
   y += 7;
-  let corpo = 11;
-  const campo = (xc, yc, etichetta, testo, fine, grassetto) => {
-    scrivi(p, xc, yc, etichetta, 'F1', 11);
-    const inizio = xc + larghezza(etichetta, 'F1', 11) + 4, spazio = fine - inizio;
-    let t = pulisci(testo).slice(0, 200), corpo = 11;
-    while (corpo > 7 && larghezza(t, 'F2', corpo) > spazio) corpo -= 0.5;
-    if (larghezza(t, 'F2', corpo) > spazio) {
-      while (t && larghezza(t + '…', 'F2', corpo) > spazio) t = t.slice(0, -1);
-      t = t.trim() + '…';
-    }
-    scrivi(p, inizio + 2, yc, t, 'F2', corpo);
-    linea(p, inizio, yc + 3, fine, yc + 3, 0.6);
-  };
-  campo(x, y, 'Cognome e nome:', scheda.nome, x + w);
+  campoRiga(p, x, y, 'Cognome e nome:', scheda.nome, x + w);
   y += 17;
-  campo(x, y, 'Classe:', scheda.classe, x + w * 0.45);
-  campo(x + w * 0.52, y, 'Data:', scheda.data, x + w);
+  campoRiga(p, x, y, 'Classe:', scheda.classe, x + w * 0.45);
+  campoRiga(p, x + w * 0.52, y, 'Data:', scheda.data, x + w);
   return y + 10;
 }
 
@@ -1166,8 +1215,101 @@ function pagineGriglie(schede, opz) {
   return pagine;
 }
 
+/* ---------- Cartellina A3 per contenere le verifiche ---------- */
+const A3_ORIZZ = { w: 1190.55, h: 841.89 };
+const RIGHE_CARTELLINA = 15;   // per colonna: 2 colonne = 30 studenti per foglio
+
+/* Elenco della classe con il voto di chi è corretto del tutto (assenti e incompleti: riga senza voto). */
+function datiCartellina(db, ver) {
+  const c = db.cartellina || nuovaCartellina();
+  const studenti = studentiDiClasse(db, ver.classe).map(st => {
+    const s = statoStudente(db, ver, st);
+    return { nome: pulisci(st.cognome + ' ' + st.nome), voto: !s.riga.assente && s.completo ? s.voto : null };
+  });
+  return { classe: ver.classe, data: formattaData(ver.data), argomento: pulisci(ver.argomento) || pulisci(ver.titoloStampa),
+    periodo: ver.periodo || '', consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, materia: c.materia,
+    dirigente: c.dirigente, insegnante: c.insegnante, studenti };
+}
+
+function nomeSuRiga(p, x, y, w, testo) {
+  let t = pulisci(testo), corpo = 11;
+  while (corpo > 7 && larghezza(t, 'F1', corpo) > w - 4) corpo -= 0.5;
+  while (t && larghezza(t, 'F1', corpo) > w - 4) t = t.slice(0, -1);
+  if (t) scrivi(p, x + 2, y, t, 'F1', corpo);
+  linea(p, x, y + 3, x + w, y + 3, 0.6);
+}
+
+/* Un foglio A3 orizzontale: tutto sulla metà destra (la sinistra resta vuota, per la piega). */
+function disegnaCartellina(p, dati, img, studenti, primo) {
+  const M = 32, x = A3_ORIZZ.w / 2 + M, w = A3_ORIZZ.w / 2 - 2 * M;
+  let y = M;
+  if (img) {
+    const sc = Math.min(w / img.w, 100 / img.h), iw = img.w * sc, ih = img.h * sc;
+    p.img = { x: x + (w - iw) / 2, y, w: iw, h: ih };
+    p.op.push('q ' + num(iw) + ' 0 0 ' + num(ih) + ' ' + num(p.img.x) + ' ' + num(p.h - y - ih) + ' cm /Im1 Do Q');
+    y += ih + 16;
+  }
+  y += 14;
+  campoRiga(p, x, y, 'Anno Scolastico', dati.as, x + w * 0.38);
+  campoRiga(p, x + w * 0.42, y, 'Periodo', dati.periodo, x + w * 0.74);
+  campoRiga(p, x + w * 0.78, y, 'Classe', dati.classe, x + w);
+  y += 26;
+  let prova = 'PROVA SCRITTA di ' + pulisci(dati.materia).toUpperCase(), corpoProva = 11;
+  while (corpoProva > 7 && larghezza(prova, 'F1', corpoProva) > w * 0.46 - 6) corpoProva -= 0.5;
+  if (larghezza(prova, 'F1', corpoProva) > w * 0.46 - 6) {
+    while (prova && larghezza(prova + '…', 'F1', corpoProva) > w * 0.46 - 6) prova = prova.slice(0, -1);
+    prova = prova.trim() + '…';
+  }
+  scrivi(p, x, y, prova, 'F1', corpoProva);
+  campoRiga(p, x + w * 0.46, y, 'del', dati.data, x + w * 0.67);
+  campoRiga(p, x + w * 0.71, y, 'consegnato', dati.consegna, x + w);
+  y += 26;
+  campoRiga(p, x, y, 'ARGOMENTO:', dati.argomento, x + w);
+  y += 34;
+  const col = (w - 30) / 2;
+  scrivi(p, x, y, 'Il Dirigente', 'F1', 11);
+  scrivi(p, x + col + 30, y, "L'Insegnante", 'F1', 11);
+  nomeSuRiga(p, x, y + 20, col, dati.dirigente);
+  nomeSuRiga(p, x + col + 30, y + 20, col, dati.insegnante);
+  y += 43;
+  const cw = (w - 14) / 2, NW = 26, VW = 48, intest = 22;
+  const alto = Math.min(34, (A3_ORIZZ.h - M - y - intest) / RIGHE_CARTELLINA);
+  for (let c = 0; c < 2; c++) {
+    const xc = x + c * (cw + 14), nomeW = cw - NW - VW;
+    rettangolo(p, xc, y, cw, intest, 0.9);
+    rettangolo(p, xc, y, cw, intest + alto * RIGHE_CARTELLINA);
+    for (let k = 0; k < RIGHE_CARTELLINA; k++) linea(p, xc, y + intest + k * alto, xc + cw, y + intest + k * alto);
+    linea(p, xc + NW, y, xc + NW, y + intest + alto * RIGHE_CARTELLINA);
+    linea(p, xc + NW + nomeW, y, xc + NW + nomeW, y + intest + alto * RIGHE_CARTELLINA);
+    scrivi(p, xc + NW / 2, y + 15, 'N.', 'F2', 10, 'centro');
+    scrivi(p, xc + NW + nomeW / 2, y + 15, 'COGNOME e NOME', 'F2', 10, 'centro');
+    scrivi(p, xc + cw - VW / 2, y + 15, 'VOTO', 'F2', 10, 'centro');
+    for (let k = 0; k < RIGHE_CARTELLINA; k++) {
+      const i = c * RIGHE_CARTELLINA + k, yr = y + intest + k * alto + alto / 2 + 4;
+      scrivi(p, xc + NW / 2, yr, String(primo + i + 1), 'F2', 10, 'centro');
+      const st = studenti[i];
+      if (!st) continue;
+      let t = st.nome, corpo = 11;
+      while (corpo > 6.5 && larghezza(t, 'F1', corpo) > nomeW - 8) corpo -= 0.5;
+      while (t && larghezza(t + (t === st.nome ? '' : '…'), 'F1', corpo) > nomeW - 8) t = t.slice(0, -1);
+      scrivi(p, xc + NW + 4, yr, t === st.nome ? t : t.trim() + '…', 'F1', corpo);
+      if (st.voto != null) scrivi(p, xc + cw - VW / 2, yr + 1, votoQuarti(st.voto), 'F2', 13, 'centro');
+    }
+  }
+}
+
+function pagineCartellina(dati, img) {
+  const per = 2 * RIGHE_CARTELLINA, pagine = [];
+  for (let da = 0; da === 0 || da < dati.studenti.length; da += per) {
+    const p = nuovaPagina(A3_ORIZZ.w, A3_ORIZZ.h);
+    disegnaCartellina(p, dati, img, dati.studenti.slice(da, da + per), da);
+    pagine.push(p);
+  }
+  return pagine;
+}
+
 /* Assembla il file PDF: restituisce una stringa con un carattere per byte. */
-function documentoPdf(pagine) {
+function documentoPdf(pagine, immagine) {
   const font = nome => '<< /Type /Font /Subtype /Type1 /BaseFont /' + nome + ' /Encoding /WinAnsiEncoding >>';
   const oggetti = ['<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Count ' + pagine.length + ' /Kids [' + pagine.map((_, i) => (5 + 2 * i) + ' 0 R').join(' ') + '] >>',
@@ -1175,9 +1317,14 @@ function documentoPdf(pagine) {
   pagine.forEach((p, i) => {
     const flusso = p.op.join('\n');
     oggetti.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + num(p.w) + ' ' + num(p.h) + '] ' +
-      '/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (6 + 2 * i) + ' 0 R >>');
+      '/Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (p.img && immagine ? ' /XObject << /Im1 ' + (5 + 2 * pagine.length) + ' 0 R >>' : '') + ' >> /Contents ' + (6 + 2 * i) + ' 0 R >>');
     oggetti.push('<< /Length ' + flusso.length + ' >>\nstream\n' + flusso + '\nendstream');
   });
+  if (immagine) {
+    oggetti.push('<< /Type /XObject /Subtype /Image /Width ' + immagine.w + ' /Height ' + immagine.h + ' /ColorSpace /' +
+      (immagine.comp === 1 ? 'DeviceGray' : immagine.comp === 4 ? 'DeviceCMYK' : 'DeviceRGB') +
+      ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + immagine.bin.length + ' >>\nstream\n' + immagine.bin + '\nendstream');
+  }
   let pdf = '%PDF-1.4\n';
   const posizioni = oggetti.map((o, i) => {
     const inizio = pdf.length;
@@ -1251,8 +1398,10 @@ function conservaDatiIlleggibili() {
 function salva() {
   try {
     localStorage.setItem(CHIAVE_DB, JSON.stringify(db));
+    return true;
   } catch (e) {
     toast('⚠️ Salvataggio non riuscito: ' + e.message);
+    return false;
   }
 }
 
@@ -2112,14 +2261,20 @@ function renderEsporta(el) {
   const blocco = (id, titolo, desc, testo) => '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">' + titolo + '</h2>' +
     '<button class="btn primario" data-copia="' + id + '">Copia</button></div>' +
     '<p class="piccolo muted">' + desc + '</p><textarea id="' + id + '" readonly>' + esc(testo) + '</textarea></div>';
-  el.innerHTML = htmlCardGriglie(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
+  el.innerHTML = htmlCardGriglie(ver) + htmlCardCartellina(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
     '<button class="btn" data-az="importa-verifica">⬇ Importa verifica</button></div>' +
     '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incolla nella cella A1 di un foglio Google.</p>' +
     blocco('exp-largo', 'Formato largo', 'Una riga per studente: esercizi, totale e voto.', esportaLargo(db, ver)) +
     blocco('exp-lungo', 'Formato lungo', 'Una riga per studente ed esercizio (gli assenti sono esclusi).', esportaLungo(db, ver)) +
     blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
-  el.onchange = e => { if (e.target.dataset.stampa) salvaOpzioneStampa(ver, e.target); };
+  el.onchange = e => {
+    if (e.target.dataset.stampa) salvaOpzioneStampa(ver, e.target);
+    else if (e.target.dataset.cart) { ver[e.target.dataset.cart] = e.target.dataset.cart === 'periodo' ? (PERIODI.includes(e.target.value) ? e.target.value : '') : (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''); salva(); }
+  };
   el.onclick = e => {
+    if (e.target.closest('[data-az="cart-scarica"]')) { scaricaCartellina(ver, false); return; }
+    if (e.target.closest('[data-az="cart-condividi"]')) { scaricaCartellina(ver, true); return; }
+    if (e.target.closest('[data-az="cart-nessuna-consegna"]')) { ver.consegna = ''; salva(); render(); return; }
     if (e.target.closest('[data-az="importa-verifica"]')) { apriImportaVerifica(); return; }
     if (e.target.closest('[data-az="vai-impostazioni"]')) { vaiA('impostazioni'); return; }
     if (e.target.closest('[data-az="pdf-scarica"]')) { scaricaGriglie(ver); return; }
@@ -2155,6 +2310,38 @@ function htmlCardGriglie(ver) {
     '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi (Drive)</button>' : '') + '</div></div>';
+}
+
+function htmlCardCartellina(ver) {
+  const d = datiCartellina(db, ver), c = db.cartellina;
+  const conVoto = d.studenti.filter(s => s.voto != null).length;
+  const avviso = (c.immagine ? '' : '<div class="avviso riga-flex"><span class="spazio">Nessuna intestazione caricata: il foglio avrà lo spazio vuoto in alto.</span>' +
+    '<button class="btn piccolo" data-az="vai-impostazioni">Carica</button></div>');
+  return '<div class="card" id="card-cartellina"><h2>🗂 Cartellina A3 (PDF)</h2>' +
+    '<p class="piccolo muted">Un foglio A3 orizzontale per la classe: intestazione, dati della prova e i nomi con il voto (<b>' + conVoto + '</b> su ' + d.studenti.length +
+    '; assenti e incompleti restano senza voto). Tutto sulla metà destra, 30 righe per foglio.</p>' + avviso +
+    '<div class="griglia2"><label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', '(lascia vuoto)']].concat(PERIODI.map(x => [x, x])), ver.periodo || '') + '</select></label>' +
+    '<label class="campo">Data di consegna (vuota = la scrivi a penna)<input type="date" data-cart="consegna" value="' + esc(ver.consegna || '') + '"></label></div>' +
+    '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="cart-scarica"' + (d.studenti.length ? '' : ' disabled') + '>⬇ Scarica PDF</button>' +
+    (puoCondividerePdf() ? '<button class="btn" data-az="cart-condividi"' + (d.studenti.length ? '' : ' disabled') + '>📤 Condividi (Drive)</button>' : '') +
+    '<button class="btn piccolo" data-az="cart-nessuna-consegna">Svuota la data</button></div></div>';
+}
+
+function creaFileCartellina(ver) {
+  const d = datiCartellina(db, ver);
+  if (!d.studenti.length) return null;
+  const img = immaginePerPdf(db.cartellina);
+  const nome = nomeFilePdf(ver).replace(/^griglie/, 'cartellina');
+  return new File([byteDi(documentoPdf(pagineCartellina(d, img), img))], nome, { type: 'application/pdf' });
+}
+
+function scaricaCartellina(ver, condividi) {
+  const file = creaFileCartellina(ver);
+  if (!file) { toast('PDF non creato: nessuno studente nella classe'); return; }
+  if (!condividi) { scaricaFile(file); toast('PDF salvato in Download'); return; }
+  navigator.share({ files: [file], title: file.name }).catch(e => {
+    if (e.name !== 'AbortError') toast('Condivisione non riuscita: usa Scarica PDF');
+  });
 }
 
 function salvaOpzioneStampa(ver, el) {
@@ -2212,7 +2399,7 @@ function condividiGriglie(ver) {
 
 /* ---------- 5.5 Impostazioni ---------- */
 function renderImpostazioni(el) {
-  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardGriglia() + htmlCardBackup() + htmlCardInfo();
+  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardGriglia() + htmlCardCartellinaImp() + htmlCardBackup() + htmlCardInfo();
   el.onclick = gestisciClickImpostazioni;
   el.onchange = gestisciChangeImpostazioni;
 }
@@ -2255,6 +2442,46 @@ function htmlCardGriglia() {
     (n ? '<button class="btn pericolo" data-az="rimuovi-griglia">Rimuovi</button>' : '') + '</div>' +
     '<div id="griglia-stato" class="rapporto">' + (n ? '<p class="ok">✅ Griglia caricata: fasce ' +
       db.griglia.map(f => esc(f.punti) + ' (' + f.voci.length + ')').join(' · ') + '</p>' : '<p class="muted">Nessuna griglia caricata.</p>') + '</div></div>';
+}
+
+function htmlCardCartellinaImp() {
+  const c = db.cartellina;
+  return '<div class="card" id="card-cartellina-imp"><h2>Cartellina A3: intestazione e nomi</h2>' +
+    '<p class="piccolo muted">Valgono per tutte le cartelline e restano solo su questo dispositivo e nei tuoi backup (l\'immagine finisce nel file di backup).</p>' +
+    (c.immagine ? '<img src="' + c.immagine + '" alt="Intestazione caricata" style="max-width:100%;border:1px solid #ccd;border-radius:6px;margin-bottom:8px">' : '<p class="muted piccolo">Nessuna intestazione caricata.</p>') +
+    '<div class="riga-flex"><button class="btn primario" data-az="cart-immagine">🖼 ' + (c.immagine ? 'Cambia' : 'Carica') + ' intestazione</button>' +
+    (c.immagine ? '<button class="btn pericolo" data-az="cart-rimuovi-immagine">Rimuovi</button>' : '') +
+    '<input type="file" id="file-intestazione" accept="image/*" data-cart="immagine" hidden></div>' +
+    '<div class="griglia2" style="margin-top:10px">' +
+    '<label class="campo">Il Dirigente<input type="text" data-cart="dirigente" value="' + esc(c.dirigente) + '"></label>' +
+    '<label class="campo">L\'Insegnante<input type="text" data-cart="insegnante" value="' + esc(c.insegnante) + '"></label>' +
+    '<label class="campo">Anno scolastico<input type="text" data-cart="as" value="' + esc(c.as) + '" placeholder="es. 2026/27"></label>' +
+    '<label class="campo">Prova scritta di<input type="text" data-cart="materia" value="' + esc(c.materia) + '"></label></div></div>';
+}
+
+/* Riduce l'immagine (max 1600 px di larghezza, su fondo bianco) e la restituisce come JPEG in base64. */
+function preparaIntestazione(file) {
+  return new Promise((ok, ko) => {
+    if (!file || !/^image\//.test(file.type)) { ko(new Error('Scegli un file immagine')); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Immagine non leggibile')); };
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const sc = Math.min(1, 1600 / img.naturalWidth), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * sc));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * sc));
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(img, 0, 0, cv.width, cv.height);
+      for (const q of [0.9, 0.8, 0.7, 0.55]) {
+        const dati = cv.toDataURL('image/jpeg', q);
+        if (dati.length <= MAX_IMMAGINE && infoJpeg(binarioDaDataUrl(dati))) { ok(dati); return; }
+      }
+      ko(new Error('Immagine troppo pesante: usa una più piccola'));
+    };
+    img.src = url;
+  });
 }
 
 function importaGriglia() {
@@ -2304,6 +2531,8 @@ function gestisciClickImpostazioni(e) {
     case 'importa': importaStudenti(); break;
     case 'importa-griglia': importaGriglia(); break;
     case 'rimuovi-griglia': rimuoviGriglia(); break;
+    case 'cart-immagine': $('#file-intestazione').click(); break;
+    case 'cart-rimuovi-immagine': db.cartellina.immagine = ''; salva(); render(); break;
     case 'elimina-st': eliminaStudente(st.dataset.st); break;
     case 'elimina-classe': eliminaClasse(b.dataset.classe); break;
     case 'aggiungi-tipo': aggiungiTipo(); break;
@@ -2316,6 +2545,21 @@ function gestisciClickImpostazioni(e) {
 }
 
 function gestisciChangeImpostazioni(e) {
+  const cart = e.target.dataset.cart;
+  if (cart === 'immagine') {
+    const file = e.target.files && e.target.files[0];
+    preparaIntestazione(file).then(dati => {
+      /* Se l'immagine non ci sta nello spazio del browser si torna alla precedente: altrimenti nessun salvataggio successivo riuscirebbe. */
+      const prima = db.cartellina.immagine;
+      db.cartellina.immagine = dati;
+      if (!salva()) { db.cartellina.immagine = prima; return; }
+      render(); toast('Intestazione caricata');
+    })
+      .catch(err => toast(err.message));
+    e.target.value = '';
+    return;
+  }
+  if (cart) { db.cartellina[cart] = normalizzaCartellina(Object.assign({}, db.cartellina, { [cart]: e.target.value }))[cart]; salva(); return; }
   const campo = e.target.dataset.campo;
   if (!campo) return;
   if (campo === 'dsa') {

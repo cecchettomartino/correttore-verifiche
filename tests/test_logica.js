@@ -13,9 +13,16 @@ const assert = require('assert');
 const file = process.argv[2] || path.join(__dirname, '..', 'index.html');
 const html = fs.readFileSync(file, 'utf8');
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
-const ctx = { console, Intl, Date, Math, JSON };
+/* atob come nel browser: errore su caratteri non base64 o lunghezza sbagliata (Buffer invece non protesta mai). */
+const atobBrowser = s => {
+  let t = String(s).replace(/[\t\n\f\r ]/g, '');
+  if (t.length % 4 === 0) t = t.replace(/==?$/, '');
+  if (t.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(t)) throw new Error('InvalidCharacterError');
+  return Buffer.from(t, 'base64').toString('latin1');
+};
+const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -827,6 +834,90 @@ test('griglia stampata: la firma del docente sta a destra, dentro il margine', (
   const linee = Array.from(p.op).filter(o => / l S$/.test(o) && / m /.test(o));
   const ultima = linee[linee.length - 1], fine = Number(/ ([\d.]+) [\d.]+ l S$/.exec(ultima)[1]);
   assert.ok(Math.abs(fine - (419.53 - 24)) < 0.1, 'riga fino a ' + fine);
+});
+
+const JPEG_PROVA = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAIACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDpqKKKACiiigAooooA/9k=';
+
+test('cartellina: impostazioni normalizzate, immagine solo se JPEG valido', () => {
+  const ok = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: '  Dir  Finto ', insegnante: 'Ins', as: '2026/27', materia: '' });
+  assert.strictEqual(ok.immagine, JPEG_PROVA);
+  assert.strictEqual(ok.dirigente, 'Dir Finto');
+  assert.strictEqual(ok.materia, 'MATEMATICA');
+  assert.strictEqual(JSON.stringify(L.infoJpeg(Buffer.from(JPEG_PROVA.split(',')[1], 'base64').toString('latin1'))), '{"w":40,"h":8,"comp":3}');
+  ['data:image/png;base64,AAAA', 'data:image/jpeg;base64,AAAA', 'javascript:alert(1)', 5, null].forEach(x => assert.strictEqual(L.normalizzaCartellina({ immagine: x }).immagine, ''));
+  assert.strictEqual(L.normalizzaCartellina({ immagine: JPEG_PROVA + 'A'.repeat(800000) }).immagine, '');
+  assert.deepStrictEqual(Object.keys(L.migraDb(JSON.parse(JSON.stringify(L.nuovoDb()))).cartellina).sort(), ['as', 'dirigente', 'immagine', 'insegnante', 'materia']);
+});
+
+test('cartellina: periodo e data di consegna della verifica', () => {
+  const v = L.normalizzaVerifica({ id: 'v1', classe: '3B', periodo: '2° pentamestre', consegna: '2026-12-15', righe: {}, esercizi: {} });
+  assert.strictEqual(v.periodo, '2° pentamestre');
+  assert.strictEqual(v.consegna, '2026-12-15');
+  const w = L.normalizzaVerifica({ id: 'v2', classe: '3B', periodo: 'x', consegna: '15/12/2026', righe: {}, esercizi: {} });
+  assert.strictEqual(w.periodo, '');
+  assert.strictEqual(w.consegna, '');
+});
+
+test('cartellina: elenco della classe con voto solo ai completi, PDF A3 con immagine e fogli da 30', () => {
+  const { db, ver } = dbProva();
+  const st = L.studentiDiClasse(db, '3B');
+  const r1 = L.rigaDi(db, ver, st[0]); r1.punti = [8, 8, 8, 8];
+  L.rigaDi(db, ver, st[1]).assente = true;
+  db.cartellina = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: 'Dir Finto', insegnante: 'Ins Finto', as: '2026/27' });
+  ver.periodo = '1° trimestre';
+  const d = L.datiCartellina(db, ver);
+  assert.strictEqual(d.studenti.length, 3);
+  assert.strictEqual(JSON.stringify(d.studenti.map(s => s.voto != null)), '[true,false,false]');
+  assert.strictEqual(d.periodo, '1° trimestre');
+  assert.strictEqual(d.consegna, '');
+  const img = L.immaginePerPdf(db.cartellina);
+  const pagine = L.pagineCartellina(d, img);
+  assert.strictEqual(pagine.length, 1);
+  assert.ok(pagine[0].w > 1190 && pagine[0].h < 842);
+  const pdf = L.documentoPdf(pagine, img);
+  assert.ok(pdf.includes('/DCTDecode') && pdf.includes('/Im1 Do') && pdf.includes('(Il Dirigente)') && pdf.includes('(ARGOMENTO:)') && pdf.includes('(PROVA SCRITTA di MATEMATICA)'));
+  assert.ok(pdf.includes('(Dir Finto)') && pdf.includes('(1° trimestre)'.replace('°', '\\260')) || pdf.includes('trimestre'));
+  const senza = L.documentoPdf(L.pagineCartellina(d, null), null);
+  assert.ok(!senza.includes('/XObject') && !senza.includes('/Im1'));
+  const tanti = Object.assign({}, d, { studenti: Array.from({ length: 31 }, (_, i) => ({ nome: 'Finto Studente ' + i, voto: 6 })) });
+  assert.strictEqual(L.pagineCartellina(tanti, img).length, 2);
+  assert.strictEqual(L.pagineCartellina(Object.assign({}, d, { studenti: [] }), img).length, 1);
+  const lungo = Object.assign({}, d, { studenti: [{ nome: 'Cognome '.repeat(30), voto: 7.5 }], argomento: 'Argomento molto lungo '.repeat(20), dirigente: 'X'.repeat(200) });
+  assert.ok(L.documentoPdf(L.pagineCartellina(lungo, img), img).includes('%EOF'));
+});
+
+test('cartellina: base64 di lunghezza sbagliata nel backup scarta l\'immagine, non tutto il backup', () => {
+  const db = JSON.parse(JSON.stringify(L.nuovoDb()));
+  ['data:image/jpeg;base64,/9j/A', 'data:image/jpeg;base64,/9j/4AA=', JPEG_PROVA.slice(0, -1) + 'AA'].forEach(x => {
+    db.cartellina = { immagine: x, insegnante: 'Ins' };
+    const m = L.migraDb(db);
+    assert.strictEqual(m.cartellina.immagine, '');
+    assert.strictEqual(m.cartellina.insegnante, 'Ins');
+  });
+});
+
+test('cartellina: JPEG a 12 bit rifiutato (il PDF lo dichiarerebbe a 8 bit)', () => {
+  const bin = Buffer.from(JPEG_PROVA.split(',')[1], 'base64');
+  const sof = bin.indexOf(Buffer.from([0xFF, 0xC0]));
+  bin[sof + 4] = 12;
+  assert.strictEqual(L.infoJpeg(bin.toString('latin1')), null);
+  assert.strictEqual(L.normalizzaCartellina({ immagine: 'data:image/jpeg;base64,' + bin.toString('base64') }).immagine, '');
+});
+
+test('cartellina: data di consegna non stringa nel backup ignorata', () => {
+  const v = L.normalizzaVerifica({ id: 'v1', classe: '3B', consegna: ['2026-12-15'], righe: {}, esercizi: {} });
+  assert.strictEqual(v.consegna, '');
+});
+
+test('cartellina: materia lunghissima non invade il campo "del"', () => {
+  const { db, ver } = dbProva();
+  db.cartellina = L.normalizzaCartellina({ materia: 'MATEMATICA E COMPLEMENTI DI MATEMATICA APPLICATA ALLE SCIENZE E ALLA TECNICA' });
+  const p = L.pagineCartellina(L.datiCartellina(db, ver), null)[0];
+  const op = p.op.find(o => o.includes('(PROVA SCRITTA'));
+  const [, corpo, xx, testo] = /\/F1 ([\d.]+) Tf ([\d.]+) [\d.]+ Td \((.*)\) Tj/.exec(op);
+  const x = 1190.55 / 2 + 32, w = 1190.55 / 2 - 64;
+  assert.ok(+xx + L.larghezza(testo, 'F1', +corpo) <= x + w * 0.46, 'fine ' + (+xx + L.larghezza(testo, 'F1', +corpo)));
+  assert.ok(testo.endsWith('\x85'));
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));
