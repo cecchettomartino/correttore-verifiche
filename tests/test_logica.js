@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -850,8 +850,8 @@ test('cartellina: impostazioni normalizzate, immagine solo se JPEG valido', () =
 });
 
 test('cartellina: periodo e data di consegna della verifica', () => {
-  const v = L.normalizzaVerifica({ id: 'v1', classe: '3B', periodo: '2° pentamestre', consegna: '2026-12-15', righe: {}, esercizi: {} });
-  assert.strictEqual(v.periodo, '2° pentamestre');
+  const v = L.normalizzaVerifica({ id: 'v1', classe: '3B', periodo: '2° Pentamestre', consegna: '2026-12-15', righe: {}, esercizi: {} });
+  assert.strictEqual(v.periodo, '2° Pentamestre');
   assert.strictEqual(v.consegna, '2026-12-15');
   const w = L.normalizzaVerifica({ id: 'v2', classe: '3B', periodo: 'x', consegna: '15/12/2026', righe: {}, esercizi: {} });
   assert.strictEqual(w.periodo, '');
@@ -864,11 +864,11 @@ test('cartellina: elenco della classe con voto solo ai completi, PDF A3 con imma
   const r1 = L.rigaDi(db, ver, st[0]); r1.punti = [8, 8, 8, 8];
   L.rigaDi(db, ver, st[1]).assente = true;
   db.cartellina = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: 'Dir Finto', insegnante: 'Ins Finto', as: '2026/27' });
-  ver.periodo = '1° trimestre';
+  ver.periodo = '1° Trimestre';
   const d = L.datiCartellina(db, ver);
   assert.strictEqual(d.studenti.length, 3);
   assert.strictEqual(JSON.stringify(d.studenti.map(s => s.voto != null)), '[true,false,false]');
-  assert.strictEqual(d.periodo, '1° trimestre');
+  assert.strictEqual(d.periodo, '1° Trimestre');
   assert.strictEqual(d.consegna, '');
   const img = L.immaginePerPdf(db.cartellina);
   const pagine = L.pagineCartellina(d, img);
@@ -876,7 +876,7 @@ test('cartellina: elenco della classe con voto solo ai completi, PDF A3 con imma
   assert.ok(pagine[0].w > 1190 && pagine[0].h < 842);
   const pdf = L.documentoPdf(pagine, img);
   assert.ok(pdf.includes('/DCTDecode') && pdf.includes('/Im1 Do') && pdf.includes('(Il Dirigente)') && pdf.includes('(ARGOMENTO:)') && pdf.includes('(PROVA SCRITTA di MATEMATICA)'));
-  assert.ok(pdf.includes('(Dir Finto)') && pdf.includes('(1° trimestre)'.replace('°', '\\260')) || pdf.includes('trimestre'));
+  assert.ok(pdf.includes('(Dir Finto)') && pdf.includes('Trimestre'));
   const senza = L.documentoPdf(L.pagineCartellina(d, null), null);
   assert.ok(!senza.includes('/XObject') && !senza.includes('/Im1'));
   const tanti = Object.assign({}, d, { studenti: Array.from({ length: 31 }, (_, i) => ({ nome: 'Finto Studente ' + i, voto: 6 })) });
@@ -918,6 +918,34 @@ test('cartellina: materia lunghissima non invade il campo "del"', () => {
   const x = 1190.55 / 2 + 32, w = 1190.55 / 2 - 64;
   assert.ok(+xx + L.larghezza(testo, 'F1', +corpo) <= x + w * 0.46, 'fine ' + (+xx + L.larghezza(testo, 'F1', +corpo)));
   assert.ok(testo.endsWith('\x85'));
+});
+
+test('cartellina: periodo proposto dalla data (fino a dicembre 1° Trimestre, da gennaio 2° Pentamestre) e cambiabile', () => {
+  ['2026-09-01', '2026-10-15', '2026-12-31'].forEach(d => assert.strictEqual(L.periodoAutomatico(d), '1° Trimestre', d));
+  ['2027-01-01', '2027-03-10', '2027-06-09', '2026-08-31'].forEach(d => assert.strictEqual(L.periodoAutomatico(d), '2° Pentamestre', d));
+  assert.strictEqual(L.periodoAutomatico(''), '');
+  assert.strictEqual(L.periodoAutomatico('boh'), '');
+  assert.strictEqual(L.periodoDellaVerifica({ data: '2026-12-09', periodo: '' }), '1° Trimestre');
+  assert.strictEqual(L.periodoDellaVerifica({ data: '2026-12-09', periodo: '2° Pentamestre' }), '2° Pentamestre');
+  assert.strictEqual(L.periodoDellaVerifica({ data: '2026-12-09', periodo: 'nessuno' }), '');
+  assert.strictEqual(L.normalizzaPeriodo('1° trimestre'), '1° Trimestre');
+  assert.strictEqual(L.normalizzaPeriodo('nessuno'), 'nessuno');
+  assert.strictEqual(L.normalizzaPeriodo('altro'), '');
+  assert.strictEqual(L.normalizzaPeriodo(['1° Trimestre']), '');
+});
+
+test('cartellina: dirigente e insegnante in corsivo (Helvetica-Oblique), il resto no', () => {
+  const { db, ver } = dbProva();
+  db.cartellina = L.normalizzaCartellina({ dirigente: 'Dir Finto', insegnante: 'Ins Finto' });
+  const d = L.datiCartellina(db, ver);
+  assert.strictEqual(d.periodo, '1° Trimestre');
+  const pagina = L.pagineCartellina(d, null)[0];
+  const op = nome => Array.from(pagina.op).find(o => o.includes('(' + nome + ')'));
+  assert.ok(/\/F3 [\d.]+ Tf/.test(op('Dir Finto')) && /\/F3 [\d.]+ Tf/.test(op('Ins Finto')));
+  assert.ok(!/\/F3 /.test(op('Il Dirigente')));
+  const pdf = L.documentoPdf([pagina], null);
+  assert.ok(pdf.includes('/BaseFont /Helvetica-Oblique') && pdf.includes('/F3 '));
+  assert.ok(L.documentoPdf(L.pagineGriglie([scheda(1)], L.nuovaStampa()), null).includes('%%EOF'));
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

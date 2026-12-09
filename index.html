@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.12.0
+  Correttore Verifiche — versione 1.12.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.12.0';
+const VERSIONE = '1.12.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -335,7 +335,7 @@ function normalizzaVerifica(v) {
   });
   return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
     filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa),
-    periodo: PERIODI.includes(v.periodo) ? v.periodo : '', consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
+    periodo: normalizzaPeriodo(v.periodo), consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
 }
 
 /* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
@@ -826,7 +826,26 @@ function normalizzaStampa(o) {
 }
 
 /* Cartellina A3: intestazione (JPEG in base64, ridotto in fase di caricamento), nomi e dati fissi, salvati solo in locale. */
-const PERIODI = ['1° trimestre', '2° pentamestre'];
+const PERIODI = ['1° Trimestre', '2° Pentamestre'];
+const PERIODO_NESSUNO = 'nessuno';   // scelta esplicita di lasciare il campo vuoto
+
+/* Periodo proposto dalla data della verifica: settembre-dicembre = 1° Trimestre, gennaio-agosto = 2° Pentamestre. */
+function periodoAutomatico(iso) {
+  const m = /^\d{4}-(\d{2})-\d{2}$/.exec(iso || '');
+  const mese = m ? Number(m[1]) : 0;
+  return mese >= 9 && mese <= 12 ? PERIODI[0] : mese >= 1 && mese <= 8 ? PERIODI[1] : '';
+}
+
+/* Scelta salvata nella verifica: '' = automatico dalla data. Accetta anche le scritture minuscole della 1.12.0. */
+function normalizzaPeriodo(x) {
+  if (x === PERIODO_NESSUNO) return x;
+  const t = typeof x === 'string' ? x.trim().toLowerCase() : '';
+  return PERIODI.find(p => p.toLowerCase() === t) || '';
+}
+
+function periodoDellaVerifica(ver) {
+  return ver.periodo === PERIODO_NESSUNO ? '' : ver.periodo || periodoAutomatico(ver.data);
+}
 const MAX_IMMAGINE = 700000;
 function nuovaCartellina() { return { immagine: '', dirigente: '', insegnante: '', as: '', materia: 'MATEMATICA' }; }
 
@@ -959,6 +978,7 @@ const LARGHEZZE = {
   F1: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,761,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500],
   F2: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,761,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556],
 };
+LARGHEZZE.F3 = LARGHEZZE.F1;   // Helvetica-Oblique ha le stesse larghezze di Helvetica
 const WINANSI_EXTRA = { '€': 128, '…': 133, 'Š': 138, 'Œ': 140, 'Ž': 142, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149,
   '–': 150, '—': 151, 'š': 154, 'œ': 156, 'ž': 158, 'Ÿ': 159, '−': 45, 'đ': 100, 'Đ': 68, 'ł': 108, 'Ł': 76 };
 
@@ -1227,15 +1247,15 @@ function datiCartellina(db, ver) {
     return { nome: pulisci(st.cognome + ' ' + st.nome), voto: !s.riga.assente && s.completo ? s.voto : null };
   });
   return { classe: ver.classe, data: formattaData(ver.data), argomento: pulisci(ver.argomento) || pulisci(ver.titoloStampa),
-    periodo: ver.periodo || '', consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, materia: c.materia,
+    periodo: periodoDellaVerifica(ver), consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, materia: c.materia,
     dirigente: c.dirigente, insegnante: c.insegnante, studenti };
 }
 
 function nomeSuRiga(p, x, y, w, testo) {
   let t = pulisci(testo), corpo = 11;
-  while (corpo > 7 && larghezza(t, 'F1', corpo) > w - 4) corpo -= 0.5;
-  while (t && larghezza(t, 'F1', corpo) > w - 4) t = t.slice(0, -1);
-  if (t) scrivi(p, x + 2, y, t, 'F1', corpo);
+  while (corpo > 7 && larghezza(t, 'F3', corpo) > w - 4) corpo -= 0.5;
+  while (t && larghezza(t, 'F3', corpo) > w - 4) t = t.slice(0, -1);
+  if (t) scrivi(p, x + 2, y, t, 'F3', corpo);
   linea(p, x, y + 3, x + w, y + 3, 0.6);
 }
 
@@ -1317,9 +1337,10 @@ function documentoPdf(pagine, immagine) {
   pagine.forEach((p, i) => {
     const flusso = p.op.join('\n');
     oggetti.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + num(p.w) + ' ' + num(p.h) + '] ' +
-      '/Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (p.img && immagine ? ' /XObject << /Im1 ' + (5 + 2 * pagine.length) + ' 0 R >>' : '') + ' >> /Contents ' + (6 + 2 * i) + ' 0 R >>');
+      '/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 ' + (5 + 2 * pagine.length) + ' 0 R >>' + (p.img && immagine ? ' /XObject << /Im1 ' + (6 + 2 * pagine.length) + ' 0 R >>' : '') + ' >> /Contents ' + (6 + 2 * i) + ' 0 R >>');
     oggetti.push('<< /Length ' + flusso.length + ' >>\nstream\n' + flusso + '\nendstream');
   });
+  oggetti.push(font('Helvetica-Oblique'));
   if (immagine) {
     oggetti.push('<< /Type /XObject /Subtype /Image /Width ' + immagine.w + ' /Height ' + immagine.h + ' /ColorSpace /' +
       (immagine.comp === 1 ? 'DeviceGray' : immagine.comp === 4 ? 'DeviceCMYK' : 'DeviceRGB') +
@@ -2269,7 +2290,7 @@ function renderEsporta(el) {
     blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
   el.onchange = e => {
     if (e.target.dataset.stampa) salvaOpzioneStampa(ver, e.target);
-    else if (e.target.dataset.cart) { ver[e.target.dataset.cart] = e.target.dataset.cart === 'periodo' ? (PERIODI.includes(e.target.value) ? e.target.value : '') : (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''); salva(); }
+    else if (e.target.dataset.cart) { ver[e.target.dataset.cart] = e.target.dataset.cart === 'periodo' ? (normalizzaPeriodo(e.target.value)) : (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''); salva(); }
   };
   el.onclick = e => {
     if (e.target.closest('[data-az="cart-scarica"]')) { scaricaCartellina(ver, false); return; }
@@ -2320,7 +2341,7 @@ function htmlCardCartellina(ver) {
   return '<div class="card" id="card-cartellina"><h2>🗂 Cartellina A3 (PDF)</h2>' +
     '<p class="piccolo muted">Un foglio A3 orizzontale per la classe: intestazione, dati della prova e i nomi con il voto (<b>' + conVoto + '</b> su ' + d.studenti.length +
     '; assenti e incompleti restano senza voto). Tutto sulla metà destra, 30 righe per foglio.</p>' + avviso +
-    '<div class="griglia2"><label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', '(lascia vuoto)']].concat(PERIODI.map(x => [x, x])), ver.periodo || '') + '</select></label>' +
+    '<div class="griglia2"><label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', 'Automatico: ' + (periodoAutomatico(ver.data) || '—')]].concat(PERIODI.map(x => [x, x]), [[PERIODO_NESSUNO, '(lascia vuoto)']]), ver.periodo || '') + '</select></label>' +
     '<label class="campo">Data di consegna (vuota = la scrivi a penna)<input type="date" data-cart="consegna" value="' + esc(ver.consegna || '') + '"></label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="cart-scarica"' + (d.studenti.length ? '' : ' disabled') + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="cart-condividi"' + (d.studenti.length ? '' : ' disabled') + '>📤 Condividi (Drive)</button>' : '') +

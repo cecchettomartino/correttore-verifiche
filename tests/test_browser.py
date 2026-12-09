@@ -399,7 +399,8 @@ def main():
         verifica(pg.evaluate('window.__xss5') is None, 'cartellina: nessun XSS dai nomi')
         pg.screenshot(path=f'{SHOT}/17_cartellina_impostazioni.png', full_page=True)
         pg.click('nav [data-tab=esporta]')
-        pg.select_option('[data-cart=periodo]', '2° pentamestre')
+        verifica('Automatico: 1° Trimestre' in pg.inner_text('[data-cart=periodo]'), 'cartellina: periodo proposto dalla data')
+        pg.select_option('[data-cart=periodo]', '2° Pentamestre')
         pg.fill('[data-cart=consegna]', '2026-12-15')
         pg.press('[data-cart=consegna]', 'Tab')
         with pg.expect_download() as dl:
@@ -409,7 +410,7 @@ def main():
         with open(pdf_out, 'rb') as fh: dati = fh.read()
         verifica(dati.startswith(b'%PDF-1.4') and b'/DCTDecode' in dati and b'(Insegnante Finto)' in dati and b'(15/12/2026)' in dati and b'(Rossi Mario)' in dati, 'cartellina: PDF con immagine, nomi, data e studenti')
         pg.click('[data-az=cart-nessuna-consegna]')
-        verifica(pg.input_value('[data-cart=consegna]') == '' and pg.input_value('[data-cart=periodo]') == '2° pentamestre', 'cartellina: data svuotata, periodo mantenuto')
+        verifica(pg.input_value('[data-cart=consegna]') == '' and pg.input_value('[data-cart=periodo]') == '2° Pentamestre', 'cartellina: data svuotata, periodo mantenuto')
         pg.screenshot(path=f'{SHOT}/18_cartellina_esporta.png')
         # spazio del browser pieno: la nuova intestazione non deve restare solo in memoria (bloccherebbe ogni salvataggio successivo)
         pg.click('nav [data-tab=impostazioni]')
