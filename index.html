@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.12.2
+  Correttore Verifiche — versione 1.12.3
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -219,7 +219,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.12.2';
+const VERSIONE = '1.12.3';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -374,7 +374,7 @@ function valoreDsa(s) {
   return ['si', 'sì', 's', 'x', 'dsa', '1', 'true', 'vero', 'yes', 'y'].includes(pulisci(s).toLowerCase());
 }
 
-/* Testo incollato da Google Fogli: Cognome ⇥ Nome ⇥ Classe ⇥ DSA */
+/* Testo incollato (colonne separate da tabulazione): Cognome ⇥ Nome ⇥ Classe ⇥ DSA */
 function parseElencoStudenti(testo) {
   const studenti = [], scartate = [];
   String(testo || '').split(/\r?\n/).forEach((linea, i) => {
@@ -714,7 +714,7 @@ function esportaRiepilogo(db, ver) {
 }
 
 /* ---------- Importazione di una verifica già corretta (1.6.0) ----------
-   Testo incollato dal vecchio foglio: Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN
+   Testo incollato (colonne separate da tabulazione): Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN
    Celle vuote o "-" = esercizio non corretto; valori ammessi: interi 1–10. */
 const CELLE_VUOTE = ['', '-', '–', '—'];
 
@@ -898,7 +898,7 @@ function normalizzaGriglia(g) {
     .filter(f => FASCIA_PUNTI.test(f.punti) && f.voci.length).slice(0, MAX_FASCE);
 }
 
-/* Celle di un testo copiato da Google Fogli: tabulazioni; le celle con più righe sono tra virgolette. */
+/* Celle di un testo incollato: tabulazioni; le celle con più righe sono tra virgolette. */
 function celleTsv(testo) {
   const righe = [];
   const re = /("(?:[^"]|"")*"(?=\t|\r?\n|$)|[^\t\r\n]*)(\t|\r?\n|$)/g;
@@ -1661,7 +1661,7 @@ function htmlRapportoImportazione(a) {
 
 function apriImportaVerifica() {
   const html = '<h2>Importa verifica già corretta</h2>' +
-    '<p class="piccolo muted">Incolla le righe copiate da Google Fogli con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN</b> ' +
+    '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN</b> ' +
     '(N = ultimo esercizio; vuoto o "-" = non corretto). Una classe alla volta; gli studenti devono essere già in anagrafica. ' +
     'La riga di intestazione è facoltativa.</p>' +
     '<div class="griglia2"><label class="campo">Data<input type="date" id="imp-data" value="' + esc(oggiIso()) + '"></label>' +
@@ -2227,7 +2227,7 @@ function renderRiepilogo(el) {
     '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare. Gli esercizi non ancora corretti contano come ' +
     VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti. ' +
     (altre.length ? 'A destra i voti delle altre verifiche della classe e la <b>media</b> di tutte, compresa questa; è in grigio finché questa verifica non è completa.' :
-      'Quando la classe avrà altre verifiche (anche importate dal vecchio foglio) compariranno qui di fianco, con la media complessiva.') + '</p>' +
+      'Quando la classe avrà altre verifiche (anche importate) compariranno qui di fianco, con la media complessiva.') + '</p>' +
     '<div class="tab-scroll"><table class="tab"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div></div>';
   el.onclick = e => {
@@ -2285,9 +2285,9 @@ function renderEsporta(el) {
   const blocco = (id, titolo, desc, testo) => '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">' + titolo + '</h2>' +
     '<button class="btn primario" data-copia="' + id + '">Copia</button></div>' +
     '<p class="piccolo muted">' + desc + '</p><textarea id="' + id + '" readonly>' + esc(testo) + '</textarea></div>';
-  el.innerHTML = htmlCardGriglie(ver) + htmlCardCartellina(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette nel vecchio foglio? Importale per averle nel Riepilogo.</span>' +
+  el.innerHTML = htmlCardGriglie(ver) + htmlCardCartellina(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette? Importale per averle nel Riepilogo.</span>' +
     '<button class="btn" data-az="importa-verifica">⬇ Importa verifica</button></div>' +
-    '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incolla nella cella A1 di un foglio Google.</p>' +
+    '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incollali dove ti serve.</p>' +
     blocco('exp-largo', 'Formato largo', 'Una riga per studente: esercizi, totale e voto.', esportaLargo(db, ver)) +
     blocco('exp-lungo', 'Formato lungo', 'Una riga per studente ed esercizio (gli assenti sono esclusi).', esportaLungo(db, ver)) +
     blocco('exp-riepilogo', 'Tutte le verifiche della classe', 'Una riga per studente: il voto di ogni verifica della classe (solo se completa) e la media.', esportaRiepilogo(db, ver));
@@ -2333,7 +2333,7 @@ function htmlCardGriglie(ver) {
     '<label class="interruttore"><input type="checkbox" data-stampa="osservazioni"' + (o.osservazioni ? ' checked' : '') + '>Righe per le osservazioni</label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
-    (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi (Drive)</button>' : '') + '</div></div>';
+    (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi</button>' : '') + '</div></div>';
 }
 
 function htmlCardCartellina(ver) {
@@ -2348,7 +2348,7 @@ function htmlCardCartellina(ver) {
     '<label class="campo">Periodo<select data-cart="periodo">' + opzioni([['', 'Automatico: ' + (periodoAutomatico(ver.data) || '—')]].concat(PERIODI.map(x => [x, x]), [[PERIODO_NESSUNO, '(lascia vuoto)']]), ver.periodo || '') + '</select></label>' +
     '<label class="campo">Data di consegna (vuota = la scrivi a penna)<input type="date" data-cart="consegna" value="' + esc(ver.consegna || '') + '"></label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="cart-scarica"' + (d.studenti.length ? '' : ' disabled') + '>⬇ Scarica PDF</button>' +
-    (puoCondividerePdf() ? '<button class="btn" data-az="cart-condividi"' + (d.studenti.length ? '' : ' disabled') + '>📤 Condividi (Drive)</button>' : '') +
+    (puoCondividerePdf() ? '<button class="btn" data-az="cart-condividi"' + (d.studenti.length ? '' : ' disabled') + '>📤 Condividi</button>' : '') +
     '<button class="btn piccolo" data-az="cart-nessuna-consegna">Svuota la data</button></div></div>';
 }
 
@@ -2437,7 +2437,7 @@ function htmlCardStudenti() {
       '<label class="interruttore"><input type="checkbox" data-campo="dsa"' + (st.dsa ? ' checked' : '') + '>DSA</label>' +
       '<button class="btn piccolo pericolo" data-az="elimina-st">✕</button></div>').join('')).join('');
   return '<div class="card"><h2>Studenti</h2>' +
-    '<p class="piccolo muted">Incolla le righe copiate da Google Fogli con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ DSA</b> ' +
+    '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ DSA</b> ' +
     '(DSA: "sì", "x" o vuoto). Gli studenti già presenti vengono aggiornati, non duplicati.</p>' +
     '<textarea id="imp-elenco" placeholder="Rossi&#9;Mario&#9;3B&#9;sì"></textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa">Importa</button></div>' +
@@ -2460,7 +2460,7 @@ function htmlCardTipi() {
 function htmlCardGriglia() {
   const n = db.griglia.length;
   return '<div class="card" id="card-griglia"><h2>Griglia di valutazione</h2>' +
-    '<p class="piccolo muted">Incolla le colonne <b>Punti ⇥ Descrittore</b> da Google Fogli (cella dei punti vuota = stessa fascia), ' +
+    '<p class="piccolo muted">Incolla le colonne <b>Punti ⇥ Descrittore</b> (cella dei punti vuota = stessa fascia), ' +
     'oppure testo con i punti da soli su una riga e sotto i descrittori. Resta solo su questo dispositivo e nei tuoi backup.</p>' +
     '<textarea id="imp-griglia" placeholder="6&#9;primo descrittore&#10;&#9;secondo descrittore">' + esc(testoGriglia(db.griglia)) + '</textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa-griglia">Importa griglia</button>' +
