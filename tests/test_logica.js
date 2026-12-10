@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -976,6 +976,224 @@ test('cartellina: i valori dei campi sono centrati sulla riga; nelle griglie A5 
   const o = g.op.find(q => q.includes('(' + scheda(1).classe + ')'));
   const xs = +/ ([\d.]+) [\d.]+ Td/.exec(o)[1];
   assert.ok(Math.abs(xs - (28 + L.larghezza('Classe:', 'F1', 11) + 4 + 2 + 0)) < 60 && xs < 419.53 / 2, 'griglia A5 invariata a sinistra');
+});
+
+
+/* ===================== Chip (1.13.0) ===================== */
+/* Gli array creati nella sandbox hanno un altro prototipo: si confronta la loro forma JSON. */
+const deepEq = (a, b) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b);
+/* db con 4 studenti della 3B, una verifica con 3 esercizi (Normale) e 2 (DSA), e due chip. */
+function dbChip() {
+  const { db, ver } = dbProva();
+  const [rossi, bianchi, verdi] = ['Rossi', 'Bianchi', 'Verdi'].map(c => db.studenti.find(s => s.cognome === c));
+  ver.esercizi = { t_norm: 3, t_dsa: 3 };
+  const punti = (st, arr) => { L.rigaDi(db, ver, st).punti = arr; };
+  punti(rossi, [6, 7, 8]); punti(bianchi, [5, 6, 4]); punti(verdi, [9, 4, 10]);
+  db.opzioni.chip = true;
+  const segno = L.creaChip(db, 'segno'), incompleto = L.creaChip(db, 'incompleto');
+  return { db, ver, rossi, bianchi, verdi, segno, incompleto };
+}
+
+test('chip: un db vecchio (senza opzioni né catalogo) si apre con i chip spenti e senza chip', () => {
+  const vecchio = { schema: 1, studenti: [], tipi: [{ id: 't_norm', nome: 'Normale' }], verifiche: [{ id: 'v1', classe: '3B', esercizi: { t_norm: 2 }, righe: { s1: { tipo: 't_norm', assente: false, punti: [6, 7] } } }] };
+  const db = L.migraDb(vecchio);
+  assert.strictEqual(db.opzioni.chip, false);
+  deepEq(Array.from(db.chip), []);
+  deepEq(Object.keys(db.verifiche[0].righe.s1).sort(), ['assente', 'punti', 'tipo']); // nessun campo "chip" aggiunto
+  assert.strictEqual(L.chipAttivi(db), false);
+});
+
+test('chip: catalogo normalizzato (nomi unici senza maiuscole, id validi, nome tagliato)', () => {
+  const c = L.normalizzaCatalogoChip([
+    { id: 'c1', nome: '  Segno  ' }, { id: 'c2', nome: 'segno' }, { id: '__proto__', nome: 'x' }, { id: 'c3', nome: '' },
+    { id: 'c1', nome: 'doppio id' }, { id: 'c4', nome: 'a'.repeat(80) }, 'testo', null, { id: 'c5', nome: 12 }]);
+  deepEq(c.map(x => x.id), ['c1', 'c4', 'c5']);
+  assert.strictEqual(c[0].nome, 'Segno');
+  assert.strictEqual(c[1].nome.length, L.MAX_NOME_CHIP);
+  deepEq(Array.from(L.normalizzaCatalogoChip('no')), []);
+});
+
+test('chip: creaChip non duplica i nomi e rispetta il limite', () => {
+  const { db, segno } = dbChip();
+  assert.strictEqual(L.creaChip(db, ' SEGNO '), segno);
+  assert.strictEqual(L.creaChip(db, '   '), null);
+  assert.strictEqual(db.chip.length, 2);
+  for (let i = 0; db.chip.length < L.MAX_CHIP; i++) L.creaChip(db, 'chip ' + i);
+  assert.strictEqual(L.creaChip(db, 'uno di troppo'), null);
+});
+
+test('chip: assegna e toglie su una cella; pulisce le strutture vuote; chip inesistente rifiutato', () => {
+  const { db, ver, rossi, segno, incompleto } = dbChip();
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 1, segno.id), true);
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 1, incompleto.id), true);
+  deepEq(Array.from(L.chipDellaCella(ver, rossi.id, 1)), [segno.id, incompleto.id]);
+  deepEq(Array.from(L.chipDellaCella(ver, rossi.id, 0)), []);
+  assert.strictEqual(L.cellaHaChip(ver, rossi.id, 1, segno.id), true);
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 1, segno.id), false);
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 1, incompleto.id), false);
+  assert.strictEqual(ver.righe[rossi.id].chip, undefined, 'senza chip la riga torna com\'era');
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 1, 'c_non_esiste'), null);
+  deepEq(Array.from(ver.righe[rossi.id].punti), [6, 7, 8], 'i punteggi non si toccano mai');
+});
+
+test('chip: massimo di chip su una cella', () => {
+  const { db, ver, rossi } = dbChip();
+  const tutti = []; for (let i = 0; i < L.MAX_CHIP_CELLA + 1; i++) tutti.push(L.creaChip(db, 'chip ' + i));
+  tutti.slice(0, L.MAX_CHIP_CELLA).forEach(c => assert.strictEqual(L.alternaChipCella(db, ver, rossi, 0, c.id), true));
+  assert.strictEqual(L.alternaChipCella(db, ver, rossi, 0, tutti[L.MAX_CHIP_CELLA].id), null);
+  assert.strictEqual(L.chipDellaCella(ver, rossi.id, 0).length, L.MAX_CHIP_CELLA);
+});
+
+test('chip: normalizzaVerifica conserva i chip validi e scarta indici e id ostili', () => {
+  const v = L.normalizzaVerifica({ id: 'v', classe: '3B', esercizi: {}, righe: { s1: { tipo: 't_norm', punti: [6], chip: { 0: ['c1', 'c1', '__proto__', 5], 1: [], 99: ['c1'], x: ['c1'], 2: 'c1' } }, s2: { tipo: 't_norm', punti: [], chip: { 0: [] } } } });
+  deepEq(JSON.parse(JSON.stringify(v.righe.s1.chip)), { 0: ['c1'] });
+  assert.strictEqual(v.righe.s2.chip, undefined);
+  assert.strictEqual(L.normalizzaChipRiga('x'), null);
+});
+
+test('chip: backup e ripristino conservano i chip anche con i chip spenti; gli orfani spariscono', () => {
+  const { db, ver, rossi, segno } = dbChip();
+  L.alternaChipCella(db, ver, rossi, 2, segno.id);
+  db.opzioni.chip = false; db.opzioni.noteChip = true;
+  const letto = L.migraDb(JSON.parse(L.testoBackup(db, '2026-12-10T10:00:00.000Z')));
+  assert.strictEqual(letto.opzioni.chip, false);
+  assert.strictEqual(letto.opzioni.noteChip, true);
+  deepEq(letto.chip.map(c => c.nome), ['segno', 'incompleto']);
+  deepEq(Array.from(L.chipDellaCella(letto.verifiche[0], rossi.id, 2)), [segno.id]);
+  const orfano = JSON.parse(L.testoBackup(db, 'x'));
+  orfano.chip = [];
+  assert.strictEqual(L.chipDellaCella(L.migraDb(orfano).verifiche[0], rossi.id, 2).length, 0);
+  assert.strictEqual(L.migraDb(orfano).verifiche[0].righe[rossi.id].chip, undefined);
+});
+
+test('chip: il filtro per chip nasconde le altre righe; con i chip spenti viene azzerato al caricamento', () => {
+  const { db, ver, rossi, bianchi, segno } = dbChip();
+  L.alternaChipCella(db, ver, rossi, 1, segno.id);
+  L.alternaChipCella(db, ver, bianchi, 1, segno.id);
+  L.filtroDi(ver).chip = segno.id;
+  const visibili = L.righeCorrezione(db, ver).filter(r => L.rigaVisibile(ver, r)).map(r => r.key);
+  deepEq(visibili.sort(), [rossi.id + '|1', bianchi.id + '|1'].sort());
+  assert.strictEqual(L.filtroAttivo(ver), true);
+  assert.strictEqual(L.costruisciVista(db, ver, 'esercizio', 'punteggio', 1).flatMap(g => g.keys).length, 2);
+  db.opzioni.chip = false;
+  const letto = L.migraDb(JSON.parse(L.testoBackup(db, 'x')));
+  assert.strictEqual(L.filtroDi(letto.verifiche[0]).chip, undefined);
+  assert.strictEqual(L.righeCorrezione(letto, letto.verifiche[0]).filter(r => L.rigaVisibile(letto.verifiche[0], r)).length, L.righeCorrezione(letto, letto.verifiche[0]).length);
+  assert.strictEqual(L.normalizzaFiltro({ chip: '__proto__' }).chip, undefined);
+  assert.strictEqual(L.normalizzaFiltro({}).chip, undefined);
+});
+
+test('chip: confronto con gli altri studenti (stesso esercizio, assenti e altri esercizi esclusi), dal voto più alto', () => {
+  const { db, ver, rossi, bianchi, verdi, segno } = dbChip();
+  [rossi, bianchi, verdi].forEach(st => L.alternaChipCella(db, ver, st, 1, segno.id));
+  L.alternaChipCella(db, ver, rossi, 0, segno.id);
+  const c = L.confrontoChip(db, ver, 1, segno.id, verdi.id);
+  deepEq(c.map(x => x.st.cognome + ':' + x.punto), ['Rossi:7', 'Bianchi:6']);
+  L.rigaDi(db, ver, bianchi).assente = true;
+  deepEq(L.confrontoChip(db, ver, 1, segno.id, verdi.id).map(x => x.st.cognome), ['Rossi']);
+  deepEq(L.confrontoChip(db, ver, 2, segno.id, verdi.id), []);
+});
+
+test('chip: relazione sugli errori (conteggi, percentuali, media, totale)', () => {
+  const { db, ver, rossi, bianchi, verdi, segno, incompleto } = dbChip();
+  L.alternaChipCella(db, ver, rossi, 1, segno.id);       // es.2: 7
+  L.alternaChipCella(db, ver, bianchi, 1, segno.id);     // es.2: 6
+  L.alternaChipCella(db, ver, verdi, 1, incompleto.id);  // es.2: 4
+  L.alternaChipCella(db, ver, bianchi, 2, incompleto.id);// es.3: 4
+  const rep = L.reportChip(db, ver);
+  const es2 = rep.esercizi.find(e => e.k === 1);
+  assert.strictEqual(es2.studenti, 3);
+  deepEq(es2.chip.map(x => [x.chip.nome, x.n, x.media]), [['segno', 2, 6.5], ['incompleto', 1, 4]]);
+  deepEq(rep.totale.chip.map(x => [x.chip.nome, x.n]), [['incompleto', 2], ['segno', 2]]);
+  const tsv = L.esportaReportChip(db, ver).split('\n');
+  assert.strictEqual(tsv[0], 'Esercizio\tChip\tStudenti\t% studenti\tPunteggio medio');
+  assert.ok(tsv.includes('2\tsegno\t2\t67%\t6,50'), tsv.join('|'));
+  assert.ok(tsv.includes('Tutti\tincompleto\t2\t22%\t4,00'), tsv.join('|'));
+  assert.strictEqual(L.esportaReportChip(L.migraDb(JSON.parse(L.testoBackup(L.nuovoDb(), 'x'))), { esercizi: {}, righe: {}, classe: 'x', filtro: {} }).split('\n').length, 1);
+});
+
+test('chip: rinomina (niente nomi vuoti o doppi) ed eliminazione ovunque, filtri compresi', () => {
+  const { db, ver, rossi, bianchi, segno, incompleto } = dbChip();
+  L.alternaChipCella(db, ver, rossi, 0, segno.id);
+  L.alternaChipCella(db, ver, bianchi, 2, segno.id);
+  L.alternaChipCella(db, ver, bianchi, 2, incompleto.id);
+  L.filtroDi(ver).chip = segno.id;
+  assert.strictEqual(L.rinominaChip(db, segno.id, 'incompleto'), false);
+  assert.strictEqual(L.rinominaChip(db, segno.id, '  '), false);
+  assert.strictEqual(L.rinominaChip(db, segno.id, 'Errore di segno'), true);
+  assert.strictEqual(L.usoChip(db, segno.id), 2);
+  assert.strictEqual(L.usoChip(db, segno.id, ver), 2);
+  assert.strictEqual(L.eliminaChip(db, segno.id), 2);
+  deepEq(db.chip.map(c => c.nome), ['incompleto']);
+  assert.strictEqual(ver.righe[rossi.id].chip, undefined);
+  deepEq(Array.from(L.chipDellaCella(ver, bianchi.id, 2)), [incompleto.id]);
+  assert.strictEqual(ver.filtro.chip, undefined);
+});
+
+test('chip: i più usati vengono per primi', () => {
+  const { db, ver, rossi, bianchi, segno, incompleto } = dbChip();
+  deepEq(L.chipPiuUsati(db, ver).map(c => c.nome), ['incompleto', 'segno']);   // pari merito: ordine alfabetico
+  L.alternaChipCella(db, ver, rossi, 0, segno.id); L.alternaChipCella(db, ver, bianchi, 0, segno.id);
+  L.alternaChipCella(db, ver, rossi, 1, incompleto.id);
+  deepEq(L.chipPiuUsati(db, ver).map(c => c.nome), ['segno', 'incompleto']);
+});
+
+test('chip: note sulla griglia stampata solo con chip attivi e opzione accesa', () => {
+  const { db, ver, bianchi, rossi, segno, incompleto } = dbChip();
+  L.alternaChipCella(db, ver, bianchi, 0, segno.id);
+  L.alternaChipCella(db, ver, bianchi, 0, incompleto.id);
+  L.alternaChipCella(db, ver, bianchi, 2, incompleto.id);
+  assert.strictEqual(L.testoNoteChip(db, ver, bianchi, 3), 'Es. 1: segno, incompleto · Es. 3: incompleto');
+  assert.strictEqual(L.testoNoteChip(db, ver, rossi, 3), '');
+  const completi = L.datiGriglie(db, ver);
+  assert.ok(completi.schede.every(x => x.note === undefined), 'opzione spenta: nessuna nota');
+  db.opzioni.noteChip = true;
+  const con = L.datiGriglie(db, ver).schede.find(x => x.nome === 'Bianchi Anna');
+  assert.strictEqual(con.note, 'Es. 1: segno, incompleto · Es. 3: incompleto');
+  assert.strictEqual(L.datiGriglie(db, ver).schede.find(x => x.nome === 'Rossi Mario').note, undefined);
+  db.opzioni.chip = false;
+  assert.ok(L.datiGriglie(db, ver).schede.every(x => x.note === undefined), 'chip spenti: nessuna nota');
+  assert.strictEqual(L.opzioniStampa(db).noteChip, false);
+  db.opzioni.chip = true;
+  assert.strictEqual(L.opzioniStampa(db).noteChip, true);
+});
+
+test('chip: il PDF stampa le note solo quando richiesto e lo spazio riservato non cambia i fogli senza note', () => {
+  const opz = Object.assign(L.nuovaStampa(), { griglia: [{ punti: '6', voci: ['sufficiente'] }], formato: 'a5' });
+  const s = Object.assign(scheda(1), { note: 'Es. 1: segno, incompleto · Es. 2: procedimento incompleto' });
+  const senza = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: false })));
+  assert.ok(!senza.includes('segno') && !senza.includes('Osservazioni'));
+  const con = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: true })));
+  assert.ok(con.includes('(Osservazioni:)') && con.includes('Es. 1: segno, incompleto'));
+  const senzaNote = L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign({}, opz, { noteChip: true })));
+  assert.ok(!senzaNote.includes('Osservazioni'), 'studente senza chip: nessuna area note se le righe sono spente');
+  const conRighe = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: true, osservazioni: true })));
+  assert.ok(conRighe.includes('Es. 1: segno') && (conRighe.match(/ l S/g) || []).length > (con.match(/ l S/g) || []).length, 'con le righe vuote restano le righe');
+  const lunga = Object.assign(scheda(1), { note: Array.from({ length: 40 }, (_, i) => 'Es. ' + (i + 1) + ': errore di segno').join(' · ') });
+  const tagliata = L.documentoPdf(L.pagineGriglie([lunga], Object.assign({}, opz, { noteChip: true })));
+  assert.ok(tagliata.includes('…') || tagliata.includes('\x85'), 'note troppo lunghe: tagliate con i puntini');
+  const g = [{ punti: '6', voci: ['uno', 'due', 'tre'] }];
+  assert.ok(L.corpoGriglia(g, 7, { noteChip: true }) <= L.corpoGriglia(g, 7, {}), 'riservare le note non ingrandisce il testo');
+  assert.strictEqual(L.corpoGriglia(g, 7, { osservazioni: false, noteChip: false }), L.corpoGriglia(g, 7, undefined));
+});
+
+test('chip: un filtro su un chip non più nel catalogo viene azzerato al caricamento (non nasconde tutte le righe)', () => {
+  const { db, ver, rossi, segno } = dbChip();
+  L.alternaChipCella(db, ver, rossi, 1, segno.id);
+  L.filtroDi(ver).chip = segno.id;
+  const b = JSON.parse(L.testoBackup(db, 'x'));
+  b.chip = b.chip.filter(c => c.id !== segno.id);       // backup modificato a mano: chip tolto dal catalogo
+  const letto = L.migraDb(b);
+  assert.strictEqual(letto.opzioni.chip, true);
+  assert.strictEqual(L.filtroDi(letto.verifiche[0]).chip, undefined);
+  assert.strictEqual(L.filtroAttivo(letto.verifiche[0]), false);
+  const b2 = JSON.parse(L.testoBackup(db, 'x'));        // chip ancora nel catalogo: il filtro resta
+  assert.strictEqual(L.filtroDi(L.migraDb(b2).verifiche[0]).chip, segno.id);
+});
+
+test('chip: chiavi di esercizio non canoniche ("05", "007") scartate, così uso e celle coincidono', () => {
+  const r = L.normalizzaChipRiga({ '05': ['c1'], '007': ['c1'], '5': ['c2'], '0': ['c3'], '29': ['c4'], '30': ['c5'] });
+  deepEq(JSON.parse(JSON.stringify(r)), { 0: ['c3'], 5: ['c2'], 29: ['c4'] });
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.12.3
+  Correttore Verifiche — versione 1.13.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -140,6 +140,19 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
   .riga .info{width:auto;display:flex;gap:8px;align-items:baseline}
 }
 
+/* Chip sugli errori (visibili solo con i chip attivi) */
+.riga.con-chip{flex-wrap:wrap}
+.chips-riga{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 4px 2px}
+.chip-b{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;min-height:38px;font-size:14px;color:#4a5650}
+.chip-b.on{background:var(--accent-soft);border-color:#9fbfb0;color:var(--accent);font-weight:600}
+.chip-b.piu{border-style:dashed;color:var(--muted)}
+.conf{border-top:1px solid var(--line);padding:8px 0}
+.conf-riga{display:flex;gap:8px;align-items:center;padding:3px 0}
+.conf-riga span:first-child{flex:1}
+.conf-riga .pt{min-width:32px;text-align:center;border-radius:8px;padding:2px 8px;background:var(--c,#eee)}
+table.rel{width:100%;border-collapse:collapse;margin-bottom:10px}
+table.rel th,table.rel td{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px}
+
 /* Colori dei punteggi */
 .s1{--c:var(--p1);--b:var(--b-rosso)} .s2{--c:var(--p2);--b:var(--b-rosso)}
 .s3{--c:var(--p3);--b:var(--b-rosso)} .s4{--c:var(--p4);--b:var(--b-rosso)}
@@ -219,7 +232,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.12.3';
+const VERSIONE = '1.13.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -265,6 +278,8 @@ function nuovoDb() {
     stampa: nuovaStampa(),
     griglia: [],
     cartellina: nuovaCartellina(),
+    opzioni: nuovaOpzioni(),
+    chip: [],
     ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true },
   };
 }
@@ -288,6 +303,12 @@ function migraDb(obj) {
   db.stampa = normalizzaStampa(obj.stampa);
   db.griglia = normalizzaGriglia(obj.griglia);
   db.cartellina = normalizzaCartellina(obj.cartellina);
+  db.opzioni = normalizzaOpzioni(obj.opzioni);
+  db.chip = normalizzaCatalogoChip(obj.chip);
+  pulisciChipOrfani(db);
+  /* Con i chip spenti il filtro per chip non deve nascondere righe senza che si veda perché. */
+  /* Né un filtro su un chip che non è nel catalogo (backup modificato): nasconderebbe tutte le righe. */
+  db.verifiche.forEach(v => { if (v.filtro && v.filtro.chip && (!db.opzioni.chip || !trovaChip(db, v.filtro.chip))) delete v.filtro.chip; });
   if (!db.tipi.length) db.tipi = tipiPredefiniti();
   if (!trovaTipo(db, db.tipoDefault)) db.tipoDefault = db.tipi[0].id;
   if (!trovaTipo(db, db.tipoDefaultDsa)) db.tipoDefaultDsa = db.tipoDefault;
@@ -331,7 +352,11 @@ function normalizzaVerifica(v) {
   if (eOggetto(v.esercizi)) Object.keys(v.esercizi).filter(idValido).forEach(t => { esercizi[t] = v.esercizi[t]; });
   if (eOggetto(v.righe)) Object.keys(v.righe).filter(idValido).forEach(id => {
     const r = v.righe[id];
-    if (eOggetto(r)) righe[id] = { tipo: comeTesto(r.tipo), assente: !!r.assente, punti: Array.isArray(r.punti) ? r.punti : [] };
+    if (eOggetto(r)) {
+      righe[id] = { tipo: comeTesto(r.tipo), assente: !!r.assente, punti: Array.isArray(r.punti) ? r.punti : [] };
+      const chip = normalizzaChipRiga(r.chip);
+      if (chip) righe[id].chip = chip;
+    }
   });
   return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
     filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa),
@@ -348,6 +373,7 @@ function normalizzaFiltro(f) {
   if (Array.isArray(f.studenti)) out.studenti = [...new Set(f.studenti.filter(idValido))];
   if (Array.isArray(f.esercizi)) out.esercizi = [...new Set(f.esercizi.filter(k => Number.isInteger(k) && k >= 0 && k < MAX_ESERCIZI))];
   out.soloDaCorreggere = f.soloDaCorreggere === true;
+  if (typeof f.chip === 'string' && idValido(f.chip)) out.chip = f.chip;
   return out;
 }
 
@@ -442,6 +468,197 @@ function nEsercizi(ver, tipoId) {
 }
 
 function puntoValido(p) { return Number.isInteger(p) && p >= 1 && p <= 10 ? p : null; }
+
+/* ---------- Chip (1.13.0): etichette sugli errori di ogni esercizio ----------
+   Si vedono e si usano solo con db.opzioni.chip attivo; i dati restano salvati anche a chip spenti.
+   Catalogo: db.chip = [{id, nome}]. Assegnazioni: ver.righe[idStudente].chip = { "<k>": [idChip, ...] } (k = indice esercizio).
+   I chip non hanno punteggio: servono a ricordare e confrontare, il punteggio lo decide sempre il docente. */
+const MAX_CHIP = 60, MAX_NOME_CHIP = 30, MAX_CHIP_CELLA = 12;
+
+function nuovaOpzioni() { return { chip: false, noteChip: false }; }
+
+function normalizzaOpzioni(o) {
+  const out = nuovaOpzioni();
+  if (!eOggetto(o)) return out;
+  out.chip = o.chip === true;
+  out.noteChip = o.noteChip === true;
+  return out;
+}
+
+function chipAttivi(db) { return !!db.opzioni && db.opzioni.chip === true; }
+
+function normalizzaCatalogoChip(lista) {
+  const out = [], visti = new Set(), nomi = new Set();
+  if (!Array.isArray(lista)) return out;
+  lista.forEach(c => {
+    if (!eOggetto(c) || !idValido(c.id) || visti.has(c.id) || out.length >= MAX_CHIP) return;
+    const nome = pulisci(comeTesto(c.nome)).slice(0, MAX_NOME_CHIP);
+    if (!nome || nomi.has(nome.toLowerCase())) return;
+    visti.add(c.id);
+    nomi.add(nome.toLowerCase());
+    out.push({ id: c.id, nome });
+  });
+  return out;
+}
+
+/* { "0": ["c_x"], ... } oppure null se non c'è nulla di valido. */
+function normalizzaChipRiga(c) {
+  if (!eOggetto(c)) return null;
+  const out = {};
+  Object.keys(c).forEach(k => {
+    if (!/^(0|[1-9]\d?)$/.test(k) || Number(k) >= MAX_ESERCIZI || !Array.isArray(c[k])) return;   // "05" non è l'indice 5
+    const ids = [...new Set(c[k].filter(idValido))].slice(0, MAX_CHIP_CELLA);
+    if (ids.length) out[k] = ids;
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/* Toglie dalle righe i chip che non sono nel catalogo (es. backup incompleto). */
+function pulisciChipOrfani(db) {
+  const validi = new Set(db.chip.map(c => c.id));
+  db.verifiche.forEach(v => Object.values(v.righe).forEach(r => {
+    if (!r.chip) return;
+    Object.keys(r.chip).forEach(k => {
+      r.chip[k] = r.chip[k].filter(id => validi.has(id));
+      if (!r.chip[k].length) delete r.chip[k];
+    });
+    if (!Object.keys(r.chip).length) delete r.chip;
+  }));
+}
+
+function trovaChip(db, id) { return db.chip.find(c => c.id === id) || null; }
+
+/* Crea il chip (o restituisce quello con lo stesso nome, senza distinguere maiuscole); null se non valido o catalogo pieno. */
+function creaChip(db, nome) {
+  nome = pulisci(nome).slice(0, MAX_NOME_CHIP);
+  if (!nome) return null;
+  const gia = db.chip.find(c => c.nome.toLowerCase() === nome.toLowerCase());
+  if (gia) return gia;
+  if (db.chip.length >= MAX_CHIP) return null;
+  const c = { id: 'c_' + uid(), nome };
+  db.chip.push(c);
+  return c;
+}
+
+function rinominaChip(db, id, nome) {
+  const c = trovaChip(db, id);
+  nome = pulisci(nome).slice(0, MAX_NOME_CHIP);
+  if (!c || !nome) return false;
+  if (db.chip.some(x => x.id !== id && x.nome.toLowerCase() === nome.toLowerCase())) return false;
+  c.nome = nome;
+  return true;
+}
+
+/* Quante celle (studente × esercizio) hanno il chip; con ver solo in quella verifica. */
+function usoChip(db, chipId, ver) {
+  let n = 0;
+  (ver ? [ver] : db.verifiche).forEach(v => Object.values(v.righe).forEach(r => {
+    if (r.chip) Object.values(r.chip).forEach(l => { if (l.includes(chipId)) n++; });
+  }));
+  return n;
+}
+
+/* Elimina il chip dal catalogo, da tutte le righe e dai filtri; restituisce da quante celle è stato tolto. */
+function eliminaChip(db, chipId) {
+  const n = usoChip(db, chipId);
+  db.chip = db.chip.filter(c => c.id !== chipId);
+  pulisciChipOrfani(db);
+  db.verifiche.forEach(v => { if (v.filtro && v.filtro.chip === chipId) delete v.filtro.chip; });
+  return n;
+}
+
+function chipDellaCella(ver, stId, k) {
+  const r = ver.righe[stId];
+  return r && r.chip && Array.isArray(r.chip[k]) ? r.chip[k] : [];
+}
+
+function cellaHaChip(ver, stId, k, chipId) { return chipDellaCella(ver, stId, k).includes(chipId); }
+
+/* Mette o toglie il chip: true = assegnato, false = tolto, null = non possibile (chip inesistente o troppi sulla cella). */
+function alternaChipCella(db, ver, st, k, chipId) {
+  if (!trovaChip(db, chipId)) return null;
+  const r = rigaDi(db, ver, st);
+  const lista = chipDellaCella(ver, st.id, k).slice();
+  const i = lista.indexOf(chipId);
+  if (i >= 0) lista.splice(i, 1);
+  else if (lista.length >= MAX_CHIP_CELLA) return null;
+  else lista.push(chipId);
+  if (lista.length) {
+    if (!r.chip) r.chip = {};
+    r.chip[k] = lista;
+  } else if (r.chip) {
+    delete r.chip[k];
+    if (!Object.keys(r.chip).length) delete r.chip;
+  }
+  return i < 0;
+}
+
+/* Catalogo ordinato dal chip più usato in questa verifica; a parità, per nome. */
+function chipPiuUsati(db, ver) {
+  const uso = new Map(db.chip.map(c => [c.id, usoChip(db, c.id, ver)]));
+  return db.chip.slice().sort((a, b) => uso.get(b.id) - uso.get(a.id) || COLL.compare(a.nome, b.nome));
+}
+
+/* Altri studenti che hanno lo stesso chip nello stesso esercizio, dal punteggio più alto. */
+function confrontoChip(db, ver, k, chipId, escludiStId) {
+  const out = [];
+  studentiDiClasse(db, ver.classe).forEach(st => {
+    const r = ver.righe[st.id];
+    if (st.id === escludiStId || !r || r.assente || k >= nEsercizi(ver, r.tipo)) return;
+    if (!chipDellaCella(ver, st.id, k).includes(chipId)) return;
+    out.push({ st, tipo: r.tipo, punto: puntoValido(r.punti[k]) });
+  });
+  out.sort((a, b) => (b.punto || 0) - (a.punto || 0) || confrontaStudenti(a.st, b.st));
+  return out;
+}
+
+/* Relazione sugli errori: per ogni esercizio quanti studenti hanno ciascun chip e il punteggio medio di chi lo ha. */
+function reportChip(db, ver) {
+  const righe = righeCorrezione(db, ver);
+  const perChip = celle => {
+    const m = new Map();
+    celle.forEach(c => chipDellaCella(ver, c.st.id, c.k).forEach(id => {
+      const chip = trovaChip(db, id);
+      if (!chip) return;
+      const x = m.get(id) || { chip, n: 0, somma: 0, nPunti: 0 };
+      x.n++;
+      if (c.punto !== null) { x.somma += c.punto; x.nPunti++; }
+      m.set(id, x);
+    }));
+    return [...m.values()].map(x => ({ chip: x.chip, n: x.n, media: x.nPunti ? x.somma / x.nPunti : null }))
+      .sort((a, b) => b.n - a.n || COLL.compare(a.chip.nome, b.chip.nome));
+  };
+  const esercizi = [];
+  for (let k = 0; k < maxEsercizi(ver); k++) {
+    const celle = righe.filter(r => r.k === k);
+    if (celle.length) esercizi.push({ k, studenti: celle.length, chip: perChip(celle) });
+  }
+  return { esercizi, totale: { celle: righe.length, chip: perChip(righe) } };
+}
+
+function esportaReportChip(db, ver) {
+  const rep = reportChip(db, ver);
+  const percento = (n, tot) => tot ? Math.round(100 * n / tot) + '%' : '';
+  const righe = [rigaTsv(['Esercizio', 'Chip', 'Studenti', '% studenti', 'Punteggio medio'])];
+  rep.esercizi.forEach(e => e.chip.forEach(x => righe.push(rigaTsv([e.k + 1, x.chip.nome, x.n, percento(x.n, e.studenti), formatta2(x.media)]))));
+  rep.totale.chip.forEach(x => righe.push(rigaTsv(['Tutti', x.chip.nome, x.n, percento(x.n, rep.totale.celle), formatta2(x.media)])));
+  return righe.join('\n');
+}
+
+/* Note per la griglia stampata: «Es. 2: segno, incompleto · Es. 5: …». Vuoto se lo studente non ha chip. */
+function testoNoteChip(db, ver, st, nEs) {
+  const parti = [];
+  for (let k = 0; k < nEs; k++) {
+    const nomi = chipDellaCella(ver, st.id, k).map(id => trovaChip(db, id)).filter(Boolean).map(c => c.nome);
+    if (nomi.length) parti.push('Es. ' + (k + 1) + ': ' + nomi.join(', '));
+  }
+  return parti.join(' · ');
+}
+
+/* Opzioni di stampa complete: le note dai chip valgono solo con i chip attivi. */
+function opzioniStampa(db) {
+  return Object.assign({}, db.stampa, { noteChip: chipAttivi(db) && db.opzioni.noteChip === true });
+}
 
 /* Tutte le righe da correggere (studente × esercizio), escludendo gli assenti. */
 function righeCorrezione(db, ver) {
@@ -550,12 +767,13 @@ function filtroDi(ver) {
 function rigaVisibile(ver, r, ignoraCorrette) {
   const f = filtroDi(ver);
   if (f.tipi.includes(r.tipo) || f.studenti.includes(r.st.id) || f.esercizi.includes(r.k)) return false;
+  if (f.chip && !chipDellaCella(ver, r.st.id, r.k).includes(f.chip)) return false;
   return ignoraCorrette || !f.soloDaCorreggere || r.punto === null;
 }
 
 function filtroAttivo(ver) {
   const f = filtroDi(ver);
-  return f.tipi.length + f.studenti.length + f.esercizi.length > 0 || f.soloDaCorreggere;
+  return f.tipi.length + f.studenti.length + f.esercizi.length > 0 || f.soloDaCorreggere || !!f.chip;
 }
 
 /* Inserisce o toglie un valore da una lista del filtro. */
@@ -956,9 +1174,14 @@ function datiGriglie(db, ver) {
     const nome = st.cognome + ' ' + st.nome;
     if (s.riga.assente) { assenti.push(nome); return; }
     if (!s.completo) { incompleti.push(nome); return; }
-    schede.push({ stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(ver.data),
+    const scheda = { stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(ver.data),
       titolo: pulisci(ver.titoloStampa) || pulisci(ver.argomento) || 'Verifica di matematica',
-      punti: s.punti.slice(), totale: s.totale, voto: s.voto });
+      punti: s.punti.slice(), totale: s.totale, voto: s.voto };
+    if (chipAttivi(db) && db.opzioni.noteChip) {
+      const note = testoNoteChip(db, ver, st, s.punti.length);
+      if (note) scheda.note = note;
+    }
+    schede.push(scheda);
   });
   return { schede, assenti, incompleti };
 }
@@ -1125,7 +1348,7 @@ function tabellaDescrittori(p, x, y, w, griglia, corpo) {
    Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma.
    Testata reale nel caso peggiore: 122,5 pt (124 = margine minimo, così le griglie accettate fino alla 1.10 stanno ancora). */
 function corpoGriglia(griglia, nEs, opz) {
-  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 11 + 4 + (opz && opz.osservazioni ? 62 : 0) + 22;
+  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 11 + 4 + (opz && (opz.osservazioni || opz.noteChip) ? 62 : 0) + 22;
   const spazio = A5.h - MARGINE - testata - punteggi - coda;
   return CORPI_GRIGLIA.find(c => altezzaDescrittori(griglia, A5.w - 2 * MARGINE, c) <= spazio) || null;
 }
@@ -1192,9 +1415,11 @@ function pieDiGriglia(p, x, y, w, scheda, opz) {
   const righe = ['Voto = 1 + 9 · ' + scheda.totale + ' / ' + max + ' = ' + formatta2(scheda.voto) + resto];
   righe.forEach((r, i) => { scrivi(p, x, y + 9 + i * 11, r, 'F1', 9); });
   y += righe.length * 11 + 4;
-  if (opz.osservazioni) {
+  const note = opz.noteChip && scheda.note ? limitaRighe(aCapo(scheda.note, 'F1', 8.5, w), 3, 'F1', 8.5, w) : [];
+  if (opz.osservazioni || note.length) {
     scrivi(p, x, y + 10, 'Osservazioni:', 'F2', 9);
-    for (let i = 1; i <= 3; i++) linea(p, x, y + 10 + i * 16, x + w, y + 10 + i * 16, 0.5);
+    if (opz.osservazioni) for (let i = 1; i <= 3; i++) linea(p, x, y + 10 + i * 16, x + w, y + 10 + i * 16, 0.5);
+    note.forEach((t, i) => scrivi(p, x, y + 10 + (i + 1) * 16 - 3, t, 'F1', 8.5));
     y += 62;
   }
   return y;
@@ -1391,6 +1616,7 @@ const stato = {
   annulla: [],          // pila delle modifiche per il pulsante Annulla
   ripeti: [],           // pila delle modifiche annullate, per il pulsante Ripeti
   riepOrd: { col: 'nome', dir: 1 },
+  ordineChip: null,     // ordine dei chip fissato a ogni ridisegno intero della Correzione (non si sposta a ogni tocco)
   persistente: null,
 };
 
@@ -1739,6 +1965,7 @@ function renderCorrezione(el) {
     el.onclick = e => { if (e.target.closest('[data-az="vai-verifiche"]')) vaiA('verifiche'); };
     return;
   }
+  stato.ordineChip = null;
   const vista = assicuraVista(ver);
   const senza = studentiSenzaEsercizi(db, ver);
   const avviso = senza.length ? '<div class="avviso">' + senza.length + ' studente/i con un tipo di verifica senza esercizi (' +
@@ -1773,6 +2000,11 @@ function htmlFiltri(ver) {
   html += '<label class="chip' + (f.soloDaCorreggere ? ' attivo' : '') + '"><input type="checkbox" data-filtro-solo' +
     (f.soloDaCorreggere ? ' checked' : '') + '>Nascondi righe già corrette</label>';
   html += '<button class="btn piccolo" data-az="nascondi-completati">🙈 Nascondi completati</button>';
+  if (chipAttivi(db)) {
+    html += '<label class="chip' + (f.chip ? ' attivo' : '') + '"><span class="muted piccolo">Chip:</span>' +
+      '<select data-filtro-chip aria-label="Mostra solo le righe con un chip">' +
+      opzioni([['', 'tutti']].concat(db.chip.map(c => [c.id, c.nome])), f.chip || '') + '</select></label>';
+  }
   const chips = f.studenti.map(id => {
     const st = trovaStudente(db, id);
     return st ? '<button class="chip" data-az="mostra-st" data-id="' + esc(id) + '">' + esc(st.cognome + ' ' + st.nome) + ' ✕</button>' : '';
@@ -1849,9 +2081,110 @@ function htmlRiga(key) {
   for (let v = 1; v <= 10; v++) {
     btn += '<button class="s' + v + (d.punto === v ? ' on' : '') + '" data-v="' + v + '">' + v + '</button>';
   }
-  const cls = 'riga' + (d.punto ? ' s' + d.punto : '') + (stato.focusKey === key ? ' focus' : '');
+  const chipHtml = chipAttivi(db) ? htmlChipRiga(d) : '';
+  const cls = 'riga' + (d.punto ? ' s' + d.punto : '') + (stato.focusKey === key ? ' focus' : '') + (chipHtml ? ' con-chip' : '');
   return '<div class="' + cls + '" data-key="' + esc(key) + '"><div class="info"><div class="princ">' + princ + '</div>' +
-    '<div class="sec">' + sec + '</div>' + voto + '</div><div class="pulsanti">' + btn + '</div></div>';
+    '<div class="sec">' + sec + '</div>' + voto + '</div><div class="pulsanti">' + btn + '</div>' + chipHtml + '</div>';
+}
+
+/* Riga dei chip sotto i pulsanti: quelli assegnati e i 5 più usati, più il pulsante per gli altri e il confronto. */
+function htmlChipRiga(d) {
+  const ass = chipDellaCella(d.ver, d.st.id, d.k);
+  const ordine = ordineChipStabile(d.ver);
+  const bottoni = ordine.filter((c, i) => i < 5 || ass.includes(c.id)).map(c =>
+    '<button class="chip-b' + (ass.includes(c.id) ? ' on' : '') + '" data-chip="' + esc(c.id) + '">' + esc(c.nome) + '</button>').join('');
+  return '<div class="chips-riga">' + bottoni + '<button class="chip-b piu" data-az="chip-apri">' +
+    (ordine.length ? '⋯ Altri e confronto' : '＋ Nuovo chip') + '</button></div>';
+}
+
+/* Ordine dei chip (dal più usato) calcolato una volta per ridisegno: così i pulsanti non si spostano sotto il dito
+   e tutte le righe hanno lo stesso ordine. I chip nuovi si aggiungono in fondo. */
+function ordineChipStabile(ver) {
+  let o = stato.ordineChip;
+  if (!o || o.verId !== ver.id) o = stato.ordineChip = { verId: ver.id, ids: chipPiuUsati(db, ver).map(c => c.id) };
+  o.ids = o.ids.filter(id => trovaChip(db, id));
+  db.chip.forEach(c => { if (!o.ids.includes(c.id)) o.ids.push(c.id); });
+  return o.ids.map(id => trovaChip(db, id));
+}
+
+/* true se il filtro per chip è attivo: assegnare un chip può cambiare le righe visibili (serve "Riordina"). */
+function vistaDipendeDaiChip() {
+  const ver = verificaCorrente();
+  return !!ver && !!filtroDi(ver).chip;
+}
+
+function toccaChip(key, chipId) {
+  const d = datiRiga(key);
+  if (!d || !chipAttivi(db)) return;
+  if (alternaChipCella(db, d.ver, d.st, d.k, chipId) === null) { toast('Massimo ' + MAX_CHIP_CELLA + ' chip per esercizio'); return; }
+  salva();
+  if (vistaDipendeDaiChip()) stato.vistaVecchia = true;
+  aggiornaRigaDom(key);
+  aggiornaContatori();
+  impostaFocus(key, false);
+}
+
+/* Finestra con tutti i chip (si possono creare al volo) e il confronto con gli altri studenti che hanno lo stesso chip. */
+function apriChipModale(key) {
+  const d0 = datiRiga(key);
+  if (!d0 || !chipAttivi(db)) return;
+  const ver = d0.ver, st = d0.st, k = d0.k;
+  let catalogoCambiato = false, velo = null;
+  const riempi = () => {
+    const ass = chipDellaCella(ver, st.id, k);
+    const punto = puntoValido(rigaDi(db, ver, st).punti[k]);
+    const blocchi = ass.map(id => trovaChip(db, id)).filter(Boolean).map(c => {
+      const altri = confrontoChip(db, ver, k, c.id, st.id);
+      const conPunto = altri.filter(x => x.punto !== null);
+      const media = conPunto.length ? conPunto.reduce((t, x) => t + x.punto, 0) / conPunto.length : null;
+      const sommario = altri.length ? altri.length + (altri.length === 1 ? ' altro studente' : ' altri studenti') + (media !== null ? ' · media ' + formatta2(media) : '') : 'nessun altro studente';
+      return '<div class="conf"><div><b>' + esc(c.nome) + '</b> <span class="muted piccolo">' + sommario + '</span></div>' +
+        altri.map(x => '<div class="conf-riga"><span>' + esc(x.st.cognome + ' ' + x.st.nome) + '</span><span class="tag">' + esc(nomeTipo(db, x.tipo)) +
+          '</span><b class="pt' + (x.punto ? ' s' + x.punto : '') + '">' + (x.punto === null ? '–' : x.punto) + '</b></div>').join('') + '</div>';
+    }).join('');
+    velo.querySelector('.modale').innerHTML = '<h2>' + esc(st.cognome + ' ' + st.nome) + ' · Es. ' + (k + 1) + '</h2>' +
+      '<p class="piccolo muted">Punteggio: <b>' + (punto === null ? 'non ancora assegnato' : punto) + '</b>. Tocca un chip per metterlo o toglierlo.</p>' +
+      '<div class="chips-riga">' + ordineChipStabile(ver).map(c => '<button class="chip-b' + (ass.includes(c.id) ? ' on' : '') + '" data-chip="' + esc(c.id) + '">' + esc(c.nome) + '</button>').join('') + '</div>' +
+      '<div class="riga-flex" style="margin-top:8px"><input type="text" id="chip-nuovo" class="spazio" maxlength="' + MAX_NOME_CHIP + '" placeholder="Nuovo chip, es. errore di segno">' +
+      '<button class="btn primario" data-m="nuovo">Aggiungi</button></div>' +
+      '<h3>Stesso chip, stesso esercizio</h3>' +
+      (blocchi || '<p class="muted piccolo">Assegna un chip per vedere che punteggio hai dato agli altri studenti con lo stesso errore.</p>') +
+      '<div class="azioni"><button class="btn primario" data-m="chiudi">Chiudi</button></div>';
+  };
+  const aggiungi = () => {
+    const nome = pulisci(velo.querySelector('#chip-nuovo').value);
+    if (!nome) return;
+    const prima = db.chip.length;
+    const c = creaChip(db, nome);
+    if (!c) { toast('Chip non creato (massimo ' + MAX_CHIP + ')'); return; }
+    if (db.chip.length > prima) catalogoCambiato = true;
+    if (!cellaHaChip(ver, st.id, k, c.id) && alternaChipCella(db, ver, st, k, c.id) === null) toast('Massimo ' + MAX_CHIP_CELLA + ' chip per esercizio');
+    salva();
+    riempi();
+  };
+  const gestore = (e, chiudi) => {
+    const bc = e.target.closest('[data-chip]');
+    if (bc) {
+      if (alternaChipCella(db, ver, st, k, bc.dataset.chip) === null) toast('Massimo ' + MAX_CHIP_CELLA + ' chip per esercizio');
+      salva();
+      riempi();
+      return;
+    }
+    const m = e.target.closest('[data-m]');
+    if (!m) return;
+    if (m.dataset.m === 'chiudi') chiudi();
+    else if (m.dataset.m === 'nuovo') aggiungi();
+  };
+  velo = apriModale('<div></div>', gestore, () => {
+    if (catalogoCambiato) render(); else aggiornaRigaDom(key);
+    if (vistaDipendeDaiChip()) stato.vistaVecchia = true;
+    aggiornaContatori();
+    impostaFocus(key, false);
+  });
+  velo.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' && ev.target.id === 'chip-nuovo') { ev.preventDefault(); aggiungi(); }
+  });
+  riempi();
 }
 
 function elementoRiga(key) {
@@ -1948,6 +2281,8 @@ function testoVotoStudente(ver, stId) {
 }
 
 function gestisciClickCorrezione(e) {
+  const btnChip = e.target.closest('.chips-riga [data-chip]');
+  if (btnChip) { toccaChip(btnChip.closest('.riga').dataset.key, btnChip.dataset.chip); return; }
   const btnPunto = e.target.closest('.pulsanti button[data-v]');
   if (btnPunto) { premiPunteggio(btnPunto.closest('.riga').dataset.key, parseInt(btnPunto.dataset.v, 10)); return; }
   const b = e.target.closest('[data-az]');
@@ -1968,6 +2303,7 @@ function azioneCorrezione(az, el) {
     case 'annulla': annullaUltima(); break;
     case 'ripeti': ripetiUltima(); break;
     case 'partecipanti': apriPartecipanti(); break;
+    case 'chip-apri': apriChipModale(el.closest('.riga').dataset.key); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
   }
 }
@@ -1976,6 +2312,7 @@ function gestisciChangeCorrezione(e) {
   if (e.target.dataset.filtroTipo) { cambiaFiltro('tipi', e.target.dataset.filtroTipo, !e.target.checked); return; }
   if (e.target.dataset.filtroEs) { cambiaFiltro('esercizi', parseInt(e.target.dataset.filtroEs, 10), !e.target.checked); return; }
   if (e.target.hasAttribute('data-filtro-solo')) { impostaSoloDaCorreggere(e.target.checked); return; }
+  if (e.target.hasAttribute('data-filtro-chip')) { impostaFiltroChip(e.target.value); return; }
   const imp = e.target.dataset.imp;
   if (!imp) return;
   if (imp === 'verifica') { cambiaVerifica(e.target.value); return; }
@@ -2007,6 +2344,14 @@ function impostaSoloDaCorreggere(attivo) {
   const ver = verificaCorrente();
   if (!ver) return;
   filtroDi(ver).soloDaCorreggere = attivo;
+  ricostruisciVista();
+}
+
+function impostaFiltroChip(chipId) {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  const f = filtroDi(ver);
+  if (chipId && trovaChip(db, chipId)) f.chip = chipId; else delete f.chip;
   ricostruisciVista();
 }
 
@@ -2285,7 +2630,7 @@ function renderEsporta(el) {
   const blocco = (id, titolo, desc, testo) => '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">' + titolo + '</h2>' +
     '<button class="btn primario" data-copia="' + id + '">Copia</button></div>' +
     '<p class="piccolo muted">' + desc + '</p><textarea id="' + id + '" readonly>' + esc(testo) + '</textarea></div>';
-  el.innerHTML = htmlCardGriglie(ver) + htmlCardCartellina(ver) + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette? Importale per averle nel Riepilogo.</span>' +
+  el.innerHTML = htmlCardGriglie(ver) + htmlCardCartellina(ver) + (chipAttivi(db) ? htmlCardReportChip(ver) : '') + '<div class="card riga-flex"><span class="spazio piccolo muted">Hai verifiche già corrette? Importale per averle nel Riepilogo.</span>' +
     '<button class="btn" data-az="importa-verifica">⬇ Importa verifica</button></div>' +
     '<p class="muted piccolo">' + esc(nomeVerifica(ver)) + ' — valori separati da tabulazione: incollali dove ti serve.</p>' +
     blocco('exp-largo', 'Formato largo', 'Una riga per studente: esercizi, totale e voto.', esportaLargo(db, ver)) +
@@ -2310,6 +2655,18 @@ function renderEsporta(el) {
   };
 }
 
+/* ---------- 5.4 ter Relazione sugli errori (chip) ---------- */
+function htmlCardReportChip(ver) {
+  const rep = reportChip(db, ver);
+  const righe = rep.esercizi.filter(e => e.chip.length).map(e => '<tr><th>Es. ' + (e.k + 1) + '</th><td>' +
+    e.chip.map(x => '<span class="tag">' + esc(x.chip.nome) + '</span> ' + x.n + ' su ' + e.studenti + (x.media !== null ? ' · punteggio medio ' + formatta2(x.media) : '')).join('<br>') + '</td></tr>').join('');
+  return '<div class="card" id="card-report-chip"><div class="riga-flex"><h2 class="spazio" style="margin:0">Relazione sugli errori (chip)</h2>' +
+    '<button class="btn primario" data-copia="exp-chip">Copia</button></div>' +
+    '<p class="piccolo muted">Per ogni esercizio: quanti studenti hanno ricevuto ciascun chip e il punteggio medio di chi lo ha. Gli assenti sono esclusi.</p>' +
+    (righe ? '<table class="rel">' + righe + '</table>' : '<p class="muted piccolo">Nessun chip assegnato in questa verifica.</p>') +
+    '<textarea id="exp-chip" readonly>' + esc(esportaReportChip(db, ver)) + '</textarea></div>';
+}
+
 /* ---------- 5.4 bis Griglie PDF ---------- */
 function htmlCardGriglie(ver) {
   const d = datiGriglie(db, ver), o = db.stampa;
@@ -2331,6 +2688,7 @@ function htmlCardGriglie(ver) {
       opzioni([['', 'Tutti quelli pronti']].concat(d.schede.map(s => [s.stId, s.nome])), '') + '</select></label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="osservazioni"' + (o.osservazioni ? ' checked' : '') + '>Righe per le osservazioni</label>' +
+    (chipAttivi(db) ? '<label class="interruttore"><input type="checkbox" data-stampa="noteChip"' + (db.opzioni.noteChip ? ' checked' : '') + '>Stampa i chip come note</label>' : '') +
     '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +
     (puoCondividerePdf() ? '<button class="btn" data-az="pdf-condividi"' + spento + '>📤 Condividi</button>' : '') + '</div></div>';
@@ -2373,6 +2731,7 @@ function salvaOpzioneStampa(ver, el) {
   const campo = el.dataset.stampa;
   if (campo === 'titolo') ver.titoloStampa = pulisci(el.value);
   else if (campo === 'firma' || campo === 'taglio' || campo === 'osservazioni') db.stampa[campo] = el.checked;
+  else if (campo === 'noteChip') db.opzioni.noteChip = el.checked;
   else db.stampa[campo] = el.value;
   salva();
 }
@@ -2387,12 +2746,12 @@ function puoCondividerePdf() {
 
 function creaFilePdf(ver) {
   const schedeTutte = datiGriglie(db, ver).schede;
-  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, db.stampa))) return null;
+  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniStampa(db)))) return null;
   const scelto = $('#pdf-studente').value;
   const schede = schedeTutte.filter(s => !scelto || s.stId === scelto);
   if (!schede.length) return null;
   const nome = scelto ? nomeFilePdf(ver).replace(/\.pdf$/, '_singola.pdf') : nomeFilePdf(ver);
-  const opz = Object.assign({ griglia: db.griglia }, db.stampa);
+  const opz = Object.assign({ griglia: db.griglia }, opzioniStampa(db));
   return new File([byteDi(documentoPdf(pagineGriglie(schede, opz)))], nome, { type: 'application/pdf' });
 }
 
@@ -2424,7 +2783,7 @@ function condividiGriglie(ver) {
 
 /* ---------- 5.5 Impostazioni ---------- */
 function renderImpostazioni(el) {
-  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardGriglia() + htmlCardCartellinaImp() + htmlCardBackup() + htmlCardInfo();
+  el.innerHTML = htmlCardStudenti() + htmlCardTipi() + htmlCardChip() + htmlCardGriglia() + htmlCardCartellinaImp() + htmlCardBackup() + htmlCardInfo();
   el.onclick = gestisciClickImpostazioni;
   el.onchange = gestisciChangeImpostazioni;
 }
@@ -2455,6 +2814,48 @@ function htmlCardTipi() {
     '<div class="griglia2" style="margin-top:12px">' +
     '<label class="campo">Tipo predefinito<select data-campo="tipo-default">' + opzioni(op, db.tipoDefault) + '</select></label>' +
     '<label class="campo">Tipo predefinito per DSA<select data-campo="tipo-default-dsa">' + opzioni(op, db.tipoDefaultDsa) + '</select></label></div></div>';
+}
+
+function htmlCardChip() {
+  const on = chipAttivi(db);
+  const lista = on ? db.chip.map(c => '<div class="elenco-st" data-chipid="' + esc(c.id) + '">' +
+    '<input type="text" class="nome" data-campo-chip="nome" maxlength="' + MAX_NOME_CHIP + '" value="' + esc(c.nome) + '">' +
+    '<span class="muted piccolo">' + usoChip(db, c.id) + ' usi</span>' +
+    '<button class="btn piccolo pericolo" data-az="elimina-chip">✕</button></div>').join('') : '';
+  return '<div class="card" id="card-chip"><h2>Chip sugli errori</h2>' +
+    '<p class="piccolo muted">Etichette (es. «errore di segno», «procedimento incompleto») da mettere sotto ogni esercizio mentre correggi, per ricordare chi ha fatto quale errore e confrontare i punteggi. ' +
+    'Non hanno punti: il punteggio lo scegli sempre tu. Spegnendo i chip la Correzione torna come prima; i chip e i punteggi già inseriti restano salvati.</p>' +
+    '<label class="interruttore"><input type="checkbox" data-opz="chip"' + (on ? ' checked' : '') + '>Attiva i chip</label>' +
+    (on ? lista + '<div class="riga-flex" style="margin-top:8px"><input type="text" id="nuovo-chip" placeholder="Nuovo chip" maxlength="' + MAX_NOME_CHIP + '" class="spazio">' +
+      '<button class="btn" data-az="aggiungi-chip">Aggiungi</button></div>' : '') + '</div>';
+}
+
+function impostaModalitaChip(attiva) {
+  db.opzioni.chip = attiva;
+  if (!attiva) db.verifiche.forEach(v => { if (v.filtro) delete v.filtro.chip; });
+  stato.vista = null;
+  salva();
+  render();
+  toast(attiva ? 'Chip attivati' : 'Chip disattivati: i dati restano salvati');
+}
+
+function aggiungiChipImpostazioni() {
+  const nome = pulisci($('#nuovo-chip').value);
+  if (!nome) return;
+  if (!creaChip(db, nome)) { toast('Chip non creato (massimo ' + MAX_CHIP + ')'); return; }
+  salva();
+  render();
+}
+
+function eliminaChipImpostazioni(chipId) {
+  const c = trovaChip(db, chipId);
+  if (!c) return;
+  const n = usoChip(db, chipId);
+  if (!confirm('Eliminare il chip «' + c.nome + '»?' + (n ? ' Sarà tolto da ' + n + (n === 1 ? ' esercizio' : ' esercizi') + '.' : ''))) return;
+  eliminaChip(db, chipId);
+  stato.vista = null;
+  salva();
+  render();
 }
 
 function htmlCardGriglia() {
@@ -2554,6 +2955,8 @@ function gestisciClickImpostazioni(e) {
   const tipo = b.closest('[data-tipo]');
   switch (b.dataset.az) {
     case 'importa': importaStudenti(); break;
+    case 'aggiungi-chip': aggiungiChipImpostazioni(); break;
+    case 'elimina-chip': eliminaChipImpostazioni(b.closest('[data-chipid]').dataset.chipid); break;
     case 'importa-griglia': importaGriglia(); break;
     case 'rimuovi-griglia': rimuoviGriglia(); break;
     case 'cart-immagine': $('#file-intestazione').click(); break;
@@ -2570,6 +2973,14 @@ function gestisciClickImpostazioni(e) {
 }
 
 function gestisciChangeImpostazioni(e) {
+  if (e.target.dataset.opz === 'chip') { impostaModalitaChip(e.target.checked); return; }
+  if (e.target.dataset.campoChip) {
+    const id = e.target.closest('[data-chipid]').dataset.chipid;
+    if (!rinominaChip(db, id, e.target.value)) { const c = trovaChip(db, id); e.target.value = c ? c.nome : ''; toast('Nome vuoto o già usato'); return; }
+    stato.vista = null;
+    salva();
+    return;
+  }
   const cart = e.target.dataset.cart;
   if (cart === 'immagine') {
     const file = e.target.files && e.target.files[0];
