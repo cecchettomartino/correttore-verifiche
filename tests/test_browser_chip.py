@@ -141,7 +141,7 @@ def main():
 
         # 7. Rinomina e persistenza dopo ricarica
         pg.click('nav [data-tab=impostazioni]')
-        pg.fill('#card-chip [data-chipid] input', 'errore di segno'); pg.press('#card-chip [data-chipid] input', 'Tab')
+        pg.fill('#card-chip [data-chipid] input[data-campo-chip=nome]', 'errore di segno'); pg.press('#card-chip [data-chipid] input[data-campo-chip=nome]', 'Tab')
         pg.reload()
         verifica(db()['chip'][0]['nome'] == 'errore di segno', 'rinomina salvata dopo ricarica')
 

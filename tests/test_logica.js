@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1194,6 +1194,124 @@ test('chip: un filtro su un chip non più nel catalogo viene azzerato al caricam
 test('chip: chiavi di esercizio non canoniche ("05", "007") scartate, così uso e celle coincidono', () => {
   const r = L.normalizzaChipRiga({ '05': ['c1'], '007': ['c1'], '5': ['c2'], '0': ['c3'], '29': ['c4'], '30': ['c5'] });
   deepEq(JSON.parse(JSON.stringify(r)), { 0: ['c3'], 5: ['c2'], 29: ['c4'] });
+});
+
+/* ---------- Tipologie di esercizio e ambito dei chip (1.14.0) ---------- */
+test('tipologie: lista dei chip senza doppioni (maiuscole e spazi), testo con virgole, limiti', () => {
+  deepEq(L.normalizzaTipologieChip(' Derivate , derivate,Limiti,, '), ['Derivate', 'Limiti']);
+  deepEq(L.normalizzaTipologieChip(['a', 'A', ' b  c ', 5, null, {}]), ['a', 'b c']);
+  assert.strictEqual(L.normalizzaTipologieChip(Array.from({ length: 20 }, (_, i) => 't' + i)).length, L.MAX_TIPOLOGIE_CHIP);
+  assert.strictEqual(L.normalizzaTipologieChip(['x'.repeat(100)])[0].length, L.MAX_NOME_TIPOLOGIA);
+  deepEq(L.normalizzaTipologieChip(undefined), []);
+  deepEq(L.normalizzaTipologieChip({ a: 1 }), []);
+});
+
+test('tipologie: per esercizio, chiavi non canoniche e valori non testo scartati', () => {
+  const t = L.normalizzaTipologieVerifica({ '0': ' derivate ', '05': 'x', '2': 'problema', '30': 'y', '3': 5, '4': '   ', '__proto__': 'z' });
+  deepEq(t, { 0: 'derivate', 2: 'problema' });
+  assert.strictEqual(L.normalizzaTipologieVerifica({}), null);
+  assert.strictEqual(L.normalizzaTipologieVerifica([]), null);
+  assert.strictEqual(L.normalizzaTipologieVerifica('x'), null);
+});
+
+test('tipologie: imposta e toglie la tipologia di un esercizio (senza lasciare oggetti vuoti)', () => {
+  const ver = { esercizi: { t_norm: 3 }, righe: {} };
+  assert.strictEqual(L.tipologiaEsercizio(ver, 0), '');
+  assert.strictEqual(L.impostaTipologiaEsercizio(ver, 0, '  derivate '), 'derivate');
+  assert.strictEqual(L.tipologiaEsercizio(ver, 0), 'derivate');
+  L.impostaTipologiaEsercizio(ver, 2, 'problema');
+  L.impostaTipologiaEsercizio(ver, 0, '');
+  deepEq(ver.tipologie, { 2: 'problema' });
+  L.impostaTipologiaEsercizio(ver, 2, '   ');
+  assert.strictEqual(ver.tipologie, undefined);
+});
+
+test('tipologie: un chip senza tipologie vale per tutte, uno con tipologie solo per quelle (senza maiuscole)', () => {
+  assert.strictEqual(L.chipPertinente({ nome: 'a' }, ''), true);
+  assert.strictEqual(L.chipPertinente({ nome: 'a' }, 'derivate'), true);
+  assert.strictEqual(L.chipPertinente({ nome: 'a', tipologie: [] }, 'derivate'), true);
+  const comp = { nome: 'composta', tipologie: ['Derivate'] };
+  assert.strictEqual(L.chipPertinente(comp, 'derivate'), true);
+  assert.strictEqual(L.chipPertinente(comp, ' DERIVATE '), true);
+  assert.strictEqual(L.chipPertinente(comp, 'problema'), false);
+  assert.strictEqual(L.chipPertinente(comp, ''), false);   // esercizio senza tipologia: solo i chip per tutte
+});
+
+test('tipologie: creaChip e impostaTipologieChip; i chip senza tipologie restano {id, nome}', () => {
+  const db = L.nuovoDb();
+  const g = L.creaChip(db, 'incompleto');
+  const c = L.creaChip(db, 'composta', ['derivate', 'Derivate']);
+  deepEq(db.chip.map(x => Object.keys(x).sort()), [['id', 'nome'], ['id', 'nome', 'tipologie']]);
+  deepEq(c.tipologie, ['derivate']);
+  assert.strictEqual(L.creaChip(db, 'COMPOSTA', ['limiti']), c);   // già esistente: non cambia
+  deepEq(c.tipologie, ['derivate']);
+  assert.strictEqual(L.impostaTipologieChip(db, c.id, 'derivate, limiti'), true);
+  deepEq(c.tipologie, ['derivate', 'limiti']);
+  assert.strictEqual(L.impostaTipologieChip(db, c.id, ''), true);
+  assert.strictEqual(c.tipologie, undefined);
+  assert.strictEqual(L.impostaTipologieChip(db, 'nonesiste', 'x'), false);
+  assert.ok(g && !g.tipologie);
+});
+
+test('tipologie: backup e ripristino conservano tipologie ed ambiti; dati ostili ripuliti', () => {
+  const db = L.nuovoDb();
+  db.opzioni.chip = true;
+  const ver = { id: 'v1', classe: '3B', data: '2026-12-01', argomento: 'x', esercizi: { t_norm: 3 }, righe: {} };
+  db.verifiche.push(ver);
+  L.impostaTipologiaEsercizio(ver, 0, 'derivate');
+  L.impostaTipologiaEsercizio(ver, 2, 'problema');
+  const c = L.creaChip(db, 'composta', ['derivate']);
+  const letto = L.migraDb(JSON.parse(L.testoBackup(db, 'x')));
+  deepEq(letto.verifiche[0].tipologie, { 0: 'derivate', 2: 'problema' });
+  deepEq(letto.chip[0].tipologie, ['derivate']);
+  const ostile = JSON.parse(L.testoBackup(db, 'x'));
+  ostile.verifiche[0].tipologie = { '0': ['a'], '1': 'ok', '99': 'fuori' };
+  ostile.chip[0].tipologie = [1, { a: 1 }, '__proto__'];
+  const l2 = L.migraDb(ostile);
+  deepEq(l2.verifiche[0].tipologie, { 1: 'ok' });
+  assert.ok(l2.chip[0].tipologie.every(t => typeof t === 'string'));
+  ostile.verifiche[0].tipologie = 'testo';
+  assert.strictEqual(L.migraDb(ostile).verifiche[0].tipologie, undefined);
+  /* un backup della versione precedente (senza tipologie) si carica come prima */
+  const vecchio = JSON.parse(L.testoBackup(db, 'x'));
+  delete vecchio.verifiche[0].tipologie;
+  delete vecchio.chip[0].tipologie;
+  const l3 = L.migraDb(vecchio);
+  assert.strictEqual(l3.verifiche[0].tipologie, undefined);
+  assert.strictEqual(l3.chip[0].tipologie, undefined);
+  assert.ok(c);
+});
+
+test('tipologie: suggerimenti (senza doppioni, in ordine) e relazione con la tipologia di ogni esercizio', () => {
+  const { db, ver, rossi } = dbChip();
+  deepEq(L.tipologieUsate(db), []);
+  L.impostaTipologiaEsercizio(ver, 0, 'Derivate');
+  L.impostaTipologiaEsercizio(ver, 1, 'derivate');
+  L.impostaTipologiaEsercizio(ver, 2, 'problema');
+  L.creaChip(db, 'limite notevole', ['Limiti']);
+  deepEq(L.tipologieUsate(db), ['Derivate', 'Limiti', 'problema']);
+  const c = L.creaChip(db, 'composta', ['derivate']);
+  L.alternaChipCella(db, ver, rossi, 0, c.id);
+  const rep = L.reportChip(db, ver);
+  assert.strictEqual(rep.esercizi.find(e => e.k === 0).tipologia, 'Derivate');
+  const tsv = L.esportaReportChip(db, ver).split('\n');
+  assert.strictEqual(tsv[0], 'Esercizio\tChip\tStudenti\t% studenti\tPunteggio medio\tTipologia');
+  assert.ok(tsv.some(r => r.startsWith('1\tcomposta\t1') && r.endsWith('\tDerivate')), tsv.join('|'));
+  assert.ok(tsv.some(r => r.startsWith('Tutti\tcomposta') && r.endsWith('\t')), tsv.join('|'));
+});
+
+test('tipologie: niente virgole nei nomi, così il chip resta collegato dopo una modifica in Impostazioni', () => {
+  const { db, ver } = dbChip();
+  const tip = L.impostaTipologiaEsercizio(ver, 0, 'limiti, derivate');
+  assert.strictEqual(tip, 'limiti derivate');
+  const c = L.creaChip(db, 'limite errato', [L.tipologiaEsercizio(ver, 0)]);
+  assert.strictEqual(L.chipPertinente(c, L.tipologiaEsercizio(ver, 0)), true);
+  /* il campo di Impostazioni mostra le tipologie unite da virgola e le rilegge separandole */
+  L.impostaTipologieChip(db, c.id, c.tipologie.join(', '));
+  deepEq(c.tipologie, ['limiti derivate']);
+  assert.strictEqual(L.chipPertinente(c, L.tipologiaEsercizio(ver, 0)), true);
+  deepEq(L.normalizzaTipologieChip(['a,b']), ['a b']);
+  deepEq(L.normalizzaTipologieVerifica({ 1: 'x,y' }), { 1: 'x y' });
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.13.0
+  Correttore Verifiche — versione 1.14.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -146,6 +146,16 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
 .chip-b{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;min-height:38px;font-size:14px;color:#4a5650}
 .chip-b.on{background:var(--accent-soft);border-color:#9fbfb0;color:var(--accent);font-weight:600}
 .chip-b.piu{border-style:dashed;color:var(--muted)}
+.tip{color:var(--muted);font-weight:400;font-size:.9em}
+.tip-righe{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.tip-righe label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.tip-righe label span{min-width:44px}
+.tip-righe input{flex:1;min-width:0}
+details.altri-chip{margin-top:8px}
+details.altri-chip summary{font-size:14px;color:var(--muted);padding:6px 0;cursor:pointer}
+.chip-voce{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+.chip-voce .riga-ch{display:flex;align-items:center;gap:8px}
+.chip-voce .riga-ch .nome{flex:1;min-width:0}
 .conf{border-top:1px solid var(--line);padding:8px 0}
 .conf-riga{display:flex;gap:8px;align-items:center;padding:3px 0}
 .conf-riga span:first-child{flex:1}
@@ -232,7 +242,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.13.0';
+const VERSIONE = '1.14.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -358,9 +368,12 @@ function normalizzaVerifica(v) {
       if (chip) righe[id].chip = chip;
     }
   });
-  return { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
+  const out = { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
     filtro: normalizzaFiltro(v.filtro), titoloStampa: comeTesto(v.titoloStampa),
     provaCartellina: pulisci(comeTesto(v.provaCartellina)).slice(0, 80), periodo: normalizzaPeriodo(v.periodo), consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
+  const tip = normalizzaTipologieVerifica(v.tipologie);
+  if (tip) out.tipologie = tip;
+  return out;
 }
 
 /* Filtro di visualizzazione della correzione, salvato per ogni verifica. */
@@ -496,7 +509,10 @@ function normalizzaCatalogoChip(lista) {
     if (!nome || nomi.has(nome.toLowerCase())) return;
     visti.add(c.id);
     nomi.add(nome.toLowerCase());
-    out.push({ id: c.id, nome });
+    const chip = { id: c.id, nome };
+    const tip = normalizzaTipologieChip(c.tipologie);
+    if (tip.length) chip.tipologie = tip;
+    out.push(chip);
   });
   return out;
 }
@@ -511,6 +527,86 @@ function normalizzaChipRiga(c) {
     if (ids.length) out[k] = ids;
   });
   return Object.keys(out).length ? out : null;
+}
+
+/* ---------- Tipologie di esercizio (1.14.0) ----------
+   Ogni esercizio di una verifica può avere una tipologia (testo libero, es. «derivate», «problema»): ver.tipologie = { "<k>": "derivate" }.
+   Un chip può valere solo per alcune tipologie: chip.tipologie = ["derivate", ...]; senza il campo (o vuoto) vale per tutte.
+   Il collegamento è per nome, senza distinguere maiuscole e spazi: così lo stesso chip ritrova la tipologia anche nelle verifiche future. */
+const MAX_NOME_TIPOLOGIA = 30, MAX_TIPOLOGIE_CHIP = 8;
+
+function chiaveTipologia(s) { return nomeTipologia(s).toLowerCase(); }
+
+/* Solo testo: numeri e oggetti (backup modificato a mano) non diventano nomi.
+   Niente virgole: in Impostazioni le tipologie di un chip si scrivono separate da virgola, quindi un nome con la virgola
+   (es. tipologia d'esercizio «limiti, derivate») non sarebbe più collegabile dopo una modifica del campo. */
+function nomeTipologia(s) { return typeof s === 'string' ? pulisci(s.replace(/,/g, ' ')).slice(0, MAX_NOME_TIPOLOGIA) : ''; }
+
+/* Lista di nomi senza doppioni (si tiene la prima grafia), al massimo MAX_TIPOLOGIE_CHIP. Accetta anche un testo separato da virgole. */
+function normalizzaTipologieChip(lista) {
+  if (typeof lista === 'string') lista = lista.split(',');
+  if (!Array.isArray(lista)) return [];
+  const out = [], visti = new Set();
+  lista.forEach(t => {
+    const nome = nomeTipologia(t), chiave = chiaveTipologia(nome);
+    if (!chiave || visti.has(chiave) || out.length >= MAX_TIPOLOGIE_CHIP) return;
+    visti.add(chiave);
+    out.push(nome);
+  });
+  return out;
+}
+
+/* { "0": "derivate", ... } oppure null se non c'è nulla di valido. */
+function normalizzaTipologieVerifica(t) {
+  if (!eOggetto(t)) return null;
+  const out = {};
+  Object.keys(t).forEach(k => {
+    if (!/^(0|[1-9]\d?)$/.test(k) || Number(k) >= MAX_ESERCIZI || typeof t[k] !== 'string') return;
+    const nome = nomeTipologia(t[k]);
+    if (nome) out[k] = nome;
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+function tipologiaEsercizio(ver, k) {
+  return ver.tipologie && typeof ver.tipologie[k] === 'string' ? ver.tipologie[k] : '';
+}
+
+/* Imposta (o toglie, con testo vuoto) la tipologia dell'esercizio k; restituisce il nome salvato. */
+function impostaTipologiaEsercizio(ver, k, nome) {
+  nome = nomeTipologia(nome);
+  if (nome) {
+    if (!ver.tipologie) ver.tipologie = {};
+    ver.tipologie[k] = nome;
+  } else if (ver.tipologie) {
+    delete ver.tipologie[k];
+    if (!Object.keys(ver.tipologie).length) delete ver.tipologie;
+  }
+  return nome;
+}
+
+/* Il chip è pertinente per la tipologia? Chip senza tipologie: sempre. Esercizio senza tipologia: solo i chip per tutte. */
+function chipPertinente(chip, tipologia) {
+  if (!chip.tipologie || !chip.tipologie.length) return true;
+  const k = chiaveTipologia(tipologia);
+  return !!k && chip.tipologie.some(t => chiaveTipologia(t) === k);
+}
+
+function impostaTipologieChip(db, id, tipologie) {
+  const c = trovaChip(db, id);
+  if (!c) return false;
+  const lista = normalizzaTipologieChip(tipologie);
+  if (lista.length) c.tipologie = lista; else delete c.tipologie;
+  return true;
+}
+
+/* Nomi di tipologia già usati (negli esercizi e nei chip), per i suggerimenti: senza doppioni, in ordine alfabetico. */
+function tipologieUsate(db) {
+  const m = new Map();
+  const aggiungi = t => { const k = chiaveTipologia(t); if (k && !m.has(k)) m.set(k, nomeTipologia(t)); };
+  db.verifiche.forEach(v => { if (v.tipologie) Object.values(v.tipologie).forEach(aggiungi); });
+  db.chip.forEach(c => (c.tipologie || []).forEach(aggiungi));
+  return [...m.values()].sort(COLL.compare);
 }
 
 /* Toglie dalle righe i chip che non sono nel catalogo (es. backup incompleto). */
@@ -528,14 +624,17 @@ function pulisciChipOrfani(db) {
 
 function trovaChip(db, id) { return db.chip.find(c => c.id === id) || null; }
 
-/* Crea il chip (o restituisce quello con lo stesso nome, senza distinguere maiuscole); null se non valido o catalogo pieno. */
-function creaChip(db, nome) {
+/* Crea il chip (o restituisce quello con lo stesso nome, senza distinguere maiuscole); null se non valido o catalogo pieno.
+   Con tipologie vale solo per quelle; un chip già esistente non viene modificato. */
+function creaChip(db, nome, tipologie) {
   nome = pulisci(nome).slice(0, MAX_NOME_CHIP);
   if (!nome) return null;
   const gia = db.chip.find(c => c.nome.toLowerCase() === nome.toLowerCase());
   if (gia) return gia;
   if (db.chip.length >= MAX_CHIP) return null;
   const c = { id: 'c_' + uid(), nome };
+  const tip = normalizzaTipologieChip(tipologie);
+  if (tip.length) c.tipologie = tip;
   db.chip.push(c);
   return c;
 }
@@ -631,7 +730,7 @@ function reportChip(db, ver) {
   const esercizi = [];
   for (let k = 0; k < maxEsercizi(ver); k++) {
     const celle = righe.filter(r => r.k === k);
-    if (celle.length) esercizi.push({ k, studenti: celle.length, chip: perChip(celle) });
+    if (celle.length) esercizi.push({ k, tipologia: tipologiaEsercizio(ver, k), studenti: celle.length, chip: perChip(celle) });
   }
   return { esercizi, totale: { celle: righe.length, chip: perChip(righe) } };
 }
@@ -639,9 +738,11 @@ function reportChip(db, ver) {
 function esportaReportChip(db, ver) {
   const rep = reportChip(db, ver);
   const percento = (n, tot) => tot ? Math.round(100 * n / tot) + '%' : '';
-  const righe = [rigaTsv(['Esercizio', 'Chip', 'Studenti', '% studenti', 'Punteggio medio'])];
-  rep.esercizi.forEach(e => e.chip.forEach(x => righe.push(rigaTsv([e.k + 1, x.chip.nome, x.n, percento(x.n, e.studenti), formatta2(x.media)]))));
-  rep.totale.chip.forEach(x => righe.push(rigaTsv(['Tutti', x.chip.nome, x.n, percento(x.n, rep.totale.celle), formatta2(x.media)])));
+  const conTip = rep.esercizi.some(e => e.tipologia);   // la colonna compare solo se almeno un esercizio ha la tipologia
+  const coda = t => conTip ? [t] : [];
+  const righe = [rigaTsv(['Esercizio', 'Chip', 'Studenti', '% studenti', 'Punteggio medio'].concat(coda('Tipologia')))];
+  rep.esercizi.forEach(e => e.chip.forEach(x => righe.push(rigaTsv([e.k + 1, x.chip.nome, x.n, percento(x.n, e.studenti), formatta2(x.media)].concat(coda(e.tipologia))))));
+  rep.totale.chip.forEach(x => righe.push(rigaTsv(['Tutti', x.chip.nome, x.n, percento(x.n, rep.totale.celle), formatta2(x.media)].concat(coda('')))));
   return righe.join('\n');
 }
 
@@ -1823,9 +1924,10 @@ function apriEditorVerifica(ver) {
     '<h3>Numero di esercizi per tipo</h3>' +
     db.tipi.map(t => htmlStepper(t, nEsercizi(v, t.id))).join('') +
     '<p class="piccolo muted">I tipi con 0 esercizi non vengono usati in questa verifica.</p>' +
+    htmlTipologieEditor(v) +
     '<div class="azioni">' + (nuova ? '' : '<button class="btn pericolo" data-az="elimina">Elimina</button><span class="spazio"></span>') +
     '<button class="btn" data-az="annulla">Annulla</button><button class="btn primario" data-az="salva">Salva</button></div>';
-  apriModale(html, (e, chiudi, velo) => {
+  const velo = apriModale(html, (e, chiudi, velo) => {
     const step = e.target.closest('[data-step]');
     if (step) { cambiaStepper(velo, step.dataset.t, parseInt(step.dataset.step, 10)); return; }
     const b = e.target.closest('[data-az]');
@@ -1834,12 +1936,46 @@ function apriEditorVerifica(ver) {
     if (b.dataset.az === 'salva' && salvaEditorVerifica(velo, ver)) chiudi();
     if (b.dataset.az === 'elimina' && eliminaVerifica(ver)) chiudi();
   });
+  /* Scrivendo il numero a mano le righe delle tipologie si adeguano come con i pulsanti − e ＋. */
+  velo.addEventListener('change', e => { if (e.target.matches('input[data-t]')) ridisegnaTipologieEditor(velo); });
+}
+
+/* ---------- Tipologie degli esercizi nell'editor (solo con i chip accesi) ---------- */
+function htmlRigheTipologie(n, mappa) {
+  let h = '';
+  for (let k = 0; k < n; k++) {
+    h += '<label><span>Es. ' + (k + 1) + '</span><input type="text" data-tk="' + k + '" list="dl-tip" maxlength="' + MAX_NOME_TIPOLOGIA + '" ' +
+      'placeholder="es. derivate" value="' + esc(mappa[k] || '') + '"></label>';
+  }
+  return h || '<p class="piccolo muted">Imposta prima il numero di esercizi.</p>';
+}
+
+function htmlTipologieEditor(v) {
+  if (!chipAttivi(db)) return '';
+  return '<h3>Tipologia degli esercizi</h3>' +
+    '<p class="piccolo muted">Facoltativa: serve a mostrare sotto ogni esercizio solo i chip che c\'entrano (es. «derivate», «problema»). Le tipologie già usate vengono suggerite.</p>' +
+    '<datalist id="dl-tip">' + tipologieUsate(db).map(t => '<option value="' + esc(t) + '"></option>').join('') + '</datalist>' +
+    '<div class="tip-righe" id="ed-tip">' + htmlRigheTipologie(maxEsercizi(v), v.tipologie || {}) + '</div>';
+}
+
+function leggiTipologieEditor(velo) {
+  const mappa = {};
+  velo.querySelectorAll('input[data-tk]').forEach(inp => { mappa[inp.dataset.tk] = inp.value; });
+  return mappa;
+}
+
+function ridisegnaTipologieEditor(velo) {
+  const box = velo.querySelector('#ed-tip');
+  if (!box) return;
+  const n = Array.from(velo.querySelectorAll('input[data-t]')).reduce((m, inp) => Math.max(m, Math.min(MAX_ESERCIZI, parseInt(inp.value, 10) || 0)), 0);
+  box.innerHTML = htmlRigheTipologie(n, leggiTipologieEditor(velo));
 }
 
 function cambiaStepper(velo, tipoId, delta) {
   const inp = velo.querySelector('input[data-t="' + CSS.escape(tipoId) + '"]');
   const n = Math.max(0, Math.min(MAX_ESERCIZI, (parseInt(inp.value, 10) || 0) + delta));
   inp.value = n;
+  ridisegnaTipologieEditor(velo);
 }
 
 function salvaEditorVerifica(velo, ver) {
@@ -1862,10 +1998,17 @@ function salvaEditorVerifica(velo, ver) {
     stato.ripeti = [];
     stato.focusKey = null;
   }
+  if (velo.querySelector('#ed-tip')) applicaTipologieEditor(ver, leggiTipologieEditor(velo));
   stato.vista = null;
   salva();
   render();
   return true;
+}
+
+/* Salva le tipologie scritte nell'editor, solo per gli esercizi che esistono ancora. */
+function applicaTipologieEditor(ver, mappa) {
+  const n = maxEsercizi(ver);
+  for (let k = 0; k < MAX_ESERCIZI; k++) impostaTipologiaEsercizio(ver, k, k < n ? mappa[k] : '');
 }
 
 /* ---------- Importazione di una verifica già corretta (1.6.0) ---------- */
@@ -2071,7 +2214,8 @@ function htmlRiga(key) {
   const d = datiRiga(key);
   if (!d) return '';
   const nome = esc(d.st.cognome + ' ' + d.st.nome);
-  const es = 'Es. ' + (d.k + 1);
+  const tipEs = chipAttivi(db) ? tipologiaEsercizio(d.ver, d.k) : '';
+  const es = 'Es. ' + (d.k + 1) + (tipEs ? ' <span class="tip">' + esc(tipEs) + '</span>' : '');
   const tag = '<span class="tag' + (d.st.dsa ? ' dsa' : '') + '">' + esc(nomeTipo(db, d.r.tipo)) + '</span>';
   const perStudente = db.ui.gruppo === 'studente';
   const princ = perStudente ? es : nome;
@@ -2091,10 +2235,21 @@ function htmlRiga(key) {
 function htmlChipRiga(d) {
   const ass = chipDellaCella(d.ver, d.st.id, d.k);
   const ordine = ordineChipStabile(d.ver);
-  const bottoni = ordine.filter((c, i) => i < 5 || ass.includes(c.id)).map(c =>
+  const bottoni = chipDelEsercizio(d.ver, d.k, ass).pertinenti.filter((c, i) => i < 5 || ass.includes(c.id)).map(c =>
     '<button class="chip-b' + (ass.includes(c.id) ? ' on' : '') + '" data-chip="' + esc(c.id) + '">' + esc(c.nome) + '</button>').join('');
   return '<div class="chips-riga">' + bottoni + '<button class="chip-b piu" data-az="chip-apri">' +
     (ordine.length ? '⋯ Altri e confronto' : '＋ Nuovo chip') + '</button></div>';
+}
+
+/* Chip da proporre sotto l'esercizio k: quelli per la sua tipologia (o per tutte) e quelli già assegnati, prima i specifici;
+   gli altri (di altre tipologie) a parte. L'ordine interno è quello stabile per uso. */
+function chipDelEsercizio(ver, k, assegnati) {
+  const tip = tipologiaEsercizio(ver, k);
+  const tutti = ordineChipStabile(ver);
+  const pert = tutti.filter(c => assegnati.includes(c.id) || chipPertinente(c, tip));
+  const specifico = c => (c.tipologie && c.tipologie.length ? 0 : 1);
+  const pertinenti = pert.map((c, i) => [c, i]).sort((a, b) => specifico(a[0]) - specifico(b[0]) || a[1] - b[1]).map(x => x[0]);
+  return { pertinenti, altri: tutti.filter(c => !pert.includes(c)) };
 }
 
 /* Ordine dei chip (dal più usato) calcolato una volta per ridisegno: così i pulsanti non si spostano sotto il dito
@@ -2129,9 +2284,12 @@ function apriChipModale(key) {
   const d0 = datiRiga(key);
   if (!d0 || !chipAttivi(db)) return;
   const ver = d0.ver, st = d0.st, k = d0.k;
-  let catalogoCambiato = false, velo = null;
+  let catalogoCambiato = false, velo = null, soloTip = true, altriAperto = false, tocco = false, daRifare = false;
   const riempi = () => {
     const ass = chipDellaCella(ver, st.id, k);
+    const tip = tipologiaEsercizio(ver, k);
+    const gruppi = chipDelEsercizio(ver, k, ass);
+    const btnChip = c => '<button class="chip-b' + (ass.includes(c.id) ? ' on' : '') + '" data-chip="' + esc(c.id) + '">' + esc(c.nome) + '</button>';
     const punto = puntoValido(rigaDi(db, ver, st).punti[k]);
     const blocchi = ass.map(id => trovaChip(db, id)).filter(Boolean).map(c => {
       const altri = confrontoChip(db, ver, k, c.id, st.id);
@@ -2144,9 +2302,14 @@ function apriChipModale(key) {
     }).join('');
     velo.querySelector('.modale').innerHTML = '<h2>' + esc(st.cognome + ' ' + st.nome) + ' · Es. ' + (k + 1) + '</h2>' +
       '<p class="piccolo muted">Punteggio: <b>' + (punto === null ? 'non ancora assegnato' : punto) + '</b>. Tocca un chip per metterlo o toglierlo.</p>' +
-      '<div class="chips-riga">' + ordineChipStabile(ver).map(c => '<button class="chip-b' + (ass.includes(c.id) ? ' on' : '') + '" data-chip="' + esc(c.id) + '">' + esc(c.nome) + '</button>').join('') + '</div>' +
+      '<label class="campo">Tipologia di questo esercizio<input type="text" id="chip-tip" list="dl-tip" maxlength="' + MAX_NOME_TIPOLOGIA + '" placeholder="es. derivate" value="' + esc(tip) + '"></label>' +
+      '<datalist id="dl-tip">' + tipologieUsate(db).map(t => '<option value="' + esc(t) + '"></option>').join('') + '</datalist>' +
+      '<div class="chips-riga">' + gruppi.pertinenti.map(btnChip).join('') + '</div>' +
+      (gruppi.altri.length ? '<details class="altri-chip"' + (altriAperto ? ' open' : '') + '><summary>Chip di altre tipologie (' + gruppi.altri.length + ')</summary>' +
+        '<div class="chips-riga">' + gruppi.altri.map(btnChip).join('') + '</div></details>' : '') +
       '<div class="riga-flex" style="margin-top:8px"><input type="text" id="chip-nuovo" class="spazio" maxlength="' + MAX_NOME_CHIP + '" placeholder="Nuovo chip, es. errore di segno">' +
       '<button class="btn primario" data-m="nuovo">Aggiungi</button></div>' +
+      (tip ? '<label class="interruttore" style="margin-top:6px"><input type="checkbox" id="chip-solo"' + (soloTip ? ' checked' : '') + '>Il nuovo chip vale solo per «' + esc(tip) + '»</label>' : '') +
       '<h3>Stesso chip, stesso esercizio</h3>' +
       (blocchi || '<p class="muted piccolo">Assegna un chip per vedere che punteggio hai dato agli altri studenti con lo stesso errore.</p>') +
       '<div class="azioni"><button class="btn primario" data-m="chiudi">Chiudi</button></div>';
@@ -2155,7 +2318,8 @@ function apriChipModale(key) {
     const nome = pulisci(velo.querySelector('#chip-nuovo').value);
     if (!nome) return;
     const prima = db.chip.length;
-    const c = creaChip(db, nome);
+    const tip = tipologiaEsercizio(ver, k);
+    const c = creaChip(db, nome, soloTip && tip ? [tip] : []);
     if (!c) { toast('Chip non creato (massimo ' + MAX_CHIP + ')'); return; }
     if (db.chip.length > prima) catalogoCambiato = true;
     if (!cellaHaChip(ver, st.id, k, c.id) && alternaChipCella(db, ver, st, k, c.id) === null) toast('Massimo ' + MAX_CHIP_CELLA + ' chip per esercizio');
@@ -2184,6 +2348,21 @@ function apriChipModale(key) {
   velo.addEventListener('keydown', ev => {
     if (ev.key === 'Enter' && ev.target.id === 'chip-nuovo') { ev.preventDefault(); aggiungi(); }
   });
+  velo.addEventListener('change', ev => {
+    if (ev.target.id === 'chip-solo') { soloTip = ev.target.checked; return; }
+    if (ev.target.id !== 'chip-tip') return;
+    impostaTipologiaEsercizio(ver, k, ev.target.value);
+    catalogoCambiato = true;   // la tipologia vale per tutti gli studenti di quell'esercizio: alla chiusura si ridisegna tutto
+    salva();
+    if (tocco) daRifare = true; else riempi();
+  });
+  /* Se il campo perde il fuoco per un tocco (su un chip, su Chiudi), ridisegnare subito toglierebbe il pulsante da sotto il dito
+     e il tocco andrebbe perso: si ridisegna dopo il click (o se il tocco viene annullato). */
+  const fineTocco = () => { tocco = false; if (daRifare && velo.isConnected) { daRifare = false; riempi(); } };
+  velo.addEventListener('pointerdown', () => { tocco = true; }, true);
+  velo.addEventListener('click', fineTocco);
+  velo.addEventListener('pointercancel', fineTocco, true);
+  velo.addEventListener('toggle', ev => { if (ev.target.matches && ev.target.matches('details.altri-chip')) altriAperto = ev.target.open; }, true);
   riempi();
 }
 
@@ -2658,7 +2837,7 @@ function renderEsporta(el) {
 /* ---------- 5.4 ter Relazione sugli errori (chip) ---------- */
 function htmlCardReportChip(ver) {
   const rep = reportChip(db, ver);
-  const righe = rep.esercizi.filter(e => e.chip.length).map(e => '<tr><th>Es. ' + (e.k + 1) + '</th><td>' +
+  const righe = rep.esercizi.filter(e => e.chip.length).map(e => '<tr><th>Es. ' + (e.k + 1) + (e.tipologia ? ' <span class="tip">' + esc(e.tipologia) + '</span>' : '') + '</th><td>' +
     e.chip.map(x => '<span class="tag">' + esc(x.chip.nome) + '</span> ' + x.n + ' su ' + e.studenti + (x.media !== null ? ' · punteggio medio ' + formatta2(x.media) : '')).join('<br>') + '</td></tr>').join('');
   return '<div class="card" id="card-report-chip"><div class="riga-flex"><h2 class="spazio" style="margin:0">Relazione sugli errori (chip)</h2>' +
     '<button class="btn primario" data-copia="exp-chip">Copia</button></div>' +
@@ -2818,14 +2997,18 @@ function htmlCardTipi() {
 
 function htmlCardChip() {
   const on = chipAttivi(db);
-  const lista = on ? db.chip.map(c => '<div class="elenco-st" data-chipid="' + esc(c.id) + '">' +
+  const lista = on ? db.chip.map(c => '<div class="chip-voce" data-chipid="' + esc(c.id) + '"><div class="riga-ch">' +
     '<input type="text" class="nome" data-campo-chip="nome" maxlength="' + MAX_NOME_CHIP + '" value="' + esc(c.nome) + '">' +
     '<span class="muted piccolo">' + usoChip(db, c.id) + ' usi</span>' +
-    '<button class="btn piccolo pericolo" data-az="elimina-chip">✕</button></div>').join('') : '';
+    '<button class="btn piccolo pericolo" data-az="elimina-chip">✕</button></div>' +
+    '<input type="text" data-campo-chip="tipologie" aria-label="Tipologie per cui vale il chip" placeholder="Vale per tutte le tipologie (oppure es. derivate, limiti)" value="' + esc((c.tipologie || []).join(', ')) + '"></div>').join('') : '';
+  const usate = tipologieUsate(db);
   return '<div class="card" id="card-chip"><h2>Chip sugli errori</h2>' +
     '<p class="piccolo muted">Etichette (es. «errore di segno», «procedimento incompleto») da mettere sotto ogni esercizio mentre correggi, per ricordare chi ha fatto quale errore e confrontare i punteggi. ' +
     'Non hanno punti: il punteggio lo scegli sempre tu. Spegnendo i chip la Correzione torna come prima; i chip e i punteggi già inseriti restano salvati.</p>' +
     '<label class="interruttore"><input type="checkbox" data-opz="chip"' + (on ? ' checked' : '') + '>Attiva i chip</label>' +
+    (on ? '<p class="piccolo muted">Sotto ogni chip puoi indicare le tipologie di esercizio per cui vale (separate da virgola); vuoto = compare sempre. ' +
+      'La tipologia di ogni esercizio si imposta nella verifica.' + (usate.length ? ' Tipologie già usate: ' + esc(usate.join(', ')) + '.' : '') + '</p>' : '') +
     (on ? lista + '<div class="riga-flex" style="margin-top:8px"><input type="text" id="nuovo-chip" placeholder="Nuovo chip" maxlength="' + MAX_NOME_CHIP + '" class="spazio">' +
       '<button class="btn" data-az="aggiungi-chip">Aggiungi</button></div>' : '') + '</div>';
 }
@@ -2974,6 +3157,14 @@ function gestisciClickImpostazioni(e) {
 
 function gestisciChangeImpostazioni(e) {
   if (e.target.dataset.opz === 'chip') { impostaModalitaChip(e.target.checked); return; }
+  if (e.target.dataset.campoChip === 'tipologie') {
+    const id = e.target.closest('[data-chipid]').dataset.chipid;
+    if (!impostaTipologieChip(db, id, e.target.value)) return;
+    e.target.value = (trovaChip(db, id).tipologie || []).join(', ');
+    stato.vista = null;
+    salva();
+    return;
+  }
   if (e.target.dataset.campoChip) {
     const id = e.target.closest('[data-chipid]').dataset.chipid;
     if (!rinominaChip(db, id, e.target.value)) { const c = trovaChip(db, id); e.target.value = c ? c.nome : ''; toast('Nome vuoto o già usato'); return; }
