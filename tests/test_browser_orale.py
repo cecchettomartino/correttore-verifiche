@@ -205,6 +205,17 @@ def main():
         pg.locator('input[data-int="s3"]').check()
         pg.click('[data-az=salva]')
         verifica(pg.locator('.orale-st').count() == 2, 'aggiunto uno studente alla seduta')
+        # rimozione manuale: lo studente aggiunto prima viene tolto (non ha voti), il conteggio si adegua
+        pg.locator('[data-az=orale-modifica]').click()
+        pg.locator('input[data-int="s3"]').uncheck()
+        pg.click('[data-az=salva]')
+        verifica(pg.locator('.orale-st').count() == 1 and 'Interrogati 0/1' in pg.inner_text('#av-testo'), 'studente tolto dalla seduta, avanzamento 0/1')
+        verifica(db()['verifiche'][-1]['interrogandi'] == ['s2'], 'elenco aggiornato')
+        # chi ha già un voto non si può togliere dall'elenco (casella bloccata)
+        pg.select_option('select[data-imp=verifica]', vo[0]['id'])
+        pg.locator('[data-az=orale-modifica]').click()
+        verifica(pg.locator('input[data-int="s2"]').is_disabled(), 'chi ha già un voto è bloccato')
+        pg.click('[data-az=annulla]')
         pg.select_option('select[data-imp=verifica]', vo[0]['id'])
         pg.click('nav [data-tab=verifiche]')
 
