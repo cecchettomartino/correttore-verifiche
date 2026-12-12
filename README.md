@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.16.0**
+Versione corrente: **1.17.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -99,6 +99,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.17.0** — 12/12/2026 — **Date diverse per tipo di verifica.** Nella modifica di una verifica scritta, per ogni tipo (es. recupero) si può indicare un'altra data; vuoto = data della verifica. Le esportazioni (formato lungo e largo) e le schede delle griglie usano la data del tipo di ciascuno studente; la data per tipo si vede nella voce della verifica. Nessuna migrazione.
 - **1.16.0** — 12/12/2026 — **Iniziare dai più in difficoltà.** Nel Riepilogo, per le classi con più verifiche, nuova colonna *Prec.* (media delle altre verifiche, senza quella in correzione) ordinabile insieme a *Media* e *Voto*: chi non ha il valore resta sempre in fondo. Pulsante «▶ Correggi partendo dai più in difficoltà»: apre la Correzione con gli studenti dalla media più bassa in cima. Nuovo ordinamento «Media più bassa» anche in Correzione (scritto e orale). Nessuna migrazione.
 - **1.15.0** — 12/12/2026 — **Prova orale e sezioni comprimibili.** Nuovo tipo di verifica *Orale* (scelto in *Nuova verifica*): per ogni studente si tocca un punteggio per indicatore, si legge il descrittore, il voto è la somma (provvisorio finché manca un indicatore; il rifiuto vale i punti previsti dalla griglia). Voto, altri voti e media si vedono subito; l'orale entra nella media semplice insieme agli scritti. Griglia dell'orale da incollare in Impostazioni (non è nel codice). Grafica: Verifiche raggruppate per classe; in Correzione gruppi comprimibili (anche ⊟/⊞ tutti) e nuovo raggruppamento per tipologia di esercizio; Riepilogo con tutte le classi, ognuna comprimibile e con la scelta della verifica da vedere; Esporta e Impostazioni a sezioni comprimibili (lo stato aperto/chiuso resta salvato). Nessuna migrazione: i dati esistenti restano validi.
 - **1.14.1** — 11/12/2026 — Correzioni alle tipologie: nella finestra del chip, dopo aver scritto la tipologia, il tocco diretto su un chip o su *Chiudi* non va più perso (prima la finestra si ridisegnava sotto il dito); le tipologie non contengono più virgole (diventano spazi), così un chip creato per «limiti, derivate» resta collegato anche dopo aver modificato le sue tipologie in Impostazioni. Nessun cambiamento ai dati salvati.

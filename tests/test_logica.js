@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1529,6 +1529,32 @@ test('correzione: ordinamento per media più bassa, i senza media in fondo', () 
   const nomi = dir => L.costruisciVista(db, ver, 'studente', 'prec', dir).map(g => g.label.split(' ')[0]);
   deepEq(nomi(1), ['Verdi', 'Rossi', 'Bianchi']);
   deepEq(nomi(-1), ['Rossi', 'Verdi', 'Bianchi']);
+});
+
+test('date per tipo: normalizzazione, data di ripiego e chiavi ostili', () => {
+  const d = L.normalizzaDateTipi({ t_rec: '2026-12-20', t_dsa: 'ieri', '__proto__': '2026-01-01', 'x y': '2026-01-01', t_norm: '2026-13-45' });
+  deepEq(JSON.parse(JSON.stringify(d)), { t_rec: '2026-12-20' });
+  assert.strictEqual(L.normalizzaDateTipi({}), null);
+  assert.strictEqual(L.normalizzaDateTipi('x'), null);
+  const ver = { data: '2026-12-10', dateTipi: d };
+  assert.strictEqual(L.dataPerTipo(ver, 't_rec'), '2026-12-20');
+  assert.strictEqual(L.dataPerTipo(ver, 't_norm'), '2026-12-10');
+  assert.strictEqual(L.dataPerTipo({ data: '2026-12-10' }, 't_rec'), '2026-12-10');
+  assert.strictEqual(L.dataPerTipo(ver, 'toString'), '2026-12-10');
+});
+
+test('date per tipo: esportazioni usano la data del tipo di ogni studente; backup le conserva', () => {
+  const { db, ver } = dbProva();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  L.rigaDi(db, ver, st).tipo = 't_rec';
+  ver.dateTipi = { t_rec: '2026-12-20' };
+  const lungo = L.esportaLungo(db, ver).split('\n');
+  assert.ok(lungo.some(r => r.includes('20/12/2026')) && lungo.some(r => r.includes(L.formattaData(ver.data))), lungo.slice(0, 3).join('|'));
+  assert.ok(L.esportaLargo(db, ver).split('\n')[0].includes('\tData\t'));
+  const copia = L.migraDb(JSON.parse(JSON.stringify(db)));
+  deepEq(JSON.parse(JSON.stringify(copia.verifiche[0].dateTipi)), { t_rec: '2026-12-20' });
+  const senza = dbProva();
+  assert.ok(!L.esportaLargo(senza.db, senza.ver).split('\n')[0].includes('Data'));
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

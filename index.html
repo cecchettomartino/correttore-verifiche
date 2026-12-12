@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.16.0
+  Correttore Verifiche — versione 1.17.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -217,7 +217,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .stepper input{width:64px;text-align:center}
 .stepper button{width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:20px}
 
-/* Sezioni comprimibili (1.16.0) */
+/* Sezioni comprimibili (1.17.0) */
 .card.sez{padding:4px 14px}
 .sez-testa{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:8px 0;min-height:46px;
   text-align:left;font-weight:600;font-size:18px;color:var(--ink)}
@@ -233,7 +233,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .riepilogo-ver{margin-bottom:8px}
 .riepilogo-ver select{width:100%;font-weight:600}
 
-/* Prova orale (1.16.0) */
+/* Prova orale (1.17.0) */
 .orale-st{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .orale-st.aperto{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .orale-testa{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;min-height:58px;text-align:left}
@@ -284,7 +284,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.16.0';
+const VERSIONE = '1.17.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -421,6 +421,8 @@ function normalizzaVerifica(v) {
   const tip = normalizzaTipologieVerifica(v.tipologie);
   if (tip) out.tipologie = tip;
   if (v.prova === 'orale') out.prova = 'orale';
+  const dt = normalizzaDateTipi(v.dateTipi);
+  if (dt) out.dateTipi = dt;
   return out;
 }
 
@@ -447,7 +449,7 @@ function normalizzaUi(o) {
   if (ORDINI.some(g => g[0] === o.ordine)) ui.ordine = o.ordine;
   if (o.dir === -1) ui.dir = -1;
   if (typeof o.avanza === 'boolean') ui.avanza = o.avanza;
-  /* Sezioni aperte/chiuse (1.16.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
+  /* Sezioni aperte/chiuse (1.17.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
   if (eOggetto(o.sezioni)) Object.keys(o.sezioni).filter(k => /^[a-z]{2,5}:[A-Za-z0-9_:-]{1,60}$/.test(k) && typeof o.sezioni[k] === 'boolean')
     .slice(0, 200).forEach(k => { ui.sezioni[k] = o.sezioni[k]; });
   if (eOggetto(o.riepilogo)) Object.keys(o.riepilogo).filter(k => /^c_[A-Za-z0-9_]{1,40}$/.test(k) && idValido(o.riepilogo[k]))
@@ -526,6 +528,23 @@ function rigaDi(db, ver, st) {
   }
   if (!trovaTipo(db, r.tipo)) r.tipo = tipoPredefinito(db, st);
   return r;
+}
+
+/* Date diverse per tipo di verifica (1.17.0): es. il recupero si fa in un altro giorno. Solo id e date di forma nota. */
+function normalizzaDateTipi(o) {
+  if (!eOggetto(o)) return null;
+  const out = {};
+  Object.keys(o).forEach(k => {
+    if (k === '__proto__' || !/^[A-Za-z0-9_-]{1,60}$/.test(k)) return;
+    if (typeof o[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o[k]) && dataValida(o[k])) out[k] = o[k];
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/* Data in cui un tipo svolge la verifica: la sua, se impostata, altrimenti quella della verifica. */
+function dataPerTipo(ver, tipoId) {
+  const d = ver.dateTipi && Object.prototype.hasOwnProperty.call(ver.dateTipi, tipoId) ? ver.dateTipi[tipoId] : '';
+  return d || ver.data;
 }
 
 function nEsercizi(ver, tipoId) {
@@ -814,7 +833,7 @@ function opzioniStampa(db) {
   return Object.assign({}, db.stampa, { noteChip: chipAttivi(db) && db.opzioni.noteChip === true });
 }
 
-/* ---------- Prova orale (1.16.0) ----------
+/* ---------- Prova orale (1.17.0) ----------
    Una verifica può essere orale (ver.prova = 'orale'): non ha esercizi. Per ogni studente interrogato il docente sceglie un
    descrittore per ogni indicatore della griglia dell'orale (db.grigliaOrale) e il voto è la somma dei punti scelti.
    Dati: riga.orale = { rifiuto: bool, p: [punti scelti per indicatore, null se non scelto] }.
@@ -1224,13 +1243,15 @@ function rigaTsv(arr) { return arr.map(cellaTsv).join('\t'); }
 function esportaLargo(db, ver) {
   if (eOrale(ver)) return esportaLargoOrale(db, ver);
   const m = maxEsercizi(ver);
-  const testa = ['Cognome', 'Nome', 'Classe', 'Tipo'];
+  const conDate = !!ver.dateTipi && Object.keys(ver.dateTipi).length > 0;
+  const testa = ['Cognome', 'Nome', 'Classe', 'Tipo'].concat(conDate ? ['Data'] : []);
   for (let k = 1; k <= m; k++) testa.push('Es' + k);
   testa.push('Totale', 'Voto', 'Voto (quarti)');
   const righe = [rigaTsv(testa)];
   studentiDiClasse(db, ver.classe).forEach(st => {
     const s = statoStudente(db, ver, st);
     const cella = [st.cognome, st.nome, st.classe, s.riga.assente ? 'assente' : nomeTipo(db, s.riga.tipo)];
+    if (conDate) cella.push(s.riga.assente ? '' : formattaData(dataPerTipo(ver, s.riga.tipo)));
     for (let k = 0; k < m; k++) cella.push(k < s.n && s.punti[k] !== null ? s.punti[k] : '');
     cella.push(s.riga.assente || !s.corretti ? '' : s.totale, formatta2(s.voto), votoQuarti(s.voto));
     righe.push(rigaTsv(cella));
@@ -1269,7 +1290,7 @@ function esportaLungo(db, ver) {
   if (eOrale(ver)) return esportaLungoOrale(db, ver);
   const righe = [rigaTsv(['Data', 'Argomento', 'Classe', 'Cognome', 'Nome', 'Tipo', 'Esercizio', 'Punteggio'])];
   righeCorrezione(db, ver).forEach(r => {
-    righe.push(rigaTsv([formattaData(ver.data), ver.argomento || '', ver.classe, r.st.cognome, r.st.nome,
+    righe.push(rigaTsv([formattaData(dataPerTipo(ver, r.tipo)), ver.argomento || '', ver.classe, r.st.cognome, r.st.nome,
       nomeTipo(db, r.tipo), r.k + 1, r.punto === null ? '' : r.punto]));
   });
   return righe.join('\n');
@@ -1580,7 +1601,7 @@ function datiGriglie(db, ver) {
     const nome = st.cognome + ' ' + st.nome;
     if (s.riga.assente) { assenti.push(nome); return; }
     if (!s.completo) { incompleti.push(nome); return; }
-    const scheda = { stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(ver.data),
+    const scheda = { stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(dataPerTipo(ver, s.riga.tipo)),
       titolo: pulisci(ver.titoloStampa) || pulisci(ver.argomento) || 'Verifica di matematica',
       punti: s.punti.slice(), totale: s.totale, voto: s.voto };
     if (chipAttivi(db) && db.opzioni.noteChip) {
@@ -2111,7 +2132,7 @@ function opzioni(lista, selezionato) {
   return lista.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === selezionato ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 }
 
-/* ---------- Sezioni comprimibili (1.16.0) ----------
+/* ---------- Sezioni comprimibili (1.17.0) ----------
    Ogni sezione ha una chiave (es. "ver:3B", "exp:largo"); aperta/chiusa si ricorda in db.ui.sezioni.
    `titolo` e `info` sono HTML già escapato da chi chiama. */
 function chiaveSezione(s) { return String(s).replace(/[^A-Za-z0-9]/g, '_').slice(0, 40); }
@@ -2228,7 +2249,8 @@ function htmlVoceVerifica(v) {
   const sel = v.id === db.ui.verificaId ? ' sel' : '';
   const tipi = db.tipi.filter(t => nEsercizi(v, t.id) > 0).map(t => esc(t.nome) + ' ' + nEsercizi(v, t.id)).join(' · ');
   const oral = eOrale(v);
-  const descr = oral ? 'Orale — interrogati ' + a.fatti + '/' + a.totale : (tipi || 'nessun esercizio impostato') + ' — corretti ' + a.fatti + '/' + a.totale;
+  const diverse = db.tipi.filter(t => nEsercizi(v, t.id) > 0 && dataPerTipo(v, t.id) !== v.data).map(t => esc(t.nome) + ' ' + esc(dataBreve(dataPerTipo(v, t.id)))).join(' · ');
+  const descr = oral ? 'Orale — interrogati ' + a.fatti + '/' + a.totale : (tipi || 'nessun esercizio impostato') + ' — corretti ' + a.fatti + '/' + a.totale + (diverse ? ' — date: ' + diverse : '');
   return '<div class="verifica' + sel + '" data-id="' + esc(v.id) + '">' +
     '<div class="dati"><b>' + esc(nomeVerifica(v)) + '</b>' +
     '<span class="piccolo muted">' + descr + '</span>' +
@@ -2286,6 +2308,10 @@ function apriEditorVerifica(ver) {
     '<h3>Numero di esercizi per tipo</h3>' +
     db.tipi.map(t => htmlStepper(t, nEsercizi(v, t.id))).join('') +
     '<p class="piccolo muted">I tipi con 0 esercizi non vengono usati in questa verifica.</p>' +
+    '<h3>Date diverse per tipo (facoltative)</h3>' +
+    '<p class="piccolo muted">Lascia vuoto per usare la data della verifica; compila per un tipo che la svolge in un altro giorno (es. recupero).</p>' +
+    db.tipi.map(t => '<div class="elenco-st"><span class="nome">' + esc(t.nome) + '</span><input type="date" data-dt="' + esc(t.id) + '" value="' +
+      esc(v.dateTipi && Object.prototype.hasOwnProperty.call(v.dateTipi, t.id) ? v.dateTipi[t.id] : '') + '"></div>').join('') +
     htmlTipologieEditor(v) + '</div>' +
     '<div class="azioni">' + (nuova ? '' : '<button class="btn pericolo" data-az="elimina">Elimina</button><span class="spazio"></span>') +
     '<button class="btn" data-az="annulla">Annulla</button><button class="btn primario" data-az="salva">Salva</button></div>';
@@ -2359,6 +2385,12 @@ function salvaEditorVerifica(velo, ver) {
   }
   const dati = { classe: velo.querySelector('#ed-classe').value, data: velo.querySelector('#ed-data').value || oggiIso(),
     argomento: pulisci(velo.querySelector('#ed-arg').value), esercizi };
+  if (!orale) {
+    const dt = {};
+    velo.querySelectorAll('input[data-dt]').forEach(inp => { if (inp.value && inp.value !== dati.data) dt[inp.dataset.dt] = inp.value; });
+    const norm = normalizzaDateTipi(dt);
+    if (norm) dati.dateTipi = norm; else if (ver) delete ver.dateTipi;
+  }
   if (ver) {
     if (ver.classe !== dati.classe && Object.keys(ver.righe).length && !confirm('Cambiando classe i punteggi già inseriti non saranno visibili. Continuare?')) return false;
     Object.assign(ver, dati);
@@ -3087,7 +3119,7 @@ function apriPartecipanti() {
   });
 }
 
-/* ---------- 5.2 bis Correzione di una prova orale (1.16.0) ----------
+/* ---------- 5.2 bis Correzione di una prova orale (1.17.0) ----------
    Elenco degli studenti della classe: toccando un nome si apre il pannello dell'interrogazione (un solo studente aperto).
    Per ogni indicatore si tocca un punteggio; sotto compare il descrittore corrispondente. Voto, altri voti e media in tempo reale. */
 function renderCorrezioneOrale(el, ver) {
