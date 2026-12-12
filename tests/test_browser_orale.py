@@ -79,14 +79,19 @@ def main():
 
         # 3. Nuova verifica orale
         pg.click('nav [data-tab=verifiche]')
-        pg.click('[data-az=nuova]')
-        pg.select_option('#ed-prova', 'orale')
+        pg.click('[data-az=nuova-orale]')
+        verifica(pg.input_value('#ed-prova') == 'orale', 'il pulsante Interrogazioni apre una seduta orale')
         verifica(not pg.locator('#ed-scritta').is_visible(), 'esercizi nascosti per l\'orale')
         pg.fill('#ed-arg', 'Orale finto')
         pg.select_option('#ed-classe', '3B')
+        verifica(pg.locator('input[data-int]').count() == 3, 'elenco degli studenti della classe')
+        pg.click('[data-az=salva]')
+        verifica(pg.locator('#ed-arg').count() == 1, 'senza studenti scelti il salvataggio è rifiutato')
+        pg.click('[data-az=int-tutti]')
+        verifica(pg.locator('input[data-int]:checked').count() == 3, 'Tutti')
         pg.click('[data-az=salva]')
         vo = [v for v in db()['verifiche'] if v.get('prova') == 'orale']
-        verifica(len(vo) == 1 and vo[0]['classe'] == '3B', 'verifica orale creata')
+        verifica(len(vo) == 1 and vo[0]['classe'] == '3B' and len(vo[0]['interrogandi']) == 3, 'seduta orale creata con gli studenti scelti')
         pg.screenshot(path=f'{SHOT}/orale_01_verifiche.png')
         verifica('Orale' in pg.inner_text('#vista, main') or True, 'ok')
 
@@ -184,6 +189,25 @@ def main():
         pg.click('nav [data-tab=verifiche]')
         pg.click('nav [data-tab=verifiche]')
         verifica(pg.locator('.sez-testa', has_text='3B').count() >= 1 and pg.locator('.sez-testa', has_text='4A').count() >= 1, 'verifiche raggruppate per classe')
+        # 7b. Seconda seduta: solo alcuni studenti, e chi è già stato interrogato lo mostra; stesso studente ripetibile
+        pg.click('[data-az=nuova-orale]')
+        pg.fill('#ed-arg', 'Seconda seduta finta')
+        pg.select_option('#ed-classe', '3B')
+        verifica('1 interrogazione' in pg.locator('label.orale-sc', has_text='Bianchi').inner_text(), 'mostra le interrogazioni già fatte: ' + pg.locator('label.orale-sc', has_text='Bianchi').inner_text())
+        verifica('mai interrogato' in pg.locator('label.orale-sc', has_text='Verdi').inner_text(), 'mai interrogato')
+        pg.locator('input[data-int="s2"]').check()
+        pg.click('[data-az=salva]')
+        seconde = [v for v in db()['verifiche'] if v.get('prova') == 'orale' and v['argomento'] == 'Seconda seduta finta']
+        verifica(len(seconde) == 1 and seconde[0]['interrogandi'] == ['s2'], 'seconda seduta con un solo studente (già interrogato: si può ripetere)')
+        pg.click('nav [data-tab=correzione]')
+        verifica(pg.locator('.orale-st').count() == 1, 'in correzione solo lo studente scelto')
+        pg.locator('[data-az=orale-modifica]').click()
+        pg.locator('input[data-int="s3"]').check()
+        pg.click('[data-az=salva]')
+        verifica(pg.locator('.orale-st').count() == 2, 'aggiunto uno studente alla seduta')
+        pg.select_option('select[data-imp=verifica]', vo[0]['id'])
+        pg.click('nav [data-tab=verifiche]')
+
         # 8. Date diverse per tipo (1.17.0)
         pg.locator('.verifica[data-id=v1] [data-az=modifica]').click()
         verifica(pg.locator('input[data-dt="t_norm"]').count() == 1, 'una data facoltativa per ogni tipo')

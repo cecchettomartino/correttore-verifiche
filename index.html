@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.17.0
+  Correttore Verifiche — versione 1.18.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -217,7 +217,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .stepper input{width:64px;text-align:center}
 .stepper button{width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:20px}
 
-/* Sezioni comprimibili (1.17.0) */
+/* Sezioni comprimibili (1.18.0) */
 .card.sez{padding:4px 14px}
 .sez-testa{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:8px 0;min-height:46px;
   text-align:left;font-weight:600;font-size:18px;color:var(--ink)}
@@ -233,7 +233,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .riepilogo-ver{margin-bottom:8px}
 .riepilogo-ver select{width:100%;font-weight:600}
 
-/* Prova orale (1.17.0) */
+/* Prova orale (1.18.0) */
 .orale-st{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .orale-st.aperto{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .orale-testa{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;min-height:58px;text-align:left}
@@ -284,7 +284,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.17.0';
+const VERSIONE = '1.18.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -420,7 +420,11 @@ function normalizzaVerifica(v) {
     provaCartellina: pulisci(comeTesto(v.provaCartellina)).slice(0, 80), periodo: normalizzaPeriodo(v.periodo), consegna: typeof v.consegna === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.consegna) ? v.consegna : '' };
   const tip = normalizzaTipologieVerifica(v.tipologie);
   if (tip) out.tipologie = tip;
-  if (v.prova === 'orale') out.prova = 'orale';
+  if (v.prova === 'orale') {
+    out.prova = 'orale';
+    /* Studenti scelti per questa seduta di interrogazioni (1.18.0); senza elenco = tutta la classe (verifiche della 1.15-1.17). */
+    if (Array.isArray(v.interrogandi)) out.interrogandi = [...new Set(v.interrogandi.filter(x => typeof x === 'string' && x.length <= 60))].slice(0, 500);
+  }
   const dt = normalizzaDateTipi(v.dateTipi);
   if (dt) out.dateTipi = dt;
   return out;
@@ -449,7 +453,7 @@ function normalizzaUi(o) {
   if (ORDINI.some(g => g[0] === o.ordine)) ui.ordine = o.ordine;
   if (o.dir === -1) ui.dir = -1;
   if (typeof o.avanza === 'boolean') ui.avanza = o.avanza;
-  /* Sezioni aperte/chiuse (1.17.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
+  /* Sezioni aperte/chiuse (1.18.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
   if (eOggetto(o.sezioni)) Object.keys(o.sezioni).filter(k => /^[a-z]{2,5}:[A-Za-z0-9_:-]{1,60}$/.test(k) && typeof o.sezioni[k] === 'boolean')
     .slice(0, 200).forEach(k => { ui.sezioni[k] = o.sezioni[k]; });
   if (eOggetto(o.riepilogo)) Object.keys(o.riepilogo).filter(k => /^c_[A-Za-z0-9_]{1,40}$/.test(k) && idValido(o.riepilogo[k]))
@@ -530,7 +534,7 @@ function rigaDi(db, ver, st) {
   return r;
 }
 
-/* Date diverse per tipo di verifica (1.17.0): es. il recupero si fa in un altro giorno. Solo id e date di forma nota. */
+/* Date diverse per tipo di verifica (1.18.0): es. il recupero si fa in un altro giorno. Solo id e date di forma nota. */
 function normalizzaDateTipi(o) {
   if (!eOggetto(o)) return null;
   const out = {};
@@ -833,7 +837,7 @@ function opzioniStampa(db) {
   return Object.assign({}, db.stampa, { noteChip: chipAttivi(db) && db.opzioni.noteChip === true });
 }
 
-/* ---------- Prova orale (1.17.0) ----------
+/* ---------- Prova orale (1.18.0) ----------
    Una verifica può essere orale (ver.prova = 'orale'): non ha esercizi. Per ogni studente interrogato il docente sceglie un
    descrittore per ogni indicatore della griglia dell'orale (db.grigliaOrale) e il voto è la somma dei punti scelti.
    Dati: riga.orale = { rifiuto: bool, p: [punti scelti per indicatore, null se non scelto] }.
@@ -1017,8 +1021,32 @@ function classeOrale(p, max) {
 }
 
 /* Interrogati (completi, compreso il rifiuto) sul totale degli studenti della classe. */
+/* Studenti di una seduta orale: quelli scelti (1.18.0), o tutta la classe se la seduta non ha un elenco. */
+function interrogandiDi(db, ver) {
+  const tutti = studentiDiClasse(db, ver.classe);
+  if (!Array.isArray(ver.interrogandi)) return tutti;
+  const scelti = new Set(ver.interrogandi);
+  return tutti.filter(st => scelti.has(st.id));
+}
+
+/* Quante volte è già stato interrogato ogni studente della classe (altre sedute orali, escluse `escludi`) e quando l'ultima. */
+function conteggioInterrogazioni(db, classe, escludi) {
+  const m = new Map();
+  db.verifiche.filter(v => v.classe === classe && eOrale(v) && v !== escludi).forEach(v => {
+    studentiDiClasse(db, classe).forEach(st => {
+      const s = statoStudenteOrale(db, v, st);
+      if (s.riga.assente || s.votoParziale == null) return;
+      const c = m.get(st.id) || { n: 0, ultima: '' };
+      c.n++;
+      if ((v.data || '') > c.ultima) c.ultima = v.data || '';
+      m.set(st.id, c);
+    });
+  });
+  return m;
+}
+
 function avanzamentoOrale(db, ver) {
-  const st = studentiDiClasse(db, ver.classe);
+  const st = interrogandiDi(db, ver);
   return { fatti: st.filter(s => statoStudenteOrale(db, ver, s).completo).length, totale: st.length };
 }
 
@@ -2132,7 +2160,7 @@ function opzioni(lista, selezionato) {
   return lista.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === selezionato ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 }
 
-/* ---------- Sezioni comprimibili (1.17.0) ----------
+/* ---------- Sezioni comprimibili (1.18.0) ----------
    Ogni sezione ha una chiave (es. "ver:3B", "exp:largo"); aperta/chiusa si ricorda in db.ui.sezioni.
    `titolo` e `info` sono HTML già escapato da chi chiama. */
 function chiaveSezione(s) { return String(s).replace(/[^A-Za-z0-9]/g, '_').slice(0, 40); }
@@ -2238,6 +2266,7 @@ function renderVerifiche(el) {
   el.innerHTML = avvisi.join('') +
     '<div class="card"><div class="riga-flex"><h2 class="spazio" style="margin:0">Verifiche</h2>' +
     '<button class="btn" data-az="importa-verifica"' + (classi.length ? '' : ' disabled') + '>⬇ Importa</button>' +
+    '<button class="btn" data-az="nuova-orale"' + (classi.length ? '' : ' disabled') + '>＋ Interrogazioni</button>' +
     '<button class="btn primario" data-az="nuova"' + (classi.length ? '' : ' disabled') + '>＋ Nuova verifica</button></div>' +
     vuoto + '</div>' + corpo;
   el.onclick = gestisciClickVerifiche;
@@ -2266,6 +2295,7 @@ function gestisciClickVerifiche(e) {
   const id = voce ? voce.dataset.id : null;
   switch (b.dataset.az) {
     case 'nuova': apriEditorVerifica(null); break;
+    case 'nuova-orale': apriEditorVerifica(null, { prova: 'orale' }); break;
     case 'importa-verifica': apriImportaVerifica(); break;
     case 'modifica': apriEditorVerifica(trovaVerifica(db, id)); break;
     case 'apri': apriVerifica(id); break;
@@ -2291,19 +2321,37 @@ function htmlStepper(tipo, valore) {
     '<button type="button" data-step="1" data-t="' + esc(tipo.id) + '">＋</button></div></div>';
 }
 
-function apriEditorVerifica(ver) {
+/* Elenco con casella per ogni studente della classe: chi è già stato interrogato mostra quante volte e l'ultima data. */
+function htmlSceltaStudentiOrale(v, ver) {
+  const cont = conteggioInterrogazioni(db, v.classe, ver);
+  const scelti = ver && Array.isArray(ver.interrogandi) ? new Set(ver.interrogandi) : null;
+  const righe = studentiDiClasse(db, v.classe).map(st => {
+    const haDati = !!ver && eOrale(ver) && ver.classe === v.classe && statoStudenteOrale(db, ver, st).corretti > 0;
+    const sel = haDati || (!!ver && eOrale(ver) && ver.classe === v.classe && (!scelti || scelti.has(st.id)));
+    const c = cont.get(st.id);
+    return '<label class="interruttore orale-sc"><input type="checkbox" data-int="' + esc(st.id) + '"' + (sel ? ' checked' : '') + (haDati ? ' disabled' : '') + '>' +
+      '<span class="nome">' + esc(st.cognome + ' ' + st.nome) + '</span><span class="piccolo muted">' +
+      (c ? c.n + (c.n === 1 ? ' interrogazione' : ' interrogazioni') + ', ultima ' + esc(dataBreve(c.ultima)) : 'mai interrogato') + '</span></label>';
+  }).join('');
+  return '<h3>Studenti da interrogare</h3><p class="piccolo muted">Scegli chi interroghi in questa seduta; lo stesso studente può stare in più sedute (ogni interrogazione conta una prova nella media).</p>' +
+    '<div class="riga-flex"><button type="button" class="btn piccolo" data-az="int-tutti">Tutti</button><button type="button" class="btn piccolo" data-az="int-nessuno">Nessuno</button></div>' +
+    '<div class="orale-elenco-sc">' + (righe || '<p class="muted">Nessuno studente nella classe.</p>') + '</div>';
+}
+
+function apriEditorVerifica(ver, opz) {
   const nuova = !ver;
   const classi = classiDi(db);
   const v = ver || { classe: classi[0], data: oggiIso(), argomento: '', esercizi: {} };
-  const orale = !nuova && eOrale(ver);
+  const orale = (!nuova && eOrale(ver)) || (nuova && !!opz && opz.prova === 'orale');
   const html = '<h2>' + (nuova ? 'Nuova verifica' : 'Modifica verifica') + '</h2>' +
     '<div class="griglia2">' +
     '<label class="campo">Classe<select id="ed-classe">' + opzioni(classi.map(c => [c, c]), v.classe) + '</select></label>' +
     '<label class="campo">Data<input type="date" id="ed-data" value="' + esc(v.data) + '"></label></div>' +
     '<label class="campo" style="margin-top:10px">Argomento<input type="text" id="ed-arg" value="' + esc(v.argomento) + '" placeholder="es. Equazioni di secondo grado"></label>' +
-    (nuova ? '<label class="campo" style="margin-top:10px">Tipo di prova<select id="ed-prova">' + opzioni([['scritta', 'Scritta'], ['orale', 'Orale']], 'scritta') + '</select></label>'
+    (nuova ? '<label class="campo" style="margin-top:10px">Tipo di prova<select id="ed-prova">' + opzioni([['scritta', 'Scritta'], ['orale', 'Orale (interrogazioni)']], orale ? 'orale' : 'scritta') + '</select></label>'
       : '<p class="piccolo muted">Prova ' + (orale ? 'orale' : 'scritta') + ' (non si può cambiare dopo la creazione).</p>') +
     '<p class="piccolo muted" id="ed-nota-orale"' + (orale ? '' : ' hidden') + '>Prova orale: niente esercizi. Per ogni studente interrogato scegli un descrittore per ogni indicatore della griglia dell\'orale (Impostazioni).</p>' +
+    '<div id="ed-orale-st"' + (orale ? '' : ' hidden') + '>' + htmlSceltaStudentiOrale(v, nuova ? null : ver) + '</div>' +
     '<div id="ed-scritta"' + (orale ? ' hidden' : '') + '>' +
     '<h3>Numero di esercizi per tipo</h3>' +
     db.tipi.map(t => htmlStepper(t, nEsercizi(v, t.id))).join('') +
@@ -2320,6 +2368,10 @@ function apriEditorVerifica(ver) {
     if (step) { cambiaStepper(velo, step.dataset.t, parseInt(step.dataset.step, 10)); return; }
     const b = e.target.closest('[data-az]');
     if (!b) return;
+    if (b.dataset.az === 'int-tutti' || b.dataset.az === 'int-nessuno') {
+      velo.querySelectorAll('input[data-int]:not(:disabled)').forEach(c => { c.checked = b.dataset.az === 'int-tutti'; });
+      return;
+    }
     if (b.dataset.az === 'annulla') chiudi();
     if (b.dataset.az === 'salva' && salvaEditorVerifica(velo, ver)) chiudi();
     if (b.dataset.az === 'elimina' && eliminaVerifica(ver)) chiudi();
@@ -2331,6 +2383,10 @@ function apriEditorVerifica(ver) {
       const o = e.target.value === 'orale';
       velo.querySelector('#ed-scritta').hidden = o;
       velo.querySelector('#ed-nota-orale').hidden = !o;
+      velo.querySelector('#ed-orale-st').hidden = !o;
+    }
+    if (e.target.id === 'ed-classe') {
+      velo.querySelector('#ed-orale-st').innerHTML = htmlSceltaStudentiOrale({ classe: e.target.value }, ver || null);
     }
   });
 }
@@ -2385,6 +2441,10 @@ function salvaEditorVerifica(velo, ver) {
   }
   const dati = { classe: velo.querySelector('#ed-classe').value, data: velo.querySelector('#ed-data').value || oggiIso(),
     argomento: pulisci(velo.querySelector('#ed-arg').value), esercizi };
+  if (orale) {
+    dati.interrogandi = Array.from(velo.querySelectorAll('input[data-int]:checked')).map(c => c.dataset.int);
+    if (!dati.interrogandi.length) { toast('Scegli almeno uno studente da interrogare'); return false; }
+  }
   if (!orale) {
     const dt = {};
     velo.querySelectorAll('input[data-dt]').forEach(inp => { if (inp.value && inp.value !== dati.data) dt[inp.dataset.dt] = inp.value; });
@@ -3119,7 +3179,7 @@ function apriPartecipanti() {
   });
 }
 
-/* ---------- 5.2 bis Correzione di una prova orale (1.17.0) ----------
+/* ---------- 5.2 bis Correzione di una prova orale (1.18.0) ----------
    Elenco degli studenti della classe: toccando un nome si apre il pannello dell'interrogazione (un solo studente aperto).
    Per ogni indicatore si tocca un punteggio; sotto compare il descrittore corrispondente. Voto, altri voti e media in tempo reale. */
 function renderCorrezioneOrale(el, ver) {
@@ -3128,7 +3188,7 @@ function renderCorrezioneOrale(el, ver) {
     '<button class="btn piccolo" data-az="vai-impostazioni">Carica griglia</button></div>';
   el.innerHTML = htmlSceltaVerifica(ver) + avviso +
     '<div class="strumenti"><select data-imp="ordine" aria-label="Ordina">' + opzioni([['cognome', 'Ordina: Cognome'], ['prec', 'Ordina: Media più bassa']], db.ui.ordine === 'prec' ? 'prec' : 'cognome') +
-    '</select><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
+    '</select><button class="btn piccolo" data-az="orale-modifica">＋ Studenti</button><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
     '>Nascondi già interrogati</label><span class="spazio"></span>' +
     '<div class="avanzamento"><span id="av-testo"></span><div class="barra"><i id="av-barra"></i></div></div></div>' +
     '<div id="elenco-orale">' + htmlElencoOrale(ver) + '</div>';
@@ -3139,14 +3199,14 @@ function renderCorrezioneOrale(el, ver) {
 
 function htmlElencoOrale(ver) {
   const altre = altreVerifiche(db, ver);
-  let studenti = studentiDiClasse(db, ver.classe)
+  let studenti = interrogandiDi(db, ver)
     .filter(st => !stato.oraleSolo || st.id === stato.oraleSel || !statoStudente(db, ver, st).completo);
   if (db.ui.ordine === 'prec') {
     const m = new Map(studenti.map(st => [st.id, mediaAltre(db, ver, st, altre)]));
     studenti = studenti.slice().sort((a, b) => confrontaMedia(m.get(a.id), m.get(b.id), 1) || confrontaStudenti(a, b));
   }
   return studenti.length ? studenti.map(st => htmlStudenteOrale(ver, st, altre)).join('')
-    : '<div class="vuoto">' + (stato.oraleSolo ? 'Tutti gli studenti sono stati interrogati.' : 'Nessuno studente nella classe.') + '</div>';
+    : '<div class="vuoto">' + (stato.oraleSolo ? 'Tutti gli studenti sono stati interrogati.' : 'Nessuno studente scelto: usa «＋ Studenti» per sceglierli.') + '</div>';
 }
 
 function aggiornaElencoOrale() {
@@ -3252,6 +3312,7 @@ function gestisciClickOrale(e) {
       break;
     }
     case 'orale-azzera': azzeraStudenteOrale(stId); break;
+    case 'orale-modifica': apriEditorVerifica(verificaCorrente()); break;
     case 'vai-impostazioni': vaiA('impostazioni'); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
   }
