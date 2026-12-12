@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1583,6 +1583,51 @@ test('sedute orali: backup conserva l\'elenco e scarta valori ostili', () => {
   deepEq(JSON.parse(JSON.stringify(copia.verifiche.find(v => v.id === 'vo').interrogandi)), ['a', 'b']);
   const senza = dbOrale();
   assert.strictEqual(L.migraDb(JSON.parse(JSON.stringify(senza.db))).verifiche.find(v => v.id === 'vo').interrogandi, undefined);
+});
+
+test('impronta: ignora vista, filtri, righe vuote e date di servizio', () => {
+  const { db, ver } = dbProva();
+  const a = L.impronta(db);
+  db.ui.tab = 'esporta'; db.ultimoBackup = new Date().toISOString(); db.ultimaModifica = db.ultimoBackup;
+  ver.filtro = { tipi: ['t_dsa'], studenti: [], esercizi: [], soloDaCorreggere: true };
+  L.rigaDi(db, ver, db.studenti[0]);
+  assert.strictEqual(L.impronta(db), a);
+  L.rigaDi(db, ver, db.studenti[0]).punti[1] = 7;
+  assert.notStrictEqual(L.impronta(db), a);
+  L.rigaDi(db, ver, db.studenti[0]).punti[1] = null;
+  assert.strictEqual(L.impronta(db), a, 'punteggio tolto = dati di prima');
+  assert.strictEqual(L.impronta(L.migraDb(JSON.parse(JSON.stringify(db)))), a);
+});
+
+test('conferma di ripristino: avvisi su file vecchio e dati non inviati', () => {
+  const locale = dbProva().db;
+  const file = L.migraDb(JSON.parse(JSON.stringify(locale)));
+  file.ultimoBackup = '2026-12-10T10:00:00.000Z';
+  assert.ok(/stessi dati/.test(L.testoConfermaRipristino(locale, file)));
+  L.rigaDi(locale, locale.verifiche[0], locale.studenti[0]).punti[0] = 8;
+  locale.ultimaModifica = '2026-12-11T10:00:00.000Z';
+  let t = L.testoConfermaRipristino(locale, file);
+  assert.ok(/PIÙ VECCHIO/.test(t) && /li perderai/.test(t), t);
+  locale.scambio = L.impronta(locale);
+  file.ultimoBackup = '2026-12-12T10:00:00.000Z';
+  t = L.testoConfermaRipristino(locale, file);
+  assert.ok(!/⚠️/.test(t), t);
+  t = L.testoConfermaRipristino(L.nuovoDb(), file);
+  assert.ok(!/⚠️/.test(t), 'dispositivo vuoto: nessun avviso');
+});
+
+test('conferma di ripristino: avvisa anche se qui ci sono solo intestazione o impostazioni', () => {
+  const file = dbProva().db;
+  file.ultimoBackup = '2026-12-12T10:00:00.000Z';
+  const locale = L.nuovoDb();
+  locale.cartellina = L.normalizzaCartellina({ immagine: JPEG_PROVA, dirigente: 'Dir Finto' });
+  assert.ok(/li perderai/.test(L.testoConfermaRipristino(locale, file)), 'intestazione caricata qui e mai inviata');
+  locale.cartellina = L.nuovaCartellina();
+  locale.tipi.push({ id: 't_x', nome: 'Orale breve' });
+  assert.ok(/li perderai/.test(L.testoConfermaRipristino(locale, file)), 'tipo aggiunto qui');
+  const vuoto = L.nuovoDb();
+  vuoto.ui.tab = 'impostazioni';
+  assert.ok(!/⚠️/.test(L.testoConfermaRipristino(vuoto, file)), 'app appena installata: nessun avviso');
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

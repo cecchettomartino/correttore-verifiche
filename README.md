@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.18.0**
+Versione corrente: **1.19.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -99,6 +99,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.19.0** — 12/12/2026 — **Passaggio tra dispositivi.** In Impostazioni → Backup il pulsante «📲 Invia all'altro dispositivo» apre la condivisione di Android (es. Quick Share) con il backup in un file `.txt`; sull'altro dispositivo si usa «Ripristina da file» (che ora accetta anche i `.txt`). La conferma di ripristino mostra la data del file e dell'ultima modifica e avvisa se il file è più vecchio o se ci sono dati non ancora salvati né inviati. Il ripristino **sostituisce** i dati, non li unisce. Il file contiene i dati in chiaro: meglio Quick Share (diretto, senza cloud) e cancellarlo dai Download dopo il ripristino. Aggiornare l'app su entrambi i dispositivi.
 - **1.18.0** — 12/12/2026 — **Sedute di interrogazioni.** Pulsante «＋ Interrogazioni» in Verifiche: scegli classe, data, argomento e **gli studenti da interrogare** (accanto a ognuno: quante volte è già stato interrogato e l'ultima data; «Tutti»/«Nessuno»). In Correzione compaiono solo gli studenti scelti, con «＋ Studenti» per aggiungerne. Lo stesso studente può stare in più sedute e ogni interrogazione conta come una prova nella media. Le sedute create con la 1.15–1.17 restano valide (senza elenco = tutta la classe). Nessuna migrazione.
 - **1.17.0** — 12/12/2026 — **Date diverse per tipo di verifica.** Nella modifica di una verifica scritta, per ogni tipo (es. recupero) si può indicare un'altra data; vuoto = data della verifica. Le esportazioni (formato lungo e largo) e le schede delle griglie usano la data del tipo di ciascuno studente; la data per tipo si vede nella voce della verifica. Nessuna migrazione.
 - **1.16.0** — 12/12/2026 — **Iniziare dai più in difficoltà.** Nel Riepilogo, per le classi con più verifiche, nuova colonna *Prec.* (media delle altre verifiche, senza quella in correzione) ordinabile insieme a *Media* e *Voto*: chi non ha il valore resta sempre in fondo. Pulsante «▶ Correggi partendo dai più in difficoltà»: apre la Correzione con gli studenti dalla media più bassa in cima. Nuovo ordinamento «Media più bassa» anche in Correzione (scritto e orale). Nessuna migrazione.

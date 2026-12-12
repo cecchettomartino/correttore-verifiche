@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.18.0
+  Correttore Verifiche — versione 1.19.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -284,7 +284,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.18.0';
+const VERSIONE = '1.19.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -328,6 +328,8 @@ function nuovoDb() {
     tipoDefaultDsa: 't_dsa',
     verifiche: [],
     ultimoBackup: null,
+    ultimaModifica: null,   // ultima modifica ai dati su un dispositivo (1.19.0)
+    scambio: null,          // impronta dei dati all'ultimo backup, invio o ripristino (1.19.0)
     stampa: nuovaStampa(),
     griglia: [],
     cartellina: nuovaCartellina(),
@@ -354,6 +356,8 @@ function migraDb(obj) {
   db.tipoDefaultDsa = obj.tipoDefaultDsa;
   db.ultimoBackup = dataValida(obj.ultimoBackup) ? obj.ultimoBackup : null;
   db.ui = normalizzaUi(obj.ui);
+  db.ultimaModifica = dataValida(obj.ultimaModifica) ? obj.ultimaModifica : null;
+  db.scambio = typeof obj.scambio === 'string' && obj.scambio.length <= 40 ? obj.scambio : null;
   db.stampa = normalizzaStampa(obj.stampa);
   db.griglia = normalizzaGriglia(obj.griglia);
   db.cartellina = normalizzaCartellina(obj.cartellina);
@@ -2051,6 +2055,58 @@ function testoBackup(db, quando) {
 
 function nomeBackup() { return 'correttore_backup_' + oggiIso() + '.json'; }
 
+/* Impronta dei soli dati (1.19.0): ignora ciò che cambia guardando l'app (scheda aperta, filtri, righe vuote
+   create mostrando la Correzione) e le date di servizio. Serve a sapere se due copie hanno gli stessi dati. */
+function impronta(db) {
+  const d = migraDb(JSON.parse(JSON.stringify(db)));
+  delete d.ui; delete d.ultimoBackup; delete d.ultimaModifica; delete d.scambio;
+  d.verifiche.forEach(v => {
+    delete v.filtro;
+    Object.keys(v.righe).forEach(id => {
+      const r = v.righe[id], st = d.studenti.find(s => s.id === id);
+      r.punti = r.punti.slice();
+      while (r.punti.length && r.punti[r.punti.length - 1] == null) r.punti.pop();
+      if (!r.punti.length && !r.assente && !r.chip && !r.orale && (!st || r.tipo === tipoPredefinito(d, st))) delete v.righe[id];
+    });
+  });
+  const ordina = x => Array.isArray(x) ? x.map(ordina)
+    : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = ordina(x[k]); return o; }, {}) : x;
+  const testo = JSON.stringify(ordina(d));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < testo.length; i++) h = Math.imul(h ^ testo.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16) + '-' + testo.length;
+}
+
+/* Dati da proteggere: tutto ciò che differisce da un'app appena installata (anche intestazione, tipi, impostazioni). */
+function dbConDati(db) {
+  return impronta(db) !== impronta(nuovoDb());
+}
+
+function dataOra(iso) {
+  return iso ? new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'sconosciuta';
+}
+
+/* Testo della conferma di ripristino, con gli avvisi su ciò che si rischia di perdere (1.19.0). */
+function testoConfermaRipristino(locale, nuovo) {
+  const righe = ['File salvato il: ' + dataOra(nuovo.ultimoBackup) + ' (' + nuovo.studenti.length + ' studenti, ' + nuovo.verifiche.length + ' verifiche).'];
+  if (locale.ultimaModifica) righe.push('Ultima modifica su questo dispositivo: ' + dataOra(locale.ultimaModifica) + '.');
+  const qui = impronta(locale);
+  if (qui === impronta(nuovo)) {
+    righe.push('', 'Il file contiene gli stessi dati di questo dispositivo.');
+  } else if (dbConDati(locale)) {
+    const avvisi = [];
+    if (locale.ultimaModifica && (!nuovo.ultimoBackup || new Date(nuovo.ultimoBackup) < new Date(locale.ultimaModifica))) {
+      avvisi.push('⚠️ ATTENZIONE: il file è PIÙ VECCHIO dell\'ultima modifica fatta qui.');
+    }
+    if (locale.scambio !== qui) {
+      avvisi.push('⚠️ Qui ci sono dati che non risultano salvati né inviati: li perderai.');
+    }
+    if (avvisi.length) righe.push('', ...avvisi);
+  }
+  righe.push('', 'Sostituire TUTTI i dati attuali con quelli del file?');
+  return righe.join('\n');
+}
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -2104,7 +2160,16 @@ function conservaDatiIlleggibili() {
   }
 }
 
+let improntaNota = null;   // impronta dei dati all'ultimo salvataggio
+
+function improntaSicura(d) {
+  try { return impronta(d); } catch (e) { console.warn(e); return null; }
+}
+
 function salva() {
+  const imp = improntaSicura(db);
+  if (improntaNota !== null && imp !== improntaNota) db.ultimaModifica = new Date().toISOString();
+  improntaNota = imp;
   try {
     localStorage.setItem(CHIAVE_DB, JSON.stringify(db));
     return true;
@@ -3950,10 +4015,12 @@ function htmlCardBackup() {
     : stato.persistente === false ? '⚠️ non concessa: fai backup regolari' : 'non disponibile';
   return '<div class="card"><h2>Backup</h2>' +
     '<p class="piccolo muted">Il backup salva tutti i dati e le impostazioni in un unico file .json: <b>Salva backup in…</b> fa scegliere cartella e nome (se il tuo Chrome lo permette), <b>Scarica backup</b> lo mette in Download. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
-    '<div class="riga-flex">' + (window.showSaveFilePicker ? '<button class="btn primario" data-az="backup-in">📁 Salva backup in…</button>' : '') +
+    '<p class="piccolo muted">Per passare i dati a un altro dispositivo: <b>Invia</b> (es. Quick Share), poi là <b>Ripristina da file</b>. Al ritorno fai lo stesso al contrario.</p>' +
+    '<div class="riga-flex">' + (puoInviareBackup() ? '<button class="btn" data-az="invia-backup">📲 Invia all\'altro dispositivo</button>' : '') +
+    (window.showSaveFilePicker ? '<button class="btn primario" data-az="backup-in">📁 Salva backup in…</button>' : '') +
     '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' +
     '<button class="btn" data-az="ripristina">📂 Ripristina da file</button>' +
-    '<input type="file" id="file-ripristino" accept=".json,application/json" hidden></div>' +
+    '<input type="file" id="file-ripristino" accept=".json,.txt,application/json,text/plain" hidden></div>' +
     '<p class="piccolo muted">Archiviazione persistente: ' + pers + '</p></div>';
 }
 
@@ -3983,6 +4050,7 @@ function gestisciClickImpostazioni(e) {
     case 'aggiungi-tipo': aggiungiTipo(); break;
     case 'elimina-tipo': eliminaTipo(tipo.dataset.tipo); break;
     case 'backup': scaricaBackup(); break;
+    case 'invia-backup': inviaBackup(); break;
     case 'backup-in': salvaBackupIn(); break;
     case 'ripristina': chiediFileRipristino(); break;
     case 'cancella-tutto': cancellaTutto(); break;
@@ -4109,11 +4177,14 @@ async function salvaBackupIn() {
   try {
     const file = await window.showSaveFilePicker({ suggestedName: nomeBackup(),
       types: [{ description: 'Backup del Correttore', accept: { 'application/json': ['.json'] } }] });
-    const quando = new Date().toISOString();
+    /* Testo e impronta presi insieme: un tocco durante la scrittura non deve risultare già salvato. */
+    const quando = new Date().toISOString(), testo = testoBackup(db, quando), imp = impronta(db), dati = db;
     scrittura = await file.createWritable();
-    await scrittura.write(testoBackup(db, quando));
+    await scrittura.write(testo);
     await scrittura.close();
+    if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
     db.ultimoBackup = quando;
+    db.scambio = imp;
     salva();
     render();
     toast('Backup salvato: ' + file.name);
@@ -4127,6 +4198,7 @@ async function salvaBackupIn() {
 
 function scaricaBackup() {
   db.ultimoBackup = new Date().toISOString();
+  db.scambio = impronta(db);
   salva();
   const blob = new Blob([testoBackup(db, db.ultimoBackup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -4141,6 +4213,32 @@ function scaricaBackup() {
   render();
 }
 
+/* Invio diretto all'altro dispositivo (Quick Share ecc.). Chrome non lascia condividere i .json: il file è un .txt
+   con lo stesso contenuto del backup. */
+function puoInviareBackup() {
+  try {
+    return !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] });
+  } catch (e) {
+    return false;
+  }
+}
+
+function inviaBackup() {
+  const quando = new Date().toISOString(), imp = impronta(db), dati = db;
+  const nome = nomeBackup().replace(/\.json$/, '_' + new Date().toTimeString().slice(0, 5).replace(':', '') + '.txt');
+  const file = new File([testoBackup(db, quando)], nome, { type: 'text/plain' });
+  navigator.share({ files: [file], title: nome }).then(() => {
+    if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
+    db.ultimoBackup = quando;
+    db.scambio = imp;
+    salva();
+    render();
+    toast('Backup condiviso: controlla che sia arrivato');
+  }).catch(e => {
+    if (e.name !== 'AbortError') toast('Invio non riuscito: usa Scarica backup');
+  });
+}
+
 function chiediFileRipristino() {
   const inp = $('#file-ripristino');
   inp.value = '';
@@ -4153,13 +4251,15 @@ function leggiFileRipristino(file) {
   lettore.onload = () => {
     try {
       const nuovo = migraDb(JSON.parse(lettore.result));
-      if (!confirm('Sostituire TUTTI i dati attuali con quelli del backup (' + nuovo.studenti.length + ' studenti, ' + nuovo.verifiche.length + ' verifiche)?')) return;
+      if (!confirm(testoConfermaRipristino(db, nuovo))) return;
       const vecchio = db;
       db = nuovo;
       stato.vista = null;
       stato.annulla = [];
       stato.ripeti = [];
       try { render(); } catch (err) { db = vecchio; stato.vista = null; render(); throw err; }
+      nuovo.scambio = improntaNota = improntaSicura(nuovo);
+      nuovo.ultimaModifica = nuovo.ultimaModifica || nuovo.ultimoBackup;
       salva();
       toast('Dati ripristinati');
     } catch (e) {
@@ -4174,6 +4274,7 @@ function cancellaTutto() {
   if (!confirm('Confermi? L\'operazione non si può annullare.')) return;
   db = nuovoDb();
   db.ui.tab = 'impostazioni';
+  improntaNota = improntaSicura(db);
   stato.vista = null;
   stato.annulla = [];
   stato.ripeti = [];
@@ -4192,6 +4293,7 @@ function registraServiceWorker() {
 
 function avvia() {
   db = caricaDb();
+  improntaNota = improntaSicura(db);
   chiediArchiviazionePersistente();
   document.getElementById('schede').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');

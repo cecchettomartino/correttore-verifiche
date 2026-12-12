@@ -467,6 +467,36 @@ def main():
         verifica('provv' in riga.locator('.voto-riga .m').get_attribute('class'), 'media grigia dopo aver tolto un punteggio')
         pg.select_option('select[data-imp=gruppo]', 'studente')
 
+        # 1.19.0 — Invia all'altro dispositivo (condivisione simulata) e avvisi al ripristino
+        pg.evaluate("() => { navigator.canShare = () => true; navigator.share = d => { window.__inviato = d.files[0]; return Promise.resolve(); }; }")
+        pg.click('nav [data-tab=correzione]'); pg.click('nav [data-tab=impostazioni]')
+        pg.click('[data-az=invia-backup]')
+        pg.wait_for_timeout(300)
+        inviato = pg.evaluate("window.__inviato.text()")
+        verifica(pg.evaluate("window.__inviato.name").endswith('.txt') and len(json.loads(inviato)['studenti']) > 0, 'backup inviato come .txt')
+        ft = os.path.join(tempfile.mkdtemp(), 'inviato.txt')
+        with open(ft, 'w') as fh: fh.write(inviato)
+        pg.evaluate("() => { window.__confirm = window.confirm; window.confirm = m => { window.__msg = m; return false; }; }")
+        with pg.expect_file_chooser() as fc:
+            pg.click('[data-az=ripristina]')
+        fc.value.set_files(ft)
+        pg.wait_for_timeout(300)
+        verifica('stessi dati' in pg.evaluate('window.__msg'), 'stesso file: stessi dati')
+        pg.evaluate("() => { window.confirm = window.__confirm; }")
+        # Salva backup in…: un tocco durante la scrittura del file non deve risultare già salvato
+        esito = pg.evaluate("""async () => {
+          const vero = window.showSaveFilePicker;
+          window.showSaveFilePicker = async () => ({ name: 'b.json', createWritable: async () => ({
+            write: async () => { await new Promise(r => setTimeout(r, 50)); db.studenti[0].cognome += ' (toccato)'; },
+            close: async () => {}, abort: async () => {} }) });
+          await salvaBackupIn();
+          window.showSaveFilePicker = vero;
+          const r = db.scambio !== impronta(db);
+          db.studenti[0].cognome = db.studenti[0].cognome.replace(' (toccato)', ''); salva(); render();
+          return r;
+        }""")
+        verifica(esito, 'modifica durante Salva backup in…: risulta non salvata')
+
         # Ripristino da file ostile: rifiutato, nessuno script eseguito, dati intatti
         pg.click('nav [data-tab=impostazioni]')
         n_prima = pg.locator('.elenco-st[data-st]').count()
