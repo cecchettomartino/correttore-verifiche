@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.15.0**
+Versione corrente: **1.16.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -99,6 +99,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.16.0** — 12/12/2026 — **Iniziare dai più in difficoltà.** Nel Riepilogo, per le classi con più verifiche, nuova colonna *Prec.* (media delle altre verifiche, senza quella in correzione) ordinabile insieme a *Media* e *Voto*: chi non ha il valore resta sempre in fondo. Pulsante «▶ Correggi partendo dai più in difficoltà»: apre la Correzione con gli studenti dalla media più bassa in cima. Nuovo ordinamento «Media più bassa» anche in Correzione (scritto e orale). Nessuna migrazione.
 - **1.15.0** — 12/12/2026 — **Prova orale e sezioni comprimibili.** Nuovo tipo di verifica *Orale* (scelto in *Nuova verifica*): per ogni studente si tocca un punteggio per indicatore, si legge il descrittore, il voto è la somma (provvisorio finché manca un indicatore; il rifiuto vale i punti previsti dalla griglia). Voto, altri voti e media si vedono subito; l'orale entra nella media semplice insieme agli scritti. Griglia dell'orale da incollare in Impostazioni (non è nel codice). Grafica: Verifiche raggruppate per classe; in Correzione gruppi comprimibili (anche ⊟/⊞ tutti) e nuovo raggruppamento per tipologia di esercizio; Riepilogo con tutte le classi, ognuna comprimibile e con la scelta della verifica da vedere; Esporta e Impostazioni a sezioni comprimibili (lo stato aperto/chiuso resta salvato). Nessuna migrazione: i dati esistenti restano validi.
 - **1.14.1** — 11/12/2026 — Correzioni alle tipologie: nella finestra del chip, dopo aver scritto la tipologia, il tocco diretto su un chip o su *Chiudi* non va più perso (prima la finestra si ridisegnava sotto il dito); le tipologie non contengono più virgole (diventano spazi), così un chip creato per «limiti, derivate» resta collegato anche dopo aver modificato le sue tipologie in Impostazioni. Nessun cambiamento ai dati salvati.
 - **1.14.0** — 11/12/2026 — **Tipologie di esercizio e chip per tipologia**: ogni esercizio di una verifica può avere una tipologia (es. «derivate», «problema») e ogni chip può valere solo per alcune tipologie, così sotto un esercizio compaiono solo i chip che c'entrano. Righe di tipologia nell'editor della verifica, campo «Vale per» in Impostazioni, tipologia modificabile dalla finestra del chip, tipologia nella relazione sugli errori. I chip e le verifiche già salvati restano validi (nessuna tipologia = chip per tutte); le tipologie si usano solo con i chip accesi. Basta riaprire l'app due volte.

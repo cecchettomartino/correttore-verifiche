@@ -145,7 +145,28 @@ def main():
         verifica('Tipo' not in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'orale: niente colonna Tipo')
         pg.screenshot(path=f'{SHOT}/orale_03_riepilogo.png')
 
-        # 6. Esporta: voci comprimibili, orale senza griglie PDF
+        # 5b. Riepilogo: colonna Prec. (media delle altre verifiche) ordinabile e pulsante «Correggi partendo dai più in difficoltà»
+        pg.select_option('select[data-riep="3B"]', 'v1')
+        verifica(pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').count() == 1, 'colonna Prec. presente')
+        pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').click()
+        nomi = pg.locator('table.tab[data-classe="3B"] tbody tr td.nome').all_inner_texts()
+        verifica(nomi[0].startswith('Rossi') and nomi[1].startswith('Bianchi') and nomi[2].startswith('Verdi'), f'dalla media più bassa, senza media in fondo: {nomi}')
+        pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').click()
+        nomi = pg.locator('table.tab[data-classe="3B"] tbody tr td.nome').all_inner_texts()
+        verifica(nomi[0].startswith('Bianchi') and nomi[2].startswith('Verdi'), f'invertito: chi non ha media resta in fondo: {nomi}')
+        pg.locator('[data-az=correggi-difficolta]:visible').first.click()
+        verifica(db()['ui']['ordine'] == 'prec' and db()['ui']['verificaId'] == 'v1', 'impostato ordine per media più bassa')
+        gruppi = pg.locator('.gruppo-testa .nome, .gruppo-testa').all_inner_texts()
+        verifica('Rossi' in gruppi[0] and 'Bianchi' in gruppi[1], f'Correzione parte dal più in difficoltà: {gruppi}')
+        pg.select_option('select[data-imp=verifica]', vo[0]['id'])
+        pg.select_option('select[data-imp=ordine]', 'prec')
+        verifica(pg.locator('.orale-st').count() == 3, 'ordine per media anche nell\'orale')
+
+        # 6. Esporta (torna alla verifica orale):
+        pg.click('nav [data-tab=riepilogo]')
+        pg.select_option('select[data-riep="3B"]', vo[0]['id'])
+        pg.locator('[data-az=correggi-difficolta]:visible').first.click()
+        # Esporta: voci comprimibili, orale senza griglie PDF
         pg.click('nav [data-tab=esporta]')
         verifica(pg.locator('#card-griglie').count() == 0, 'niente stampa griglie per l\'orale')
         verifica('Bianchi' in pg.input_value('#exp-largo'), 'esportazione largo orale')

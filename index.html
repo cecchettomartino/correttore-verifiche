@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.15.0
+  Correttore Verifiche — versione 1.16.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -217,7 +217,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .stepper input{width:64px;text-align:center}
 .stepper button{width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:20px}
 
-/* Sezioni comprimibili (1.15.0) */
+/* Sezioni comprimibili (1.16.0) */
 .card.sez{padding:4px 14px}
 .sez-testa{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:8px 0;min-height:46px;
   text-align:left;font-weight:600;font-size:18px;color:var(--ink)}
@@ -233,7 +233,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .riepilogo-ver{margin-bottom:8px}
 .riepilogo-ver select{width:100%;font-weight:600}
 
-/* Prova orale (1.15.0) */
+/* Prova orale (1.16.0) */
 .orale-st{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .orale-st.aperto{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .orale-testa{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;min-height:58px;text-align:left}
@@ -284,7 +284,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.15.0';
+const VERSIONE = '1.16.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -298,6 +298,7 @@ const GRUPPI = [
 ];
 const ORDINI = [
   ['cognome', 'Cognome'], ['esercizio', 'Esercizio'], ['punteggio', 'Punteggio'], ['tipo', 'Tipo'],
+  ['prec', 'Media più bassa (altre verifiche)'],
 ];
 /* A quale ordinamento corrisponde ogni raggruppamento (per invertire anche i gruppi) */
 const GRUPPO_ORDINE = { studente: 'cognome', esercizio: 'esercizio', tipo: 'tipo', punteggio: 'punteggio' };
@@ -446,7 +447,7 @@ function normalizzaUi(o) {
   if (ORDINI.some(g => g[0] === o.ordine)) ui.ordine = o.ordine;
   if (o.dir === -1) ui.dir = -1;
   if (typeof o.avanza === 'boolean') ui.avanza = o.avanza;
-  /* Sezioni aperte/chiuse (1.15.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
+  /* Sezioni aperte/chiuse (1.16.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
   if (eOggetto(o.sezioni)) Object.keys(o.sezioni).filter(k => /^[a-z]{2,5}:[A-Za-z0-9_:-]{1,60}$/.test(k) && typeof o.sezioni[k] === 'boolean')
     .slice(0, 200).forEach(k => { ui.sezioni[k] = o.sezioni[k]; });
   if (eOggetto(o.riepilogo)) Object.keys(o.riepilogo).filter(k => /^c_[A-Za-z0-9_]{1,40}$/.test(k) && idValido(o.riepilogo[k]))
@@ -813,7 +814,7 @@ function opzioniStampa(db) {
   return Object.assign({}, db.stampa, { noteChip: chipAttivi(db) && db.opzioni.noteChip === true });
 }
 
-/* ---------- Prova orale (1.15.0) ----------
+/* ---------- Prova orale (1.16.0) ----------
    Una verifica può essere orale (ver.prova = 'orale'): non ha esercizi. Per ogni studente interrogato il docente sceglie un
    descrittore per ogni indicatore della griglia dell'orale (db.grigliaOrale) e il voto è la somma dei punti scelti.
    Dati: riga.orale = { rifiuto: bool, p: [punti scelti per indicatore, null se non scelto] }.
@@ -1090,6 +1091,20 @@ function infoGruppo(db, row, gruppo, ver) {
 
 function indiceTipo(db, id) { const i = db.tipi.findIndex(t => t.id === id); return i < 0 ? 999 : i; }
 
+/* Media dei voti dello studente nelle ALTRE verifiche della classe (senza quella in correzione): serve a
+   iniziare da chi è più in difficoltà. null se non ce n'è nessuno (assenti e verifiche non iniziate non contano). */
+function mediaAltre(db, ver, st, altre) {
+  const voti = (altre || altreVerifiche(db, ver)).map(v => statoInAltra(db, v, st))
+    .filter(a => a && !a.riga.assente && a.votoParziale != null).map(a => a.votoParziale);
+  return voti.length ? voti.reduce((x, y) => x + y, 0) / voti.length : null;
+}
+
+/* Confronto per media crescente (dir 1) o decrescente (dir -1); chi non ha media va sempre in fondo. */
+function confrontaMedia(ma, mb, dir) {
+  if (ma == null || mb == null) return (ma == null) - (mb == null);
+  return dir * (ma - mb);
+}
+
 function confrontaPer(db, a, b, ordine) {
   switch (ordine) {
     case 'esercizio': return a.k - b.k;
@@ -1100,6 +1115,7 @@ function confrontaPer(db, a, b, ordine) {
 }
 
 function confrontaRighe(db, a, b, ordine, dir) {
+  if (ordine === 'prec') return confrontaMedia(a.mp, b.mp, dir) || confrontaStudenti(a.st, b.st) || a.k - b.k;
   return dir * confrontaPer(db, a, b, ordine)
     || confrontaStudenti(a.st, b.st) || a.k - b.k;
 }
@@ -1155,6 +1171,13 @@ function completiVisibili(db, ver) {
 /* Costruisce la vista: gruppi ordinati, ciascuno con le chiavi delle righe in ordine. */
 function costruisciVista(db, ver, gruppo, ordine, dir) {
   const righe = righeCorrezione(db, ver).filter(r => rigaVisibile(ver, r));
+  if (ordine === 'prec') {
+    const altre = altreVerifiche(db, ver), cache = new Map();
+    righe.forEach(r => {
+      if (!cache.has(r.st.id)) cache.set(r.st.id, mediaAltre(db, ver, r.st, altre));
+      r.mp = cache.get(r.st.id);
+    });
+  }
   const mappa = new Map();
   righe.forEach(row => {
     const g = infoGruppo(db, row, gruppo, ver);
@@ -1166,6 +1189,8 @@ function costruisciVista(db, ver, gruppo, ordine, dir) {
   if (gruppo === 'tipologia') {
     /* per nome, con «Senza tipologia» in fondo */
     gruppi.sort((x, y) => (x.g.id === 'z:-') - (y.g.id === 'z:-') || COLL.compare(x.g.label, y.g.label));
+  } else if (ordine === 'prec' && gruppo === 'studente') {
+    gruppi.sort((x, y) => confrontaMedia(x.righe[0].mp, y.righe[0].mp, dir) || confrontaStudenti(x.righe[0].st, y.righe[0].st));
   } else {
     gruppi.sort((x, y) => dirGruppi * confrontaPer(db, x.righe[0], y.righe[0], GRUPPO_ORDINE[gruppo] || 'cognome'));
   }
@@ -2086,7 +2111,7 @@ function opzioni(lista, selezionato) {
   return lista.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === selezionato ? ' selected' : '') + '>' + esc(t) + '</option>').join('');
 }
 
-/* ---------- Sezioni comprimibili (1.15.0) ----------
+/* ---------- Sezioni comprimibili (1.16.0) ----------
    Ogni sezione ha una chiave (es. "ver:3B", "exp:largo"); aperta/chiusa si ricorda in db.ui.sezioni.
    `titolo` e `info` sono HTML già escapato da chi chiama. */
 function chiaveSezione(s) { return String(s).replace(/[^A-Za-z0-9]/g, '_').slice(0, 40); }
@@ -3062,7 +3087,7 @@ function apriPartecipanti() {
   });
 }
 
-/* ---------- 5.2 bis Correzione di una prova orale (1.15.0) ----------
+/* ---------- 5.2 bis Correzione di una prova orale (1.16.0) ----------
    Elenco degli studenti della classe: toccando un nome si apre il pannello dell'interrogazione (un solo studente aperto).
    Per ogni indicatore si tocca un punteggio; sotto compare il descrittore corrispondente. Voto, altri voti e media in tempo reale. */
 function renderCorrezioneOrale(el, ver) {
@@ -3070,7 +3095,8 @@ function renderCorrezioneOrale(el, ver) {
   const avviso = grigliaOraleOk(db) ? '' : '<div class="avviso riga-flex"><span class="spazio">Prima carica la griglia dell\'orale nelle Impostazioni.</span>' +
     '<button class="btn piccolo" data-az="vai-impostazioni">Carica griglia</button></div>';
   el.innerHTML = htmlSceltaVerifica(ver) + avviso +
-    '<div class="strumenti"><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
+    '<div class="strumenti"><select data-imp="ordine" aria-label="Ordina">' + opzioni([['cognome', 'Ordina: Cognome'], ['prec', 'Ordina: Media più bassa']], db.ui.ordine === 'prec' ? 'prec' : 'cognome') +
+    '</select><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
     '>Nascondi già interrogati</label><span class="spazio"></span>' +
     '<div class="avanzamento"><span id="av-testo"></span><div class="barra"><i id="av-barra"></i></div></div></div>' +
     '<div id="elenco-orale">' + htmlElencoOrale(ver) + '</div>';
@@ -3081,8 +3107,12 @@ function renderCorrezioneOrale(el, ver) {
 
 function htmlElencoOrale(ver) {
   const altre = altreVerifiche(db, ver);
-  const studenti = studentiDiClasse(db, ver.classe)
+  let studenti = studentiDiClasse(db, ver.classe)
     .filter(st => !stato.oraleSolo || st.id === stato.oraleSel || !statoStudente(db, ver, st).completo);
+  if (db.ui.ordine === 'prec') {
+    const m = new Map(studenti.map(st => [st.id, mediaAltre(db, ver, st, altre)]));
+    studenti = studenti.slice().sort((a, b) => confrontaMedia(m.get(a.id), m.get(b.id), 1) || confrontaStudenti(a, b));
+  }
   return studenti.length ? studenti.map(st => htmlStudenteOrale(ver, st, altre)).join('')
     : '<div class="vuoto">' + (stato.oraleSolo ? 'Tutti gli studenti sono stati interrogati.' : 'Nessuno studente nella classe.') + '</div>';
 }
@@ -3203,6 +3233,12 @@ function gestisciChangeOrale(e) {
     aggiornaElencoOrale();
     return;
   }
+  if (e.target.dataset.imp === 'ordine') {
+    db.ui.ordine = e.target.value === 'prec' ? 'prec' : 'cognome';
+    salva();
+    aggiornaElencoOrale();
+    return;
+  }
   if (e.target.hasAttribute('data-orale-rif')) {
     const ver = verificaCorrente(), box = e.target.closest('.orale-st');
     const st = box && trovaStudente(db, box.dataset.st);
@@ -3248,7 +3284,7 @@ function azzeraStudenteOrale(stId) {
 function righeRiepilogo(ver) {
   const altre = altreVerifiche(db, ver);
   return studentiDiClasse(db, ver.classe).map(st => ({ st, s: statoStudente(db, ver, st),
-    altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, altre) }));
+    altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, altre), mp: mediaAltre(db, ver, st, altre) }));
 }
 
 function valoreColonna(x, col) {
@@ -3257,6 +3293,7 @@ function valoreColonna(x, col) {
   if (col === 'tot') return x.s.totaleParziale == null ? -1 : x.s.totaleParziale;
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   if (col === 'media') return x.m.media == null ? -1 : x.m.media;
+  if (col === 'prec') return x.mp == null ? -1 : x.mp;
   if (col.startsWith('x')) {
     const a = x.altri[parseInt(col.slice(1), 10)];
     return !a || a.riga.assente || a.votoParziale == null ? -1 : a.votoParziale;
@@ -3265,12 +3302,30 @@ function valoreColonna(x, col) {
   return x.s.punti[k] == null ? -1 : x.s.punti[k];
 }
 
+/* Apre la Correzione della verifica con gli studenti dalla media più bassa (nelle altre verifiche) in cima. */
+function correggiDaiPiuInDifficolta(verId) {
+  const ver = trovaVerifica(db, verId);
+  if (!ver) return;
+  db.ui.verificaId = ver.id;
+  db.ui.gruppo = eOrale(ver) ? db.ui.gruppo : 'studente';
+  db.ui.ordine = 'prec';
+  db.ui.dir = 1;
+  stato.vista = null; stato.focusKey = null; stato.oraleSel = null; stato.annulla = []; stato.ripeti = [];
+  salva();
+  vaiA('correzione');
+}
+
 function ordRiep(classe) { return stato.riepOrd.get(classe) || { col: 'nome', dir: 1 }; }
 
 function ordinaRiepilogo(righe, ord) {
   const { col, dir } = ord;
   return righe.sort((a, b) => {
     if (a.s.riga.assente !== b.s.riga.assente) return a.s.riga.assente ? 1 : -1;
+    if (col === 'media' || col === 'prec' || col === 'voto' || /^x\d+$/.test(col)) {
+      /* colonne di voti: chi non ha il valore resta in fondo, in qualunque direzione */
+      const va = valoreColonna(a, col), vb = valoreColonna(b, col);
+      return confrontaMedia(va < 0 ? null : va, vb < 0 ? null : vb, dir) || confrontaStudenti(a.st, b.st);
+    }
     const c = col === 'nome' ? confrontaStudenti(a.st, b.st) : valoreColonna(a, col) - valoreColonna(b, col);
     return dir * c || confrontaStudenti(a.st, b.st);
   });
@@ -3318,12 +3373,16 @@ function renderRiepilogo(el) {
     const lista = verifichePerClasse(c), ver = verificaRiepilogo(c);
     const corpo = !ver ? '<p class="muted piccolo">Nessuna verifica per questa classe.</p>' :
       '<label class="campo riepilogo-ver">Verifica<select data-riep="' + esc(c) + '" aria-label="Verifica da mostrare">' +
-      opzioni(lista.map(v => [v.id, nomeVerifica(v)]), ver.id) + '</select></label>' + htmlTabellaRiepilogo(ver, c);
+      opzioni(lista.map(v => [v.id, nomeVerifica(v)]), ver.id) + '</select></label>' +
+      (verifichePerClasse(c).length > 1 ? '<div class="riga-flex" style="margin:6px 0"><button class="btn primario" data-az="correggi-difficolta" data-ver="' + esc(ver.id) + '">▶ Correggi partendo dai più in difficoltà</button></div>' : '') +
+      htmlTabellaRiepilogo(ver, c);
     return htmlSezione('riep:' + chiaveSezione(c), esc(c), corpo,
       { aperta: !!corr && corr.classe === c, info: lista.length + (lista.length === 1 ? ' verifica' : ' verifiche') });
   }).join('');
   el.onclick = e => {
     if (e.target.closest('[data-az="vai-impostazioni"]')) { vaiA('impostazioni'); return; }
+    const bt = e.target.closest('[data-az="correggi-difficolta"]');
+    if (bt) { correggiDaiPiuInDifficolta(bt.dataset.ver); return; }
     const h = e.target.closest('th[data-col]');
     if (!h) return;
     const classe = h.closest('table').dataset.classe;
@@ -3359,7 +3418,8 @@ function htmlTabellaRiepilogo(ver, classe) {
     th += thOrd(ord, 'x' + i, esc(dataBreve(v.data)) + (eOrale(v) ? '<span class="sub">orale</span>' : v.argomento ? '<span class="sub">' + esc(v.argomento.slice(0, 10)) + '</span>' : ''),
       'altra', nomeVerifica(v));
   });
-  th += thOrd(ord, 'media', 'Media', 'media');
+  if (altre.length) th += thOrd(ord, 'prec', 'Prec.', 'prec', 'Media delle altre verifiche della classe, senza questa: tocca per ordinare e iniziare da chi è più in difficoltà');
+  th += thOrd(ord, 'media', 'Media', 'media', 'Media di tutte le verifiche, compresa questa');
   const corpo = righe.map(x => htmlRigaRiepilogo(x, m, ind)).join('');
   /* Piede: media di classe per ogni colonna di voto (solo studenti con voto definitivo per la verifica mostrata) */
   const completi = righe.filter(x => x.s.completo);
@@ -3372,6 +3432,7 @@ function htmlTabellaRiepilogo(ver, classe) {
     piede += cellaMedia(mediaDi(stati.map(a => a.votoParziale)), stati.some(a => !a.completo));
   });
   const medieStudenti = righe.map(x => x.m.media);
+  if (altre.length) piede += cellaMedia(mediaDi(righe.map(x => x.mp)), false, 'prec');
   piede += cellaMedia(mediaDi(medieStudenti), righe.some(x => x.m.provvisoria), 'media') + '</tr>';
   const spiega = oral
     ? 'Verifica orale: una colonna per indicatore (passa il dito sull\'intestazione per il nome intero). Gli indicatori non ancora scelti contano il loro minimo (in grigio); ' +
@@ -3396,9 +3457,11 @@ function htmlRigaRiepilogo(x, m, ind) {
   }).join('');
   const cm = x.m.media == null ? '<td class="media muted">·</td>'
     : '<td' + classeCellaVoto(x.m.media, x.m.provvisoria, 'media') + '><b>' + formatta2(x.m.media) + '</b><span class="sub">' + votoQuarti(x.m.media) + '</span></td>';
+  const cmp = !x.altri.length ? '' : x.mp == null ? '<td class="prec muted">·</td>'
+    : '<td' + classeCellaVoto(x.mp, false, 'prec') + '><b>' + formatta2(x.mp) + '</b></td>';
   if (s.riga.assente) {
     return '<tr class="assente">' + nome + (oral ? '<td colspan="' + (m + 3) + '"><span class="tag ass">assente</span></td>'
-      : '<td><span class="tag ass">assente</span></td>' + '<td></td>'.repeat(m + 3)) + celleAltre + cm + '</tr>';
+      : '<td><span class="tag ass">assente</span></td>' + '<td></td>'.repeat(m + 3)) + celleAltre + cmp + cm + '</tr>';
   }
   let celle = '';
   for (let k = 0; k < m; k++) {
@@ -3417,7 +3480,7 @@ function htmlRigaRiepilogo(x, m, ind) {
   const totale = s.totaleParziale == null ? '' : (oral ? formattaPunti(s.totaleParziale) : s.totaleParziale);
   return '<tr>' + nome + (oral ? '' : '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>') + celle +
     '<td' + provv + '>' + totale + '</td><td' + cv + '><b>' + formatta2(s.votoParziale) + '</b></td>' +
-    '<td' + cv + '>' + votoQuarti(s.votoParziale) + '</td>' + celleAltre + cm + '</tr>';
+    '<td' + cv + '>' + votoQuarti(s.votoParziale) + '</td>' + celleAltre + cmp + cm + '</tr>';
 }
 
 /* Attributo class per le celle del voto: colore della fascia + stile provvisorio. */
