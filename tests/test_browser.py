@@ -6,6 +6,8 @@ Richiede: playwright (Python) e Google Chrome in /usr/bin/google-chrome
 """
 import functools, http.server, json, os, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aiuti import con_apertura_automatica
 
 APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
 SHOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(APP, 'tests', 'screenshot'))
@@ -36,6 +38,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME)
         pg = b.new_page(viewport={'width': 800, 'height': 1280}, device_scale_factor=1, has_touch=True)
+        pg = con_apertura_automatica(pg)
         pg.on('pageerror', lambda e: errori.append(str(e)))
         pg.on('dialog', lambda d: d.accept())
         pg.goto(url)
@@ -126,7 +129,7 @@ def main():
 
         # Raggruppa per punteggio, poi landscape
         pg.select_option('select[data-imp=gruppo]', 'punteggio')
-        verifica(pg.locator('.gruppo-testa').first.inner_text().startswith('Da correggere'), 'gruppo da correggere')
+        verifica(pg.locator('.gruppo-testa').first.inner_text().lstrip('▾▸ \n').startswith('Da correggere'), 'gruppo da correggere')
         pg.set_viewport_size({'width': 1280, 'height': 800})
         pg.screenshot(path=f'{SHOT}/06_orizzontale_punteggio.png')
         pg.set_viewport_size({'width': 800, 'height': 1280})

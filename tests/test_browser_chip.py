@@ -6,6 +6,8 @@ Parte da dati di prova (nessun dato reale) con i chip SPENTI, li accende, li usa
 """
 import functools, http.server, json, os, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aiuti import con_apertura_automatica
 
 APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
 SHOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(APP, 'tests', 'screenshot'))
@@ -48,6 +50,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME)
         pg = b.new_page(viewport={'width': 800, 'height': 1280}, has_touch=True, accept_downloads=True)
+        pg = con_apertura_automatica(pg)
         pg.on('pageerror', lambda e: errori.append(str(e)))
         pg.on('dialog', lambda d: d.accept())
         pg.add_init_script('if(!localStorage.getItem("correttore.db")) localStorage.setItem("correttore.db", %s)' % json.dumps(json.dumps(dati())))
@@ -170,6 +173,7 @@ def main():
 
         # 10. Telefono (colonna stretta): nessuno scorrimento orizzontale
         tel = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
+        tel = con_apertura_automatica(tel)
         tel.add_init_script('localStorage.setItem("correttore.db", %s)' % json.dumps(json.dumps(pg.evaluate('JSON.parse(localStorage.getItem("correttore.db"))'))))
         tel.goto(url)
         tel.screenshot(path=f'{SHOT}/chip_05_telefono.png')

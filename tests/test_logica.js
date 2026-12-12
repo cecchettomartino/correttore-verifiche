@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1312,6 +1312,186 @@ test('tipologie: niente virgole nei nomi, così il chip resta collegato dopo una
   assert.strictEqual(L.chipPertinente(c, L.tipologiaEsercizio(ver, 0)), true);
   deepEq(L.normalizzaTipologieChip(['a,b']), ['a b']);
   deepEq(L.normalizzaTipologieVerifica({ 1: 'x,y' }), { 1: 'x y' });
+});
+
+/* ---------- Prova orale (1.15.0): SOLO testi finti, la griglia vera non sta mai nel repository ---------- */
+const GRIGLIA_FINTA = [
+  'RIFIUTO | 1 | Rifiuto finto',
+  '# ALFA | primo indicatore finto',
+  '4 | alfa quattro', '3,5 | alfa tre e mezzo', '2 | alfa due', '1 | alfa uno',
+  '# BETA | secondo indicatore finto',
+  '3 | beta tre', '2.5 | beta due e mezzo', '1 | beta uno', '0,5 | beta mezzo',
+  '# GAMMA | terzo indicatore finto',
+  '3 | gamma tre', '2 | gamma due', '0.5 | gamma mezzo',
+].join('\n');
+
+function dbOrale() {
+  const { db } = dbProva();
+  const g = L.parseGrigliaOrale(GRIGLIA_FINTA);
+  db.grigliaOrale = g.griglia;
+  const ver = { id: 'vo', classe: '3B', data: '2026-12-10', argomento: 'Orale finto', prova: 'orale', esercizi: {}, righe: {} };
+  db.verifiche.push(ver);
+  return { db, ver, g };
+}
+
+test('orale: parse della griglia finta (virgola e punto, rifiuto, ordine decrescente)', () => {
+  const r = L.parseGrigliaOrale(GRIGLIA_FINTA);
+  assert.strictEqual(r.errore, null);
+  assert.strictEqual(r.scartate.length, 0);
+  assert.strictEqual(r.griglia.indicatori.length, 3);
+  assert.strictEqual(r.griglia.rifiuto.punti, 1);
+  deepEq(Array.from(r.griglia.indicatori[0].voci.map(v => v.punti)), [4, 3.5, 2, 1]);
+  assert.strictEqual(r.griglia.indicatori[1].voci[3].punti, 0.5);
+});
+
+test('orale: testoGrigliaOrale e parse sono inversi', () => {
+  const g = L.parseGrigliaOrale(GRIGLIA_FINTA).griglia;
+  const g2 = L.parseGrigliaOrale(L.testoGrigliaOrale(g)).griglia;
+  deepEq(JSON.parse(JSON.stringify(g2)), JSON.parse(JSON.stringify(g)));
+});
+
+test('orale: testi con "|" (griglia incollata con tabulazioni) sopravvivono a testo → reimportazione', () => {
+  const g = L.normalizzaGrigliaOrale({ rifiuto: { punti: 1, testo: 'no | mai' }, indicatori: [
+    { nome: 'A|B', voci: [{ punti: 4, testo: 'uno | due' }, { punti: 2, testo: 'tre' }] },
+    { nome: 'C', descrizione: 'cosa | valuta', voci: [{ punti: 3, testo: 'quattro' }] }] });
+  assert.ok(g, 'griglia valida');
+  const g2 = L.parseGrigliaOrale(L.testoGrigliaOrale(g)).griglia;
+  deepEq(JSON.parse(JSON.stringify(g2)), JSON.parse(JSON.stringify(g)));
+  assert.strictEqual(g2.indicatori[0].nome, 'A|B');
+  assert.strictEqual(g2.indicatori[0].voci[0].testo, 'uno | due');
+});
+
+test('orale: griglia rifiutata se somma dei massimi > 10, senza descrittori, righe orfane', () => {
+  assert.ok(L.parseGrigliaOrale('# A\n6 | x\n# B\n5 | y').errore);
+  assert.ok(L.parseGrigliaOrale('# A\n# B\n5 | y').errore);
+  assert.ok(L.parseGrigliaOrale('').errore);
+  const r = L.parseGrigliaOrale('4 | orfana\n# A\n3 | x\nxx | y');
+  assert.strictEqual(r.scartate.length, 2);
+  assert.ok(L.parseGrigliaOrale('# A\n3 | x\n3 | ').scartate.length === 1);
+});
+
+test('orale: voto = somma, provvisorio con i minimi, completo con tutti gli indicatori', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  let s = L.statoStudenteOrale(db, ver, st);
+  assert.strictEqual(s.votoParziale, null);
+  assert.strictEqual(s.completo, false);
+  assert.ok(L.impostaPuntoOrale(db, ver, st, 0, 3.5));
+  s = L.statoStudenteOrale(db, ver, st);
+  assert.strictEqual(s.completo, false);
+  assert.strictEqual(s.votoParziale, 3.5 + 0.5 + 0.5);
+  assert.ok(L.impostaPuntoOrale(db, ver, st, 1, 2.5));
+  assert.ok(L.impostaPuntoOrale(db, ver, st, 2, 2));
+  s = L.statoStudenteOrale(db, ver, st);
+  assert.strictEqual(s.completo, true);
+  assert.strictEqual(s.voto, 8);
+  assert.strictEqual(L.statoStudente(db, ver, st).voto, 8, 'statoStudente delega all\'orale');
+});
+
+test('orale: punteggio non in griglia rifiutato, riclic non necessario: null toglie', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  assert.strictEqual(L.impostaPuntoOrale(db, ver, st, 0, 3.75), false);
+  assert.strictEqual(L.impostaPuntoOrale(db, ver, st, 9, 1), false);
+  assert.ok(L.impostaPuntoOrale(db, ver, st, 0, 4));
+  assert.ok(L.impostaPuntoOrale(db, ver, st, 0, null));
+  assert.strictEqual(L.rigaDi(db, ver, st).orale, undefined, 'riga pulita quando torna vuota');
+});
+
+test('orale: rifiuto vale i punti del rifiuto ed è completo', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[1];
+  assert.ok(L.impostaRifiutoOrale(db, ver, st, true));
+  const s = L.statoStudente(db, ver, st);
+  assert.strictEqual(s.voto, 1);
+  assert.strictEqual(s.completo, true);
+  assert.strictEqual(s.rifiuto, true);
+  L.impostaRifiutoOrale(db, ver, st, false);
+  assert.strictEqual(L.statoStudente(db, ver, st).votoParziale, null);
+});
+
+test('orale: niente rifiuto se la griglia non lo prevede; senza griglia nessun voto', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  db.grigliaOrale.rifiuto = null;
+  assert.strictEqual(L.impostaRifiutoOrale(db, ver, st, true), false);
+  db.grigliaOrale = null;
+  assert.strictEqual(L.impostaPuntoOrale(db, ver, st, 0, 4), false);
+  assert.strictEqual(L.statoStudente(db, ver, st).votoParziale, null);
+});
+
+test('orale: assente non ha voto; avanzamento conta i completi', () => {
+  const { db, ver } = dbOrale();
+  const sts = L.studentiDiClasse(db, '3B');
+  L.rigaDi(db, ver, sts[0]).assente = true;
+  assert.strictEqual(L.statoStudente(db, ver, sts[0]).votoParziale, null);
+  L.impostaRifiutoOrale(db, ver, sts[1], true);
+  const a = L.avanzamentoOrale(db, ver);
+  assert.strictEqual(a.totale, 3);
+  assert.strictEqual(a.fatti, 1);
+});
+
+test('orale: entra nella media complessiva insieme agli scritti (media semplice)', () => {
+  const { db, ver, g } = dbOrale();
+  const scritto = db.verifiche[0];
+  const st = L.studentiDiClasse(db, '3B').find(x => x.cognome === 'Rossi');
+  const r = L.rigaDi(db, scritto, st);
+  r.punti = [4, 4, 4, 4];
+  const vs = L.statoStudente(db, scritto, st);
+  L.impostaPuntoOrale(db, ver, st, 0, 4); L.impostaPuntoOrale(db, ver, st, 1, 3); L.impostaPuntoOrale(db, ver, st, 2, 3);
+  const m = L.mediaComplessiva(db, scritto, st, L.altreVerifiche(db, scritto));
+  assert.ok(vs.voto !== null);
+  assert.ok(Math.abs(m.media - (vs.voto + 10) / 2) < 0.01, 'media = (scritto + 10) / 2, trovato ' + m.media);
+});
+
+test('orale: esportazioni largo e lungo (solo interrogati)', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  L.impostaPuntoOrale(db, ver, st, 0, 4); L.impostaPuntoOrale(db, ver, st, 1, 3); L.impostaPuntoOrale(db, ver, st, 2, 3);
+  const largo = L.esportaLargo(db, ver).split('\n');
+  assert.strictEqual(largo.length, 2);
+  assert.ok(largo[0].startsWith('Cognome\tNome\tClasse\tALFA\tBETA\tGAMMA\tRifiuto\tTotale\tVoto'));
+  assert.ok(largo[1].includes('\t4\t3\t3\t\t10\t'), largo[1]);
+  const lungo = L.esportaLungo(db, ver).split('\n');
+  assert.strictEqual(lungo.length, 4);
+  assert.ok(L.esportaRiepilogo(db, ver).length > 0);
+});
+
+test('orale: backup/migrazione conserva griglia e valutazioni, scarta i valori ostili', () => {
+  const { db, ver } = dbOrale();
+  const st = L.studentiDiClasse(db, '3B')[0];
+  L.impostaPuntoOrale(db, ver, st, 0, 4);
+  const copia = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.strictEqual(copia.grigliaOrale.indicatori.length, 3);
+  const v2 = copia.verifiche.find(v => v.id === 'vo');
+  assert.strictEqual(v2.prova, 'orale');
+  assert.strictEqual(L.statoStudente(copia, v2, L.studentiDiClasse(copia, '3B')[0]).votoParziale, 4 + 0.5 + 0.5);
+  assert.strictEqual(L.normalizzaGrigliaOrale({ indicatori: [{ nome: 'x', voci: [{ punti: 'a', testo: 'b' }] }] }), null);
+  assert.strictEqual(L.normalizzaGrigliaOrale({ indicatori: [{ nome: 'x', voci: [{ punti: 11, testo: 'b' }] }] }), null);
+  assert.strictEqual(L.normalizzaOraleRiga({ p: ['a', null] }), null);
+  deepEq(JSON.parse(JSON.stringify(L.normalizzaOraleRiga({ rifiuto: true, p: [4, null, null] }))), { rifiuto: true, p: [4] });
+});
+
+test('scritto: una verifica senza prova resta scritta (nessun campo prova nel JSON)', () => {
+  const { db } = dbProva();
+  const copia = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.strictEqual(copia.verifiche[0].prova, undefined);
+  assert.strictEqual(L.eOrale(copia.verifiche[0]), false);
+});
+
+test('ui: sezioni e riepilogo normalizzati (chiavi ostili scartate, valori solo booleani)', () => {
+  const u = L.normalizzaUi({ sezioni: { 'ver:3B': true, 'x': true, '__proto__': true, 'exp:a': 'si', 'imp:cl:4A': false }, riepilogo: { c_3B: 'v1', '__proto__': 'v1', c_4A: 5 } });
+  assert.strictEqual(u.sezioni['ver:3B'], true);
+  assert.strictEqual(u.sezioni['imp:cl:4A'], false);
+  assert.strictEqual(u.sezioni['x'], undefined);
+  assert.strictEqual(Object.keys(u.sezioni).includes('__proto__'), false);
+  assert.strictEqual(u.sezioni['exp:a'], undefined);
+  assert.strictEqual(u.riepilogo.c_3B, 'v1');
+  assert.strictEqual(u.riepilogo.c_4A, undefined);
+});
+
+test('correzione: raggruppamento per tipologia esiste tra i gruppi', () => {
+  assert.ok(Array.from(L.GRUPPI).some(g => g[0] === 'tipologia'));
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

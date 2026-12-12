@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.14.1**
+Versione corrente: **1.15.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -21,6 +21,8 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Punteggi 1–10 | tu, in Correzione | |
 | Chip sugli errori (facoltativi, 1.13.0) | tu, creandoli al volo in Correzione o in Impostazioni | etichette **senza punti**, per ricordare chi ha fatto quale errore; si vedono solo con i chip accesi, ma i dati restano salvati anche a chip spenti |
 | Tipologia di ogni esercizio (facoltativa, 1.14.0) | tu, in *Modifica verifica* o nella finestra del chip | testo libero (es. «derivate», «problema»), una per esercizio di ogni verifica; serve solo a scegliere quali chip mostrare |
+| Griglia dell'orale (indicatori e descrittori con punti, rifiuto) | tu, incollandola in Impostazioni → *Griglia di valutazione (orale)* (1.15.0) | formato: `RIFIUTO \| 1 \| testo`, `# NOME \| cosa valuta`, `4 \| descrittore`; resta sul dispositivo e nei backup, mai nel codice |
+| Valutazione orale di ogni studente (1.15.0) | tu, in Correzione di una verifica *Orale* | un descrittore per indicatore; voto = somma dei punti (max 10); un voto per interrogazione |
 | Totale, voto, voto a quarti | **automatico** | voto = 0,9 × totale ÷ n. esercizi + 1; finché mancano esercizi è **provvisorio** (i mancanti contano 1) |
 
 Formato dell'elenco da incollare (colonne separate da tabulazione):
@@ -97,6 +99,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.15.0** — 12/12/2026 — **Prova orale e sezioni comprimibili.** Nuovo tipo di verifica *Orale* (scelto in *Nuova verifica*): per ogni studente si tocca un punteggio per indicatore, si legge il descrittore, il voto è la somma (provvisorio finché manca un indicatore; il rifiuto vale i punti previsti dalla griglia). Voto, altri voti e media si vedono subito; l'orale entra nella media semplice insieme agli scritti. Griglia dell'orale da incollare in Impostazioni (non è nel codice). Grafica: Verifiche raggruppate per classe; in Correzione gruppi comprimibili (anche ⊟/⊞ tutti) e nuovo raggruppamento per tipologia di esercizio; Riepilogo con tutte le classi, ognuna comprimibile e con la scelta della verifica da vedere; Esporta e Impostazioni a sezioni comprimibili (lo stato aperto/chiuso resta salvato). Nessuna migrazione: i dati esistenti restano validi.
 - **1.14.1** — 11/12/2026 — Correzioni alle tipologie: nella finestra del chip, dopo aver scritto la tipologia, il tocco diretto su un chip o su *Chiudi* non va più perso (prima la finestra si ridisegnava sotto il dito); le tipologie non contengono più virgole (diventano spazi), così un chip creato per «limiti, derivate» resta collegato anche dopo aver modificato le sue tipologie in Impostazioni. Nessun cambiamento ai dati salvati.
 - **1.14.0** — 11/12/2026 — **Tipologie di esercizio e chip per tipologia**: ogni esercizio di una verifica può avere una tipologia (es. «derivate», «problema») e ogni chip può valere solo per alcune tipologie, così sotto un esercizio compaiono solo i chip che c'entrano. Righe di tipologia nell'editor della verifica, campo «Vale per» in Impostazioni, tipologia modificabile dalla finestra del chip, tipologia nella relazione sugli errori. I chip e le verifiche già salvati restano validi (nessuna tipologia = chip per tutte); le tipologie si usano solo con i chip accesi. Basta riaprire l'app due volte.
 - **1.13.0** — 10/12/2026 — **Chip sugli errori** (facoltativi, spenti di base): etichette create al volo sotto ogni esercizio, finestra di confronto con gli altri studenti che hanno lo stesso chip e i loro punteggi, filtro per chip in Correzione, relazione sugli errori in Esporta e opzione per stampare i chip come note nelle griglie PDF. Con i chip spenti l'app è identica alla 1.12.3 (verificato confrontando le schermate) e i dati salvati restano compatibili; i chip già assegnati restano nei dati anche se li spegni. Basta riaprire l'app due volte.

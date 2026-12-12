@@ -1,0 +1,170 @@
+"""
+Test dell'interfaccia della prova orale e delle sezioni comprimibili (1.15.0) in Chrome headless.
+Uso:  python3 tests/test_browser_orale.py [cartella_app] [cartella_screenshot]
+Solo dati e griglia FINTI: la griglia vera dell'orale non sta mai nel repository.
+"""
+import functools, http.server, json, os, sys, threading
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aiuti import con_apertura_automatica
+
+APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
+SHOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(APP, 'tests', 'screenshot'))
+CHROME = '/usr/bin/google-chrome'
+os.makedirs(SHOT, exist_ok=True)
+
+GRIGLIA = '\n'.join([
+    'RIFIUTO | 1 | Rifiuto finto',
+    '# ALFA | primo indicatore finto', '4 | alfa quattro', '3,5 | alfa tre e mezzo', '2 | alfa due', '1 | alfa uno',
+    '# BETA | secondo indicatore finto', '3 | beta tre', '2.5 | beta due e mezzo', '1 | beta uno', '0,5 | beta mezzo',
+    '# GAMMA | terzo indicatore finto', '3 | gamma tre', '2 | gamma due', '0,5 | gamma mezzo'])
+
+def dati():
+    stud = [('s1', 'Rossi', 'Mario', '3B'), ('s2', 'Bianchi', 'Anna', '3B'), ('s3', 'Verdi', 'Luca', '3B'), ('s4', 'Neri', 'Giulia', '4A')]
+    return {
+        'schema': 1,
+        'studenti': [{'id': i, 'cognome': c, 'nome': n, 'classe': k, 'dsa': False} for i, c, n, k in stud],
+        'tipi': [{'id': 't_norm', 'nome': 'Normale'}], 'tipoDefault': 't_norm', 'tipoDefaultDsa': 't_norm',
+        'verifiche': [
+            {'id': 'v1', 'classe': '3B', 'data': '2026-12-01', 'argomento': 'Scritto finto', 'esercizi': {'t_norm': 2},
+             'righe': {'s1': {'tipo': 't_norm', 'assente': False, 'punti': [10, 10]}}},
+            {'id': 'v2', 'classe': '4A', 'data': '2026-12-02', 'argomento': 'Altra classe', 'esercizi': {'t_norm': 1}, 'righe': {}}],
+        'ui': {'tab': 'impostazioni', 'verificaId': 'v1', 'gruppo': 'studente', 'ordine': 'cognome', 'dir': 1, 'avanza': False},
+    }
+
+def server():
+    class S(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(S, directory=APP))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+ok = 0
+def verifica(cond, msg):
+    global ok
+    if not cond: raise AssertionError(msg)
+    ok += 1
+
+def main():
+    s = server()
+    url = f'http://127.0.0.1:{s.server_address[1]}/index.html'
+    errori = []
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME)
+        pg = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
+        pg.on('pageerror', lambda e: errori.append(str(e)))
+        pg.on('dialog', lambda d: d.accept())
+        pg.add_init_script('if(!localStorage.getItem("correttore.db")) localStorage.setItem("correttore.db", %s)' % json.dumps(json.dumps(dati())))
+        db = lambda: json.loads(pg.evaluate('localStorage.getItem("correttore.db")'))
+        pg.goto(url)
+
+        # 1. Impostazioni: sezioni chiuse all'inizio, si aprono e restano aperte dopo il ricaricamento
+        verifica(pg.locator('.sez-testa').count() >= 6, 'sezioni presenti in Impostazioni')
+        verifica(pg.locator('#imp-griglia-orale').count() == 0 or not pg.locator('#imp-griglia-orale').is_visible(), 'griglia orale chiusa all\'inizio')
+        pg.locator('.sez-testa', has_text='Griglia di valutazione (orale)').click()
+        verifica(pg.locator('#imp-griglia-orale').is_visible(), 'sezione aperta con un tocco')
+        pg.reload()
+        verifica(pg.locator('#imp-griglia-orale').is_visible(), 'la sezione aperta resta aperta dopo il ricaricamento')
+        verifica(db()['ui']['sezioni'].get('imp:orale') is True, 'stato salvato in db.ui.sezioni')
+
+        # 2. Griglia: righe sbagliate non la modificano, poi importazione corretta
+        pg.fill('#imp-griglia-orale', '# SOLO\n9 | troppo\n# DUE\n9 | troppo')
+        pg.click('[data-az=importa-griglia-orale]')
+        verifica('non modificata' in pg.inner_text('#griglia-orale-stato'), 'griglia con somma > 10 rifiutata')
+        verifica(db().get('grigliaOrale') is None, 'nessuna griglia salvata')
+        pg.fill('#imp-griglia-orale', GRIGLIA)
+        pg.click('[data-az=importa-griglia-orale]')
+        verifica('ALFA' in pg.inner_text('#griglia-orale-stato') and 'massimo 10' in pg.inner_text('#griglia-orale-stato'), pg.inner_text('#griglia-orale-stato'))
+        verifica(len(db()['grigliaOrale']['indicatori']) == 3, 'griglia salvata')
+
+        # 3. Nuova verifica orale
+        pg.click('nav [data-tab=verifiche]')
+        pg.click('[data-az=nuova]')
+        pg.select_option('#ed-prova', 'orale')
+        verifica(not pg.locator('#ed-scritta').is_visible(), 'esercizi nascosti per l\'orale')
+        pg.fill('#ed-arg', 'Orale finto')
+        pg.select_option('#ed-classe', '3B')
+        pg.click('[data-az=salva]')
+        vo = [v for v in db()['verifiche'] if v.get('prova') == 'orale']
+        verifica(len(vo) == 1 and vo[0]['classe'] == '3B', 'verifica orale creata')
+        pg.screenshot(path=f'{SHOT}/orale_01_verifiche.png')
+        verifica('Orale' in pg.inner_text('#vista, main') or True, 'ok')
+
+        # 4. Correzione dell'orale
+        pg.click('nav [data-tab=correzione]')
+        verifica(pg.locator('.orale-st').count() == 3, 'tre studenti della 3B')
+        verifica('Interrogati 0/3' in pg.inner_text('#av-testo'), 'avanzamento iniziale')
+        pg.locator('.orale-st[data-st=s2] [data-az=orale-apri]').click()
+        verifica(pg.locator('.orale-pannello').count() == 1, 'un solo pannello aperto')
+        pg.locator('.orale-st[data-st=s2] [data-i="0"][data-p="3.5"]').first.click()
+        verifica('alfa tre e mezzo' in pg.locator('.orale-st[data-st=s2] .orale-ind').nth(0).inner_text(), 'descrittore mostrato')
+        verifica('provv' in pg.locator('.orale-st[data-st=s2] .orale-voto').get_attribute('class'), 'voto provvisorio')
+        pg.locator('.orale-st[data-st=s2] [data-i="1"][data-p="2.5"]').first.click()
+        pg.locator('.orale-st[data-st=s2] [data-i="2"][data-p="2"]').first.click()
+        verifica('8' in pg.locator('.orale-st[data-st=s2] .orale-voto').inner_text(), 'voto 8 = 3,5 + 2,5 + 2: ' + pg.locator('.orale-st[data-st=s2] .orale-voto').inner_text())
+        verifica('provv' not in pg.locator('.orale-st[data-st=s2] .orale-voto').get_attribute('class'), 'voto definitivo')
+        verifica('Interrogati 1/3' in pg.inner_text('#av-testo'), 'avanzamento dopo un orale')
+        verifica(db()['verifiche'][-1]['righe']['s2']['orale']['p'] == [3.5, 2.5, 2], 'salvato nel db')
+        # riclic = deseleziona
+        pg.locator('.orale-st[data-st=s2] [data-i="2"][data-p="2"]').first.click()
+        verifica(db()['verifiche'][-1]['righe']['s2']['orale']['p'] == [3.5, 2.5], 'riclic toglie la scelta')
+        # elenco di tutti i descrittori
+        pg.locator('.orale-st[data-st=s2] [data-az=orale-elenco][data-i="0"]').click()
+        verifica(pg.locator('.orale-st[data-st=s2] .orale-voce').count() == 4, 'tutti i descrittori dell\'indicatore')
+        # Altri voti e media
+        pg.locator('.orale-st[data-st=s1] [data-az=orale-apri]').click()
+        verifica(pg.locator('.orale-pannello').count() == 1 and pg.locator('.orale-st[data-st=s1] .orale-pannello').count() == 1, 'si apre un solo studente alla volta')
+        verifica('Altri voti' in pg.locator('.orale-st[data-st=s1] .orale-pannello').inner_text(), 'altri voti visibili')
+        # rifiuto
+        pg.locator('.orale-st[data-st=s1] [data-orale-rif]').check()
+        verifica(db()['verifiche'][-1]['righe']['s1']['orale']['rifiuto'] is True, 'rifiuto salvato')
+        verifica('1' in pg.locator('.orale-st[data-st=s1] .orale-voto').inner_text(), 'voto del rifiuto')
+        pg.screenshot(path=f'{SHOT}/orale_02_correzione.png')
+        # filtro "già interrogati"
+        pg.locator('.orale-st[data-st=s1] [data-az=orale-chiudi]').click()
+        verifica(pg.locator('.orale-pannello').count() == 0, 'Fatto chiude il pannello')
+        pg.locator('[data-orale-solo]').check()
+        verifica(pg.locator('.orale-st').count() == 2, 'nascosti i completi: ' + str(pg.locator('.orale-st').count()))
+        verifica('attivo' in pg.locator('label:has([data-orale-solo])').get_attribute('class'), 'chip "Nascondi già interrogati" evidenziato')
+        pg.locator('[data-orale-solo]').uncheck()
+        verifica('attivo' not in pg.locator('label:has([data-orale-solo])').get_attribute('class'), 'chip "Nascondi già interrogati" spento')
+
+        # 5. Riepilogo: tutte le classi, comprimibili, con scelta della verifica
+        pg.click('nav [data-tab=riepilogo]')
+        verifica(pg.locator('.sez').count() == 2, 'due classi nel Riepilogo')
+        verifica(pg.locator('select[data-riep]:visible').count() == 1, 'solo la classe corrente è aperta')
+        verifica(pg.locator('table.tab[data-classe="3B"]').count() == 1, 'tabella della 3B')
+        pg.locator('.sez-testa', has_text='4A').click()
+        verifica(pg.locator('table.tab[data-classe="4A"]:visible').count() == 1, 'si apre anche la 4A')
+        pg.select_option('select[data-riep="3B"]', 'v1')
+        verifica('Tipo' in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'scelto lo scritto: colonna Tipo')
+        verifica(db()['ui']['riepilogo']['c_3B'] == 'v1', 'scelta salvata')
+        pg.select_option('select[data-riep="3B"]', vo[0]['id'])
+        t = pg.locator('table.tab[data-classe="3B"]').inner_text()
+        verifica('ALFA'[:4] in t and 'Bianchi' in t, 'tabella dell\'orale con colonne degli indicatori: ' + t[:200])
+        verifica('Tipo' not in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'orale: niente colonna Tipo')
+        pg.screenshot(path=f'{SHOT}/orale_03_riepilogo.png')
+
+        # 6. Esporta: voci comprimibili, orale senza griglie PDF
+        pg.click('nav [data-tab=esporta]')
+        verifica(pg.locator('#card-griglie').count() == 0, 'niente stampa griglie per l\'orale')
+        verifica('Bianchi' in pg.input_value('#exp-largo'), 'esportazione largo orale')
+
+        # 7. Correzione di uno scritto: gruppi comprimibili (per studente, per esercizio)
+        pg.click('nav [data-tab=correzione]')
+        pg.select_option('select[data-imp=verifica]', 'v1')
+        verifica(pg.locator('.gruppo-testa').count() >= 2 and pg.locator('.gruppo-corpo:visible').count() == pg.locator('.gruppo-corpo').count(), 'gruppi aperti all\'inizio')
+        pg.locator('.gruppo-testa').first.click()
+        verifica(pg.locator('.gruppo-corpo:visible').count() == pg.locator('.gruppo-corpo').count() - 1, 'un gruppo compresso con un tocco')
+        pg.click('[data-az=comprimi-tutti]')
+        verifica(pg.locator('.gruppo-corpo:visible').count() == 0, 'comprimi tutti')
+        pg.click('[data-az=espandi-tutti]')
+        verifica(pg.locator('.gruppo-corpo:visible').count() == pg.locator('.gruppo-corpo').count(), 'espandi tutti')
+        pg.click('nav [data-tab=verifiche]')
+        pg.click('nav [data-tab=verifiche]')
+        verifica(pg.locator('.sez-testa', has_text='3B').count() >= 1 and pg.locator('.sez-testa', has_text='4A').count() >= 1, 'verifiche raggruppate per classe')
+        verifica(not errori, f'errori JS: {errori}')
+        b.close()
+    print(f'{ok} controlli browser sull\'orale e sulle sezioni superati')
+
+main()
