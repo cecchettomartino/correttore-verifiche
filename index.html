@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.23.0
+  Correttore Verifiche — versione 1.23.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -107,6 +107,7 @@ label.campo > *{color:var(--ink)}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);vertical-align:middle}
 .tag.dsa{background:#ece6f5;color:#5b4a85}
 .tag.ass{background:#eee;color:#777}
+.tipo-ap{font-size:11px;line-height:0;color:var(--muted);font-weight:400}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2d3a33;color:#fff;
   padding:10px 16px;border-radius:10px;z-index:60;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.vis{opacity:.95}
@@ -335,7 +336,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.23.0';
+const VERSIONE = '1.23.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2764,11 +2765,12 @@ function salvaEditorVerifica(velo, ver) {
     const dt = {};
     velo.querySelectorAll('input[data-dt]').forEach(inp => { if (inp.value && inp.value !== dati.data) dt[inp.dataset.dt] = inp.value; });
     const norm = normalizzaDateTipi(dt);
-    if (norm) dati.dateTipi = norm; else if (ver) delete ver.dateTipi;
+    if (norm) dati.dateTipi = norm;
   }
   if (ver) {
     if (ver.classe !== dati.classe && Object.keys(ver.righe).length && !confirm('Cambiando classe i punteggi già inseriti non saranno visibili. Continuare?')) return false;
     Object.assign(ver, dati);
+    if (!orale && !dati.dateTipi) delete ver.dateTipi;
   } else {
     ver = Object.assign({ id: uid(), righe: {}, filtro: nuovoFiltro() }, dati);
     if (orale) ver.prova = 'orale';
@@ -3861,6 +3863,20 @@ function mediaDi(valori) {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
+/* Piede del Riepilogo (1.23.1): deviazione standard sull'intera classe (divisione per n, servono due voti)
+   e sufficienti, cioè almeno 6 nel voto a quarti (un 5,90 conta). */
+function dispersione(valori) {
+  const v = valori.filter(x => x != null);
+  if (v.length < 2) return null;
+  const media = mediaDi(v);
+  return Math.sqrt(mediaDi(v.map(x => (x - media) * (x - media))));
+}
+
+function sufficienti(valori) {
+  const v = valori.filter(x => x != null);
+  return { si: v.filter(x => Math.round(x * 4 + 1e-9) / 4 >= 6).length, n: v.length };
+}
+
 /* Il Riepilogo mostra tutte le classi, ognuna in una sezione comprimibile con la scelta della verifica da vedere. */
 function verifichePerClasse(classe) {
   return db.verifiche.filter(v => v.classe === classe)
@@ -3924,7 +3940,7 @@ function htmlTabellaRiepilogo(ver, classe) {
   const ord = ordRiep(classe);
   const altre = altreVerifiche(db, ver);
   const righe = ordinaRiepilogo(righeRiepilogo(ver), ord);
-  let th = thOrd(ord, 'nome', 'Studente', 'nome') + (oral ? '' : thOrd(ord, 'tipo', 'Tipo'));
+  let th = thOrd(ord, 'nome', 'Studente', 'nome');
   for (let k = 0; k < m; k++) {
     th += oral ? thOrd(ord, 'e' + k, esc(ind[k].nome.slice(0, 4)), '', ind[k].nome) : thOrd(ord, 'e' + k, 'E' + (k + 1));
   }
@@ -3940,15 +3956,19 @@ function htmlTabellaRiepilogo(ver, classe) {
   const completi = righe.filter(x => x.s.completo);
   const mediaCorr = mediaDi(completi.map(x => x.s.voto));
   const cellaMedia = (v, provv, extra) => '<td' + classeCellaVoto(v, provv, extra) + '>' + htmlVoto(v) + '</td>';
-  let piede = '<tr><td class="nome">Media classe</td>' + (oral ? '' : '<td></td>') + '<td></td>'.repeat(m + 1) +
-    cellaMedia(mediaCorr, false);
+  /* le colonne di voto, nell'ordine della tabella: la media di classe, la dispersione e i sufficienti */
+  const colonne = [{ voti: completi.map(x => x.s.voto) }];
   altre.forEach((v, i) => {
     const stati = righe.map(x => x.altri[i]).filter(a => a && !a.riga.assente && a.votoParziale != null);
-    piede += cellaMedia(mediaDi(stati.map(a => a.votoParziale)), stati.some(a => !a.completo));
+    colonne.push({ voti: stati.map(a => a.votoParziale), provv: stati.some(a => !a.completo) });
   });
-  const medieStudenti = righe.map(x => x.m.media);
-  if (altre.length) piede += cellaMedia(mediaDi(righe.map(x => x.mp)), false, 'prec');
-  piede += cellaMedia(mediaDi(medieStudenti), righe.some(x => x.m.provvisoria), 'media') + '</tr>';
+  if (altre.length) colonne.push({ voti: righe.map(x => x.mp), extra: 'prec' });
+  colonne.push({ voti: righe.map(x => x.m.media), provv: righe.some(x => x.m.provvisoria), extra: 'media' });
+  const rigaPiede = (titolo, cella) => '<tr><td class="nome">' + titolo + '</td>' + '<td></td>'.repeat(m + 1) + colonne.map(cella).join('') + '</tr>';
+  const classeCol = c => c.extra ? ' class="' + c.extra + '"' : '';
+  const piede = rigaPiede('Media classe', c => cellaMedia(mediaDi(c.voti), c.provv, c.extra)) +
+    rigaPiede('Dev. standard', c => { const d = dispersione(c.voti); return '<td' + classeCol(c) + '>' + (d == null ? '·' : formatta2(d)) + '</td>'; }) +
+    rigaPiede('Sufficienti', c => { const q = sufficienti(c.voti); return '<td' + classeCol(c) + '>' + (q.n ? q.si + '/' + q.n : '·') + '</td>'; });
   const spiega = oral
     ? 'Verifica orale: una colonna per indicatore (passa il dito sull\'intestazione per il nome intero). Gli indicatori non ancora scelti contano il loro minimo (in grigio); ' +
       'chi non è stato interrogato resta vuoto e non entra nella media. '
@@ -3963,7 +3983,14 @@ function htmlTabellaRiepilogo(ver, classe) {
 function htmlRigaRiepilogo(x, m, ind) {
   const { st, s } = x;
   const oral = !!s.orale;
-  const nome = '<td class="nome">' + esc(st.cognome + ' ' + st.nome) + (s.rifiuto ? ' <span class="tag ass">rifiuto</span>' : '') + '</td>';
+  /* accanto al nome: il tipo (solo se non è Normale, in apice) e le etichette assente / rifiuto */
+  let apice = '';
+  if (!oral && s.riga.tipo !== 't_norm') {
+    const t = nomeTipo(db, s.riga.tipo);
+    apice = ' <sup class="tipo-ap" title="' + esc(t) + '">' + esc(t.length > 10 ? t.slice(0, 8) + '.' : t) + '</sup>';
+  }
+  const nome = '<td class="nome">' + esc(st.cognome + ' ' + st.nome) + apice + (s.riga.assente ? ' <span class="tag ass">assente</span>' : '') +
+    (s.rifiuto ? ' <span class="tag ass">rifiuto</span>' : '') + '</td>';
   const celleAltre = x.altri.map(a => {
     if (!a) return '<td class="muted">·</td>';
     if (a.riga.assente) return '<td class="muted">ass.</td>';
@@ -3975,8 +4002,7 @@ function htmlRigaRiepilogo(x, m, ind) {
   const cmp = !x.altri.length ? '' : x.mp == null ? '<td class="prec muted">·</td>'
     : '<td' + classeCellaVoto(x.mp, false, 'prec') + '>' + htmlVoto(x.mp) + '</td>';
   if (s.riga.assente) {
-    return '<tr class="assente">' + nome + (oral ? '<td colspan="' + (m + 2) + '"><span class="tag ass">assente</span></td>'
-      : '<td><span class="tag ass">assente</span></td>' + '<td></td>'.repeat(m + 2)) + celleAltre + cmp + cm + '</tr>';
+    return '<tr class="assente">' + nome + '<td></td>'.repeat(m + 2) + celleAltre + cmp + cm + '</tr>';
   }
   let celle = '';
   for (let k = 0; k < m; k++) {
@@ -3993,7 +4019,7 @@ function htmlRigaRiepilogo(x, m, ind) {
   const provv = s.completo ? '' : ' class="provv"';
   const cv = classeCellaVoto(s.votoParziale, !s.completo);
   const totale = s.totaleParziale == null ? '' : (oral ? formattaPunti(s.totaleParziale) : s.totaleParziale);
-  return '<tr>' + nome + (oral ? '' : '<td>' + esc(nomeTipo(db, s.riga.tipo)) + '</td>') + celle +
+  return '<tr>' + nome + celle +
     '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) + '</td>' + celleAltre + cmp + cm + '</tr>';
 }
 

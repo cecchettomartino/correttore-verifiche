@@ -142,7 +142,7 @@ def main():
         pg.locator('.sez-testa', has_text='4A').click()
         verifica(pg.locator('table.tab[data-classe="4A"]:visible').count() == 1, 'si apre anche la 4A')
         pg.select_option('select[data-riep="3B"]', 'v1')
-        verifica('Tipo' in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'scelto lo scritto: colonna Tipo')
+        verifica('Tot' in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'scelto lo scritto: tabella con totale')
         verifica(db()['ui']['riepilogo']['c_3B'] == 'v1', 'scelta salvata')
         pg.select_option('select[data-riep="3B"]', vo[0]['id'])
         t = pg.locator('table.tab[data-classe="3B"]').inner_text()

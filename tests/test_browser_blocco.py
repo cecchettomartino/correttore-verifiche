@@ -115,4 +115,4 @@ def main():
     verifica(not errori, 'errori JS: %s' % errori)
     print(f'blocco: {ok} test superati')
 
-main()
+if __name__ == "__main__": main()
