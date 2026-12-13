@@ -89,7 +89,7 @@ def main():
         verifica(len(domande) == n and studenti() == 1, 'POST da altro sito: nessuna richiesta di ripristino')
         verifica(pulita(), 'POST da altro sito: copia temporanea cancellata')
         pg.evaluate("localStorage.removeItem('test.scheda')")
-        chiavi = pg.evaluate("async () => (await (await caches.open('correttore-v1.23.2')).keys()).map(r => r.url)")
+        chiavi = pg.evaluate("async () => (await (await caches.open('correttore-v1.23.3')).keys()).map(r => r.url)")
         verifica(not any('condiviso' in u for u in chiavi), 'la cache dell\'app non salva indirizzi con parametri')
         b.close()
     s.shutdown()

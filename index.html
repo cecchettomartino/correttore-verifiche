@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.23.2
+  Correttore Verifiche — versione 1.23.3
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -336,7 +336,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.23.2';
+const VERSIONE = '1.23.3';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2139,7 +2139,11 @@ function testoBackup(db, quando) {
   return JSON.stringify(Object.assign({}, db, { ultimoBackup: quando }), null, 1);
 }
 
-function nomeBackup() { return 'correttore_backup_' + oggiIso() + '.json'; }
+/* Nel nome data e ora locali (1.23.3): due salvataggi ravvicinati non si sovrascrivono e l'ordine alfabetico segue il tempo. */
+function nomeBackup() {
+  const d = new Date(), ora = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join('-');
+  return 'correttore_backup_' + oggiIso() + '_' + ora + '.json';
+}
 
 /* Impronta dei soli dati (1.19.0): ignora ciò che cambia guardando l'app (scheda aperta, filtri, righe vuote
    create mostrando la Correzione) e le date di servizio. Serve a sapere se due copie hanno gli stessi dati. */
@@ -2580,7 +2584,7 @@ function gestisciClickVerifiche(e) {
     case 'importa-verifica': apriImportaVerifica(); break;
     case 'modifica': apriEditorVerifica(trovaVerifica(db, id)); break;
     case 'apri': apriVerifica(id); break;
-    case 'backup': scaricaBackup(); break;
+    case 'backup': faiBackup(); break;
     case 'vai-impostazioni': vaiA('impostazioni'); break;
   }
 }
@@ -4406,11 +4410,11 @@ function htmlCardBackup() {
   const pers = stato.persistente === true ? '✅ attiva: Chrome non cancellerà i dati da solo'
     : stato.persistente === false ? '⚠️ non concessa: fai backup regolari' : 'non disponibile';
   return '<div class="card"><h2>Backup</h2>' +
-    '<p class="piccolo muted">Il backup salva tutti i dati e le impostazioni in un unico file .json: <b>Salva backup in…</b> fa scegliere cartella e nome (se il tuo Chrome lo permette), <b>Scarica backup</b> lo mette in Download. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
+    '<p class="piccolo muted">Il backup salva tutti i dati e le impostazioni in un unico file .json: ' + (serveScarica() ? '<b>Scarica backup</b> lo mette in Download' : '<b>Salva backup in…</b> fa scegliere cartella e nome') + '. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
     '<p class="piccolo muted">Per passare i dati a un altro dispositivo: <b>Invia</b> (es. Quick Share), poi là <b>Ripristina da file</b>. Al ritorno fai lo stesso al contrario. In alternativa, dall\'app File: tieni premuto il backup → <b>Condividi</b> → <b>Correttore</b>.</p>' +
     '<div class="riga-flex">' + (puoInviareBackup() ? '<button class="btn" data-az="invia-backup">📲 Invia all\'altro dispositivo</button>' : '') +
     (window.showSaveFilePicker ? '<button class="btn primario" data-az="backup-in">📁 Salva backup in…</button>' : '') +
-    '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' +
+    (serveScarica() ? '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' : '') +
     '<button class="btn" data-az="ripristina">📂 Ripristina da file</button>' +
     '<input type="file" id="file-ripristino" accept=".json,.txt,application/json,text/plain" hidden></div>' +
     '<p class="piccolo muted">Archiviazione persistente: ' + pers + '</p></div>';
@@ -4441,7 +4445,7 @@ function gestisciClickImpostazioni(e) {
     case 'elimina-classe': eliminaClasse(b.dataset.classe); break;
     case 'aggiungi-tipo': aggiungiTipo(); break;
     case 'elimina-tipo': eliminaTipo(tipo.dataset.tipo); break;
-    case 'backup': scaricaBackup(); break;
+    case 'backup': faiBackup(); break;
     case 'invia-backup': inviaBackup(); break;
     case 'backup-in': salvaBackupIn(); break;
     case 'ripristina': chiediFileRipristino(); break;
@@ -4567,6 +4571,12 @@ function eliminaTipo(tipoId) {
   render();
 }
 
+/* Un solo modo di salvare (1.23.3): la scelta della cartella. Il download in Download resta di riserva,
+   dove il browser non la offre o dopo un salvataggio fallito. */
+let riservaBackup = false;
+function serveScarica() { return !window.showSaveFilePicker || riservaBackup; }
+function faiBackup() { if (serveScarica()) scaricaBackup(); else salvaBackupIn(); }
+
 /* "Salva con nome": cartella e nome scelti dall'utente. La data dell'ultimo backup cambia solo se la scrittura riesce. */
 let backupInCorso = false;
 async function salvaBackupIn() {
@@ -4584,12 +4594,17 @@ async function salvaBackupIn() {
     if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
     db.ultimoBackup = quando;
     db.scambio = imp;
+    riservaBackup = false;
     salva();
     render();
     toast('Backup salvato: ' + file.name);
   } catch (e) {
     if (scrittura) scrittura.abort().catch(() => {});
-    if (e.name !== 'AbortError' || scrittura) toast('Salvataggio non riuscito: usa Scarica backup');
+    if (e.name !== 'AbortError' || scrittura) {
+      riservaBackup = true;
+      render();
+      toast('Salvataggio non riuscito: usa Scarica backup (in Impostazioni)');
+    }
   } finally {
     backupInCorso = false;
   }
@@ -4624,7 +4639,7 @@ function puoInviareBackup() {
 
 function inviaBackup() {
   const quando = new Date().toISOString(), imp = impronta(db), dati = db;
-  const nome = nomeBackup().replace(/\.json$/, '_' + new Date().toTimeString().slice(0, 5).replace(':', '') + '.txt');
+  const nome = nomeBackup().replace(/\.json$/, '.txt');
   const file = new File([testoBackup(db, quando)], nome, { type: 'text/plain' });
   navigator.share({ files: [file], title: nome }).then(() => {
     if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
@@ -4634,7 +4649,7 @@ function inviaBackup() {
     render();
     toast('Backup condiviso: controlla che sia arrivato');
   }).catch(e => {
-    if (e.name !== 'AbortError') toast('Invio non riuscito: usa Scarica backup');
+    if (e.name !== 'AbortError') toast('Invio non riuscito: salva il backup e condividilo dall\'app File');
   });
 }
 

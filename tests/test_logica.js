@@ -729,7 +729,7 @@ test('backup: database completo con la data del salvataggio, senza modificare l\
   assert.strictEqual(letto.ultimoBackup, '2026-12-08T10:00:00.000Z');
   assert.strictEqual(db.ultimoBackup, null);
   assert.deepStrictEqual([letto.studenti.length, letto.verifiche.length, letto.griglia.length, letto.stampa.intestazione], [4, 1, 1, 'Prova']);
-  assert.match(L.nomeBackup(), /^correttore_backup_\d{4}-\d{2}-\d{2}\.json$/);
+  assert.match(L.nomeBackup(), /^correttore_backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.json$/);
 });
 
 test('pdf: caratteri, a capo e troncamento', () => {

@@ -230,6 +230,10 @@ def main():
 
         # Backup scaricabile
         pg.click('nav [data-tab=impostazioni]')
+        # 1.23.3: con la scelta della cartella disponibile «Scarica» non c'è; senza, è l'unico pulsante
+        verifica(pg.locator('[data-az=backup]').count() == 0 and pg.locator('[data-az=backup-in]').count() == 1, 'un solo pulsante di salvataggio')
+        pg.evaluate('() => { window.__picker = window.showSaveFilePicker; window.showSaveFilePicker = undefined; }')
+        pg.click('nav [data-tab=riepilogo]'); pg.click('nav [data-tab=impostazioni]')
         with pg.expect_download() as dl:
             pg.click('[data-az=backup]')
         verifica(dl.value.suggested_filename.startswith('correttore_backup_'), 'nome file backup')
@@ -247,6 +251,7 @@ def main():
         pg.click('[data-az=backup-in]')
         pg.wait_for_timeout(200)
         verifica('non riuscito' in pg.inner_text('#toast') and pg.evaluate(ultimo) == prima_bk, 'scrittura fallita segnalata')
+        verifica(pg.locator('[data-az=backup]').count() == 1, 'dopo il fallimento compare Scarica')
         pg.evaluate('''() => { window.showSaveFilePicker = async o => ({ name: o.suggestedName, createWritable: async () => ({
             write: async t => { window.__bk = t }, close: async () => {}, abort: async () => {} }) }); }''')
         pg.wait_for_timeout(100)

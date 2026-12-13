@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.23.2**
+Versione corrente: **1.23.3**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -89,7 +89,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 
 ## 4. Manutenzione, backup e dati personali
 
-- **Backup**: un unico file `correttore_backup_AAAA-MM-GG.json` con tutti i dati e le impostazioni (anche griglia e opzioni di stampa). Impostazioni → *Salva backup in…* (1.10.0) fa scegliere cartella e nome, se Chrome lo permette; *Scarica backup* lo mette in Download. L'app ti ricorda di farlo se sono passati 14 giorni.
+- **Backup**: un unico file `correttore_backup_AAAA-MM-GG_hh-mm-ss.json` con tutti i dati e le impostazioni (anche griglia e opzioni di stampa). Impostazioni → *Salva backup in…* (1.10.0) fa scegliere cartella e nome, se Chrome lo permette; *Scarica backup* (in Download) compare solo se la scelta non è disponibile o fallisce (1.23.3). L'app ti ricorda di farlo se sono passati 14 giorni.
 - **Ripristino**: Impostazioni → *Ripristina da file* (sostituisce tutti i dati attuali). Su Android, con l'app installata, si può anche partire dal file: tieni premuto → **Condividi** → **Correttore** (chiede sempre conferma).
 - I **chip** (catalogo e assegnazioni) fanno parte del backup. Un backup fatto con la 1.13.0 si apre anche con una versione precedente, che però ignora i chip: finché non hai bisogno di tornare indietro, tieni la 1.13.0.
 - I dati si perdono se svuoti i dati di Chrome o disinstalli l'app: in quel caso si recuperano **solo** dal backup.
@@ -102,6 +102,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.23.3** — 14/12/2026 — Backup: resta solo **Salva backup in…** (anche da «Fai backup»); «Scarica backup» compare solo se la scelta della cartella non è disponibile o fallisce. Nel nome del file ci sono data e ora (ore, minuti, secondi).
 - **1.23.2** — 13/12/2026 — Tolta dal Riepilogo la colonna «Prec.». Resta il pulsante «Correggi partendo dai più in difficoltà».
 - **1.23.1** — 13/12/2026 — Nel Riepilogo la colonna «Tipo» è sostituita da un apice accanto al nome (solo se diverso da Normale), come l'etichetta «assente»; in fondo ci sono anche deviazione standard e sufficienti. Corretto: annullando il cambio di classe in «Modifica verifica» non si perdono più le date per tipo.
 - **1.23.0** — 13/12/2026 — **Blocco delle verifiche** e **situazione degli studenti**. In Correzione «🔓 Blocca» mette la singola verifica (scritta o orale) in sola lettura: punteggi, chip, note, assenze, tipi, studenti e dati non si cambiano e non si può eliminare; consultazione, filtri, griglia, PDF ed esportazioni restano. Per sbloccare serve una conferma. Il blocco non protegge da «Ripristina da file» e «Cancella tutto». In «＋ Interrogazioni» gli studenti sono in tabella, con i voti (a quarti) di tutte le prove della classe e la media (decimale e a quarti), ordinabile dalla più bassa. Nel Riepilogo e in questa tabella ogni voto mostra i quarti in grassetto sopra e il decimale sotto; nel Riepilogo «Voto» e «Quarti» sono un'unica colonna. Nessuna migrazione; aggiornare tutti i dispositivi prima di passare i dati, perché una versione precedente perde il blocco.
