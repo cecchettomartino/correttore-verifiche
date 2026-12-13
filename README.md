@@ -89,7 +89,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 
 ## 4. Manutenzione, backup e dati personali
 
-**Regola bloccante sui dati.** Se una modifica può corrompere la struttura dei dati o rendere illeggibili quelli già salvati (su qualunque dispositivo, anche di altri che usano l'app), **non si tocca il codice**: lo si dice subito a chi ha chiesto la modifica, spiegando perché. Le versioni nuove devono sempre leggere i dati e i backup delle precedenti.
+**Regola bloccante sui dati.** Se una modifica può corrompere la struttura dei dati o rendere illeggibili quelli già salvati (su qualunque dispositivo, anche di altri che usano l'app), **non si tocca il codice**: lo si dice subito a chi ha chiesto la modifica, spiegando perché. Le versioni nuove devono sempre leggere i dati e i backup delle precedenti. Lo controlla `node tests/test_dati.js` (backup finti delle versioni dalla 1.20.0), da superare **prima di ogni pubblicazione**. I file in `tests/dati_vecchi/` non si modificano né si rigenerano; se una versione aggiunge un campo, si aggiorna `tests/genera_dati_vecchi.js` e si crea il file della nuova versione.
 
 - **Backup**: un unico file `correttore_backup_AAAA-MM-GG_hh-mm-ss.json` con tutti i dati e le impostazioni (anche griglia e opzioni di stampa). Impostazioni → *Salva backup in…* (1.10.0) fa scegliere cartella e nome, se Chrome lo permette; *Scarica backup* (in Download) compare solo se la scelta non è disponibile o fallisce (1.23.3). L'app ti ricorda di farlo se sono passati 14 giorni.
 - **Ripristino**: Impostazioni → *Ripristina da file* (sostituisce tutti i dati attuali). Su Android, con l'app installata, si può anche partire dal file: tieni premuto → **Condividi** → **Correttore** (chiede sempre conferma).
