@@ -20,22 +20,34 @@ function persi(vecchio, nuovo, dove = 'db', out = []) {
   return out;
 }
 
+/* Cambi di formato voluti: il vecchio dato non resta dov'era ma il suo contenuto si ritrova altrove. */
+function convertito(vecchio) {
+  const v = semplice(vecchio);
+  if (v.cartellina) delete v.cartellina.materia;   // 1.12.0-1.12.1: solo la materia, ora nel titolo (test dedicato)
+  return v;
+}
+
 let ok = 0;
 function test(nome, fn) {
   try { fn(); ok++; } catch (e) { console.error('✗ ' + nome + '\n  ' + e.message); process.exitCode = 1; }
 }
 
 const file = fs.readdirSync(cartella).filter(f => f.endsWith('.json'));
-test('ci sono i backup delle versioni precedenti', () => assert.ok(file.length >= 8, String(file.length)));
+test('ci sono i backup delle versioni precedenti', () => assert.ok(file.length >= 34, String(file.length)));
 file.forEach(f => {
   test(f + ': si legge senza perdere nulla, anche al secondo salvataggio', () => {
     const vecchio = JSON.parse(fs.readFileSync(path.join(cartella, f), 'utf8'));
     const letto = semplice(L.migraDb(semplice(vecchio)));
-    assert.deepStrictEqual(persi(vecchio, letto), []);
+    assert.deepStrictEqual(persi(convertito(vecchio), letto), []);
     assert.deepStrictEqual(semplice(L.migraDb(semplice(letto))), letto);
   });
 });
 test('i dati finti di oggi sono tutti riconosciuti', () => assert.deepStrictEqual(persi(finti(), semplice(L.migraDb(finti()))), []));
+test('1.12.0-1.12.1: la materia scritta diventa il titolo della cartellina', () => {
+  const db = finti();
+  db.cartellina = { immagine: '', dirigente: '', insegnante: '', as: '', materia: 'Fisica' };
+  assert.strictEqual(L.migraDb(db).cartellina.titolo, 'PROVA SCRITTA di FISICA');
+});
 test('il controllo si accorge di una perdita', () => assert.deepStrictEqual(persi({ a: [{ b: 1, c: 2 }] }, { a: [{ b: 1 }] }), ['db.a.0.c']));
 
 console.log('dati: ' + ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

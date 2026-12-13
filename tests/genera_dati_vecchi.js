@@ -48,7 +48,7 @@ function carica(file) {
   const script = fs.readFileSync(file, 'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
   const ctx = { console, Intl, Date, Math, JSON, atob: s => Buffer.from(String(s), 'base64').toString('latin1') };
   vm.createContext(ctx);
-  vm.runInContext(script + '\n;this.__e = { VERSIONE, migraDb, testoBackup };', ctx);
+  vm.runInContext(script + '\n;this.__e = { VERSIONE, migraDb, testoBackup: typeof testoBackup === "function" ? testoBackup : (db => JSON.stringify(db, null, 1)) };', ctx);
   return ctx.__e;
 }
 
