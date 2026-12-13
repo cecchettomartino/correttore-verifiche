@@ -61,6 +61,14 @@ def main():
             const v = db.verifiche[0];
             return documentoPdf(pagineGriglie(datiGriglie(db, v).schede, Object.assign({griglia: db.griglia}, opzioniStampa(db)))); }""")
         verifica('Osservazioni:' in pdf and 'seconda versione' in pdf, 'nel PDF anche con le righe spente')
+        pg.click(uno + ' [data-az="nota-chiudi"]')
+        verifica(pg.locator(uno + ' textarea').count() == 0 and 'seconda versione' in pg.inner_text(uno), 'chiusa, con anteprima')
+        verifica(riga('s1')['nota'] == 'seconda versione', 'chiudere non cancella')
+        pg.click(uno + ' [data-az="nota-apri"]')
+        verifica(pg.input_value(uno + ' textarea') == 'seconda versione', 'si riapre con il testo')
+        due = '.nota-st[data-nota-st="s2"]'
+        pg.click(due + ' [data-az="nota-apri"]'); pg.click(due + ' [data-az="nota-chiudi"]')
+        verifica(pg.locator(due + ' textarea').count() == 0 and pg.inner_text(due).strip() == '📝 Nota', 'vuota: torna il pulsante')
         pg.fill(uno + ' textarea', '')
         pg.wait_for_timeout(800)
         verifica('nota' not in riga('s1'), 'svuotata: campo tolto dai dati')

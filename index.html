@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.22.0
+  Correttore Verifiche — versione 1.22.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -320,7 +320,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.22.0';
+const VERSIONE = '1.22.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2197,6 +2197,7 @@ const stato = {
   ripeti: [],           // pila delle modifiche annullate, per il pulsante Ripeti
   riepOrd: new Map(),   // ordinamento del Riepilogo, per classe: "3B" → { col, dir }
   noteAperte: new Set(),     // campi nota aperti e ancora vuoti ("idVerifica|idStudente")
+  noteChiuse: new Set(),     // note con testo chiuse a mano ("idVerifica|idStudente")
   gruppiChiusi: new Set(),   // gruppi compressi nella Correzione ("idVerifica|idGruppo")
   oraleSel: null,       // studente aperto nella Correzione di un orale
   oraleElenco: new Set(),    // elenchi completi dei descrittori aperti ("idStudente|indicatore")
@@ -2934,24 +2935,45 @@ function htmlGruppo(g) {
 /* Sotto le righe dello studente (solo raggruppando per studente): pulsante, o campo se c'è una nota. */
 function htmlNotaGruppo(ver, g) {
   if (!ver || db.ui.gruppo !== 'studente' || !g.stId) return '';
-  const aperta = notaDi(ver, g.stId) || stato.noteAperte.has(ver.id + '|' + g.stId);
-  return '<div class="nota-st" data-nota-st="' + esc(g.stId) + '">' + (aperta ? htmlCampoNota(ver, g.stId)
-    : '<button class="btn piccolo tenue" data-az="nota-apri">📝 Nota</button>') + '</div>';
+  const chiave = ver.id + '|' + g.stId;
+  const aperta = !stato.noteChiuse.has(chiave) && (notaDi(ver, g.stId) || stato.noteAperte.has(chiave));
+  return '<div class="nota-st" data-nota-st="' + esc(g.stId) + '">' + (aperta ? htmlCampoNota(ver, g.stId) : htmlApriNota(ver, g.stId)) + '</div>';
+}
+
+/* A campo chiuso, se c'è una nota il pulsante ne mostra l'inizio. */
+function htmlApriNota(ver, stId) {
+  const nota = pulisci(notaDi(ver, stId));
+  return '<button class="btn piccolo tenue" data-az="nota-apri">📝 ' +
+    (nota ? esc(nota.length > 28 ? nota.slice(0, 28) + '…' : nota) : 'Nota') + '</button>';
 }
 
 function htmlCampoNota(ver, stId) {
   const nota = notaDi(ver, stId);
   return '<textarea data-nota="' + esc(stId) + '" maxlength="' + MAX_NOTA + '" rows="2" aria-label="Nota per le osservazioni" ' +
     'placeholder="Nota per le Osservazioni della griglia">' + esc(nota) + '</textarea>' +
-    '<div class="piccolo muted conta-nota">' + nota.length + '/' + MAX_NOTA + '</div>';
+    '<div class="riga-flex"><button class="btn piccolo tenue" data-az="nota-chiudi">✕ Chiudi</button><span class="spazio"></span>' +
+    '<span class="piccolo muted conta-nota">' + nota.length + '/' + MAX_NOTA + '</span></div>';
 }
 
 function apriNota(box) {
   const ver = verificaCorrente();
   if (!ver) return;
-  stato.noteAperte.add(ver.id + '|' + box.dataset.notaSt);
+  const chiave = ver.id + '|' + box.dataset.notaSt;
+  stato.noteAperte.add(chiave);
+  stato.noteChiuse.delete(chiave);
   box.innerHTML = htmlCampoNota(ver, box.dataset.notaSt);
   box.querySelector('textarea').focus();
+}
+
+/* Chiude il campo senza cancellare il testo. */
+function chiudiNota(box) {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  salvaNota();
+  const chiave = ver.id + '|' + box.dataset.notaSt;
+  stato.noteAperte.delete(chiave);
+  stato.noteChiuse.add(chiave);
+  box.innerHTML = htmlApriNota(ver, box.dataset.notaSt);
 }
 
 /* La nota entra subito nei dati; il salvataggio aspetta una pausa nella scrittura (salva() non è istantaneo). */
@@ -2961,7 +2983,7 @@ function scriviNota(campo) {
   const ver = verificaCorrente(), st = trovaStudente(db, campo.dataset.nota);
   if (!ver || !st) return;
   impostaNota(db, ver, st, campo.value);
-  campo.nextElementSibling.textContent = campo.value.length + '/' + MAX_NOTA;
+  campo.parentElement.querySelector('.conta-nota').textContent = campo.value.length + '/' + MAX_NOTA;
   clearTimeout(timerNota);
   timerNota = setTimeout(salvaNota, 500);
 }
@@ -3295,6 +3317,7 @@ function azioneCorrezione(az, el) {
     case 'annulla': annullaUltima(); break;
     case 'ripeti': ripetiUltima(); break;
     case 'partecipanti': apriPartecipanti(); break;
+    case 'nota-chiudi': chiudiNota(el.closest('.nota-st')); break;
     case 'nota-apri': apriNota(el.closest('.nota-st')); break;
     case 'chip-apri': apriChipModale(el.closest('.riga').dataset.key); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
