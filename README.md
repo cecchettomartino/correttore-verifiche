@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.22.1**
+Versione corrente: **1.23.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -102,6 +102,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.23.0** — 13/12/2026 — **Blocco delle verifiche** e **situazione degli studenti**. In Correzione «🔓 Blocca» mette la singola verifica (scritta o orale) in sola lettura: punteggi, chip, note, assenze, tipi, studenti e dati non si cambiano e non si può eliminare; consultazione, filtri, griglia, PDF ed esportazioni restano. Per sbloccare serve una conferma. Il blocco non protegge da «Ripristina da file» e «Cancella tutto». In «＋ Interrogazioni» gli studenti sono in tabella, con i voti (a quarti) di tutte le prove della classe e la media (decimale e a quarti), ordinabile dalla più bassa. Nel Riepilogo e in questa tabella ogni voto mostra i quarti in grassetto sopra e il decimale sotto; nel Riepilogo «Voto» e «Quarti» sono un'unica colonna. Nessuna migrazione; aggiornare tutti i dispositivi prima di passare i dati, perché una versione precedente perde il blocco.
 - **1.22.1** — 13/12/2026 — La nota si può chiudere con «✕ Chiudi»: il testo resta e il pulsante ne mostra l'inizio.
 - **1.22.0** — 13/12/2026 — **Note nelle Osservazioni.** In Correzione, raggruppando per studente, sotto i punteggi c'è «📝 Nota»: il testo (max 200 caratteri) vale per quello studente in quella verifica, finisce nei backup ed è stampato sotto «Osservazioni» nella griglia PDF (al massimo 3 righe, prima la nota e poi gli eventuali chip; Esporta avvisa se qualcosa viene tagliato). Senza nota la griglia è come prima. Nessuna migrazione: i dati esistenti restano. Aggiornare tutti i dispositivi prima di passare i dati: una versione precedente scarta le note.
 - **1.21.0** — 13/12/2026 — **Aprire un backup da «Condividi».** Con l'app installata, da File (o da un'altra app) tieni premuto il backup → Condividi → Correttore: l'app si apre e chiede conferma del ripristino, con le date. Vale solo per Android; non è l'apertura con un tocco. Nessuna distribuzione da fare: riaprire l'app due volte; la voce nel menu Condividi può comparire anche dopo un giorno o più (in alternativa reinstalla l'app, dopo un backup). Nessuna migrazione.
