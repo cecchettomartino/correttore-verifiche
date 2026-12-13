@@ -3,6 +3,14 @@
   "short_name": "Correttore",
   "description": "Inserimento dei punteggi delle verifiche da tablet. Dati salvati solo sul dispositivo.",
   "lang": "it",
+  "share_target": {
+    "action": "./condividi",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{ "name": "backup", "accept": ["text/plain", ".txt", "application/json", ".json"] }]
+    }
+  },
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

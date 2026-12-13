@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.20.0**
+Versione corrente: **1.21.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -90,7 +90,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 ## 4. Manutenzione, backup e dati personali
 
 - **Backup**: un unico file `correttore_backup_AAAA-MM-GG.json` con tutti i dati e le impostazioni (anche griglia e opzioni di stampa). Impostazioni → *Salva backup in…* (1.10.0) fa scegliere cartella e nome, se Chrome lo permette; *Scarica backup* lo mette in Download. L'app ti ricorda di farlo se sono passati 14 giorni.
-- **Ripristino**: Impostazioni → *Ripristina da file* (sostituisce tutti i dati attuali).
+- **Ripristino**: Impostazioni → *Ripristina da file* (sostituisce tutti i dati attuali). Su Android, con l'app installata, si può anche partire dal file: tieni premuto → **Condividi** → **Correttore** (chiede sempre conferma).
 - I **chip** (catalogo e assegnazioni) fanno parte del backup. Un backup fatto con la 1.13.0 si apre anche con una versione precedente, che però ignora i chip: finché non hai bisogno di tornare indietro, tieni la 1.13.0.
 - I dati si perdono se svuoti i dati di Chrome o disinstalli l'app: in quel caso si recuperano **solo** dal backup.
 - **Nuovo anno**: fai un backup, poi *Elimina classe* per le classi vecchie (o *Cancella tutti i dati*) e importa i nuovi elenchi.
@@ -102,6 +102,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.21.0** — 13/12/2026 — **Aprire un backup da «Condividi».** Con l'app installata, da File (o da un'altra app) tieni premuto il backup → Condividi → Correttore: l'app si apre e chiede conferma del ripristino, con le date. Vale solo per Android; non è l'apertura con un tocco. Nessuna distribuzione da fare: riaprire l'app due volte; la voce nel menu Condividi può comparire anche dopo un giorno o più (in alternativa reinstalla l'app, dopo un backup). Nessuna migrazione.
 - **1.20.0** — 13/12/2026 — **Griglia sempre a portata di mano (solo scritto).** Tenendo premuto un punteggio compare la fascia della griglia, che sparisce al rilascio senza assegnare nulla. Dopo ogni punteggio una striscia mostra la riga corrispondente (✕ per chiuderla; toccandola si apre la griglia intera, raggiungibile anche dal menu). Le schede in basso sono ora nel menu **☰** in alto a destra. Serve aver caricato la griglia dello scritto nelle Impostazioni. Nessuna migrazione; aggiornare riaprendo l'app due volte.
 - **1.19.0** — 12/12/2026 — **Passaggio tra dispositivi.** In Impostazioni → Backup il pulsante «📲 Invia all'altro dispositivo» apre la condivisione di Android (es. Quick Share) con il backup in un file `.txt`; sull'altro dispositivo si usa «Ripristina da file» (che ora accetta anche i `.txt`). La conferma di ripristino mostra la data del file e dell'ultima modifica e avvisa se il file è più vecchio o se ci sono dati non ancora salvati né inviati. Il ripristino **sostituisce** i dati, non li unisce. Il file contiene i dati in chiaro: meglio Quick Share (diretto, senza cloud) e cancellarlo dai Download dopo il ripristino. Aggiornare l'app su entrambi i dispositivi.
 - **1.18.0** — 12/12/2026 — **Sedute di interrogazioni.** Pulsante «＋ Interrogazioni» in Verifiche: scegli classe, data, argomento e **gli studenti da interrogare** (accanto a ognuno: quante volte è già stato interrogato e l'ultima data; «Tutti»/«Nessuno»). In Correzione compaiono solo gli studenti scelti, con «＋ Studenti» per aggiungerne. Lo stesso studente può stare in più sedute e ogni interrogazione conta come una prova nella media. Le sedute create con la 1.15–1.17 restano valide (senza elenco = tutta la classe). Nessuna migrazione.

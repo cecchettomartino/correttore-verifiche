@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.20.0
+  Correttore Verifiche — versione 1.21.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -318,7 +318,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.20.0';
+const VERSIONE = '1.21.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -4179,7 +4179,7 @@ function htmlCardBackup() {
     : stato.persistente === false ? '⚠️ non concessa: fai backup regolari' : 'non disponibile';
   return '<div class="card"><h2>Backup</h2>' +
     '<p class="piccolo muted">Il backup salva tutti i dati e le impostazioni in un unico file .json: <b>Salva backup in…</b> fa scegliere cartella e nome (se il tuo Chrome lo permette), <b>Scarica backup</b> lo mette in Download. Ultimo backup: <b>' + esc(ult) + '</b>.</p>' +
-    '<p class="piccolo muted">Per passare i dati a un altro dispositivo: <b>Invia</b> (es. Quick Share), poi là <b>Ripristina da file</b>. Al ritorno fai lo stesso al contrario.</p>' +
+    '<p class="piccolo muted">Per passare i dati a un altro dispositivo: <b>Invia</b> (es. Quick Share), poi là <b>Ripristina da file</b>. Al ritorno fai lo stesso al contrario. In alternativa, dall\'app File: tieni premuto il backup → <b>Condividi</b> → <b>Correttore</b>.</p>' +
     '<div class="riga-flex">' + (puoInviareBackup() ? '<button class="btn" data-az="invia-backup">📲 Invia all\'altro dispositivo</button>' : '') +
     (window.showSaveFilePicker ? '<button class="btn primario" data-az="backup-in">📁 Salva backup in…</button>' : '') +
     '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' +
@@ -4412,9 +4412,14 @@ function chiediFileRipristino() {
 
 function leggiFileRipristino(file) {
   const lettore = new FileReader();
-  lettore.onload = () => {
+  lettore.onload = () => ripristinaDaTesto(lettore.result);
+  lettore.readAsText(file);
+}
+
+/* Ripristino dal testo di un backup, da file scelto o condiviso: chiede sempre conferma. */
+function ripristinaDaTesto(testo) {
     try {
-      const nuovo = migraDb(JSON.parse(lettore.result));
+      const nuovo = migraDb(JSON.parse(testo));
       if (!confirm(testoConfermaRipristino(db, nuovo))) return;
       const vecchio = db;
       db = nuovo;
@@ -4429,8 +4434,32 @@ function leggiFileRipristino(file) {
     } catch (e) {
       toast('File non valido: ' + e.message);
     }
-  };
-  lettore.readAsText(file);
+}
+
+/* ---------- File arrivato da «Condividi» (1.21.0) ----------
+   Il service worker (sw.js) lo appoggia in una cache temporanea: qui si legge una volta sola e si cancella. */
+const CACHE_CONDIVISO = 'condivisione-correttore';
+const CHIAVE_CONDIVISO = './file-condiviso';
+
+/* Restituisce il testo in attesa (o null) e svuota sempre la cache: nessuna copia dei dati resta lì. */
+async function prelevaCondiviso() {
+  if (!window.caches || !await caches.has(CACHE_CONDIVISO)) return null;
+  const risp = await (await caches.open(CACHE_CONDIVISO)).match(CHIAVE_CONDIVISO);
+  const testo = risp ? await risp.text() : null;
+  await caches.delete(CACHE_CONDIVISO);
+  return testo;
+}
+
+async function gestisciCondivisione() {
+  const condiviso = new URLSearchParams(location.search).has('condiviso');
+  if (condiviso) history.replaceState(null, '', location.pathname); // ricaricando non si ripete
+  let testo = null;
+  try { testo = await prelevaCondiviso(); } catch (e) { console.warn('File condiviso non leggibile', e); }
+  if (!condiviso) return; // avanzo di una condivisione interrotta: già cancellato
+  /* Android apre lo share target nell'app installata; in una scheda del browser può arrivarci solo un form di un altro sito. */
+  if (window.matchMedia && matchMedia('(display-mode: browser)').matches) { toast('Apri il file con Condividi → Correttore'); return; }
+  if (testo) ripristinaDaTesto(testo);
+  else toast('Nessun file ricevuto: usa Ripristina da file');
 }
 
 function cancellaTutto() {
@@ -4478,6 +4507,7 @@ function avvia() {
   });
   render();
   registraServiceWorker();
+  gestisciCondivisione();
 }
 
 if (typeof document !== 'undefined' && document.getElementById('contenuto')) avvia();
