@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.19.0
+  Correttore Verifiche — versione 1.20.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -33,7 +33,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);
   -webkit-tap-highlight-color:transparent}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.app{max-width:1100px;margin:0 auto;padding:0 12px calc(84px + env(safe-area-inset-bottom))}
+.app{max-width:1100px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+body.con-striscia .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
 /* Intestazione */
 header.testata{position:sticky;top:0;z-index:20;background:var(--bg);
@@ -44,14 +45,42 @@ header.testata{position:sticky;top:0;z-index:20;background:var(--bg);
 .titolo .corrente{margin-left:auto;font-size:14px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
 
-/* Barra schede in basso */
-nav.schede{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;
-  border-top:1px solid var(--line);display:flex;justify-content:center;
-  padding-bottom:env(safe-area-inset-bottom)}
-nav.schede button{flex:1;max-width:220px;border:0;background:none;padding:10px 4px 12px;
-  font-size:14px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+/* Menu laterale (1.20.0): sostituisce la barra delle schede in basso */
+header.testata{display:flex;align-items:center;gap:10px}
+header.testata .titolo{flex:1;min-width:0}
+.btn-menu{flex-shrink:0;width:48px;height:44px;margin:-8px 0;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:24px;line-height:1;padding:0}
+.velo-menu{position:fixed;inset:0;background:rgba(30,40,35,.35);z-index:45}
+nav.schede{position:fixed;top:0;right:0;bottom:0;width:min(300px,82vw);z-index:46;background:#fff;
+  border-left:1px solid var(--line);display:flex;flex-direction:column;gap:4px;overflow:auto;
+  padding:12px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:-6px 0 24px rgba(0,0,0,.12)}
+nav.schede button{border:0;border-radius:10px;background:none;padding:10px 12px;min-height:54px;font-size:17px;
+  color:var(--ink);display:flex;align-items:center;gap:12px;text-align:left;flex-shrink:0}
 nav.schede button .ico{font-size:22px;line-height:1}
-nav.schede button.attiva{color:var(--accent);font-weight:600}
+nav.schede button.attiva{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav.schede #menu-griglia{border-top:1px solid var(--line);border-radius:0;margin-top:6px}
+
+/* Griglia in Correzione (1.20.0): striscia dopo il punteggio e riquadro con la pressione lunga */
+.pulsanti button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.striscia{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:25;max-width:1076px;margin:0 auto;
+  display:flex;align-items:stretch;gap:6px;background:#fff;border:2px solid var(--b,var(--line));border-radius:14px;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);padding:6px}
+.striscia.in-alto{bottom:auto}
+.striscia .apri{flex:1;min-width:0;display:flex;gap:10px;align-items:center;border:0;background:none;text-align:left;padding:0}
+.striscia .pt,.spia .pt,table.fasce .pt{background:var(--c,#eef1ee);border-radius:9px;min-width:42px;padding:6px 8px;text-align:center;font-weight:700}
+.striscia .testo{flex:1;min-width:0;font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.striscia .chi{display:block;font-size:12px;color:var(--muted)}
+.striscia .chiudi{flex-shrink:0;width:44px;border:0;background:none;font-size:20px;color:var(--muted)}
+.spia{position:fixed;left:8px;right:8px;top:8px;z-index:60;max-width:760px;max-height:60vh;overflow:hidden;margin:0 auto;
+  background:#fff;border:3px solid var(--b,var(--line));border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.28);padding:12px 14px;
+  pointer-events:none;font-size:17px}
+.spia.in-basso{top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}
+.spia h3{margin:0 0 6px;display:flex;gap:10px;align-items:center;font-size:16px}
+.spia ul{margin:0;padding-left:20px}
+table.fasce{width:100%;border-collapse:collapse}
+table.fasce td{border-top:1px solid var(--line);padding:8px 4px;vertical-align:top}
+table.fasce td:first-child{width:64px}
+table.fasce .pt{display:block}
+table.fasce ul{margin:0;padding-left:18px}
 
 /* Elementi generici */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
@@ -267,16 +296,21 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
       <h1 id="titolo-app">Correttore Verifiche</h1><span class="ver" id="versione"></span>
       <span class="corrente" id="verifica-corrente"></span>
     </div>
+    <button type="button" class="btn-menu" id="btn-menu" aria-label="Menu" aria-expanded="false">☰</button>
   </header>
   <main id="contenuto"></main>
 </div>
-<nav class="schede" id="schede">
+<div class="velo-menu" id="velo-menu" hidden></div>
+<nav class="schede" id="schede" aria-label="Schede" hidden>
   <button data-tab="verifiche"><span class="ico">📋</span>Verifiche</button>
   <button data-tab="correzione"><span class="ico">✏️</span>Correzione</button>
   <button data-tab="riepilogo"><span class="ico">📊</span>Riepilogo</button>
   <button data-tab="esporta"><span class="ico">📤</span>Esporta</button>
   <button data-tab="impostazioni"><span class="ico">⚙️</span>Impostazioni</button>
+  <button type="button" id="menu-griglia" hidden><span class="ico">📖</span>Griglia di valutazione</button>
 </nav>
+<div class="striscia" id="striscia" hidden></div>
+<div class="spia" id="spia" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -284,7 +318,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.19.0';
+const VERSIONE = '1.20.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2131,6 +2165,7 @@ const stato = {
   oraleSel: null,       // studente aperto nella Correzione di un orale
   oraleElenco: new Set(),    // elenchi completi dei descrittori aperti ("idStudente|indicatore")
   oraleSolo: false,     // nasconde gli studenti già interrogati
+  striscia: null,       // riga e punteggio mostrati nella striscia della griglia
   ordineChip: null,     // ordine dei chip fissato a ogni ridisegno intero della Correzione (non si sposta a ogni tocco)
   persistente: null,
 };
@@ -2300,6 +2335,133 @@ function render() {
   const fn = { verifiche: renderVerifiche, correzione: renderCorrezione, riepilogo: renderRiepilogo,
     esporta: renderEsporta, impostazioni: renderImpostazioni }[db.ui.tab] || renderVerifiche;
   fn($('#contenuto'));
+  controllaStriscia();
+}
+
+/* ---------- Menu laterale (1.20.0) ---------- */
+function apriMenu(apri) {
+  const ver = verificaCorrente();
+  $('#menu-griglia').hidden = !(db.ui.tab === 'correzione' && ver && !eOrale(ver) && db.griglia.length);
+  $('#schede').hidden = !apri;
+  $('#velo-menu').hidden = !apri;
+  $('#btn-menu').setAttribute('aria-expanded', String(apri));
+}
+
+/* ---------- Griglia dello scritto in Correzione (1.20.0) ---------- */
+/* Fascia che contiene il punteggio v («6» oppure «7-8», anche «7–8» da un backup); null se la griglia non la prevede. */
+function fasciaPerPunto(griglia, v) {
+  return griglia.find(f => {
+    const n = f.punti.split(/[-–]/).map(Number);
+    return v >= Math.min(...n) && v <= Math.max(...n);
+  }) || null;
+}
+
+/* La griglia si consulta solo nella Correzione di uno scritto con una griglia caricata. */
+function grigliaConsultabile() {
+  const ver = verificaCorrente();
+  return db.ui.tab === 'correzione' && !!ver && !eOrale(ver) && db.griglia.length > 0;
+}
+
+function mostraStriscia(key, v) {
+  const d = datiRiga(key);
+  if (!d || v === null || !grigliaConsultabile()) { nascondiStriscia(); return; }
+  const f = fasciaPerPunto(db.griglia, v);
+  const el = $('#striscia');
+  el.className = 'striscia s' + v;
+  el.style.top = '';
+  el.innerHTML = '<button type="button" class="apri" title="Apri la griglia intera"><span class="pt">' + v + '</span>' +
+    '<span class="testo"><span class="chi">' + esc(d.st.cognome + ' ' + d.st.nome) + ' · Es. ' + (d.k + 1) +
+    (f && f.punti !== String(v) ? ' · fascia ' + esc(f.punti) : '') + '</span>' +
+    (f ? f.voci.map(esc).join(' · ') : 'La griglia non ha una fascia per questo punteggio.') + '</span></button>' +
+    '<button type="button" class="chiudi" aria-label="Chiudi">✕</button>';
+  el.hidden = false;
+  stato.striscia = { key, verId: d.ver.id, punto: v };
+  document.body.classList.add('con-striscia');
+  /* Se coprirebbe la riga appena segnata, va in alto, sotto l'intestazione. */
+  const riga = elementoRiga(key);
+  if (riga && riga.getBoundingClientRect().bottom > el.getBoundingClientRect().top) {
+    el.classList.add('in-alto');
+    const sotto = $('header.testata').getBoundingClientRect().bottom + 6;
+    /* Se c'è posto va anche sotto la barra dei comandi, per non coprire Annulla. */
+    const barra = $('.strumenti');
+    const sottoBarra = barra ? barra.getBoundingClientRect().bottom + 6 : sotto;
+    el.style.top = (sottoBarra > sotto && sottoBarra + el.offsetHeight <= riga.getBoundingClientRect().top ? sottoBarra : sotto) + 'px';
+  }
+}
+
+function nascondiStriscia() {
+  stato.striscia = null;
+  $('#striscia').hidden = true;
+  document.body.classList.remove('con-striscia');
+}
+
+/* La striscia sparisce se non corrisponde più a ciò che si vede (altra scheda o verifica, Annulla, riga nascosta). */
+function controllaStriscia() {
+  const x = stato.striscia;
+  if (!x) return;
+  const d = grigliaConsultabile() && verificaCorrente().id === x.verId ? datiRiga(x.key) : null;
+  if (!d || d.punto !== x.punto || !elementoRiga(x.key)) nascondiStriscia();
+}
+
+function apriGrigliaIntera() {
+  apriModale('<h2>Griglia di valutazione</h2><table class="fasce">' + db.griglia.map(f => {
+    const n = parseInt(f.punti, 10);
+    return '<tr><td><span class="pt s' + n + '">' + esc(f.punti) + '</span></td><td><ul>' + f.voci.map(v => '<li>' + esc(v) + '</li>').join('') + '</ul></td></tr>';
+  }).join('') + '</table><div class="azioni"><button type="button" class="btn primario" data-m="chiudi">Chiudi</button></div>',
+    (e, chiudi) => { if (e.target.closest('[data-m="chiudi"]')) chiudi(); });
+}
+
+/* Pressione lunga su un punteggio: mostra la fascia finché il dito resta giù, senza assegnare nulla. */
+const ATTESA_PRESSIONE = 450;
+const pressione = { timer: null, id: null, x: 0, y: 0, aperta: false, ingoia: null };
+
+function mostraSpia(v, y) {
+  const f = fasciaPerPunto(db.griglia, v);
+  const el = $('#spia');
+  el.className = 'spia s' + v + (y < window.innerHeight / 2 ? ' in-basso' : '');
+  el.innerHTML = '<h3><span class="pt">' + v + '</span>' + (f ? (f.punti !== String(v) ? 'Fascia ' + esc(f.punti) : 'Punteggio ' + v) : 'Nessuna fascia per questo punteggio') + '</h3>' +
+    (f ? '<ul>' + f.voci.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '');
+  el.hidden = false;
+}
+
+function finePressione() {
+  clearTimeout(pressione.timer);
+  pressione.id = null;
+  if (!pressione.aperta) return;
+  pressione.aperta = false;
+  $('#spia').hidden = true;
+  /* Il click che segue il rilascio (se il browser lo genera) va ignorato; poi si torna normali. */
+  const b = pressione.ingoia;
+  setTimeout(() => { if (pressione.ingoia === b) pressione.ingoia = null; }, 400);
+}
+
+function preparaPressioneLunga() {
+  document.addEventListener('pointerdown', e => {
+    if (pressione.id !== null) return;   // un secondo dito non interrompe la pressione in corso
+    pressione.ingoia = null;
+    if (!e.isPrimary || e.button > 0) return;
+    const b = e.target.closest('.pulsanti button[data-v]');
+    if (!b || !grigliaConsultabile()) return;
+    pressione.id = e.pointerId; pressione.x = e.clientX; pressione.y = e.clientY;
+    pressione.timer = setTimeout(() => {
+      if (!b.isConnected) return;
+      pressione.aperta = true;
+      pressione.ingoia = b;
+      mostraSpia(parseInt(b.dataset.v, 10), pressione.y);
+    }, ATTESA_PRESSIONE);
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerId === pressione.id && !pressione.aperta && Math.hypot(e.clientX - pressione.x, e.clientY - pressione.y) > 10) finePressione();
+  });
+  ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, e => { if (e.pointerId === pressione.id) finePressione(); }));
+  /* Con il riquadro aperto un piccolo movimento del dito non deve far scorrere la pagina. */
+  document.addEventListener('touchmove', e => { if (pressione.aperta && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('.pulsanti button[data-v]')) e.preventDefault(); });
+  window.addEventListener('blur', finePressione);
+  document.addEventListener('visibilitychange', finePressione);
+  document.addEventListener('click', e => {
+    if (pressione.ingoia && e.target.closest('button') === pressione.ingoia) { e.stopPropagation(); e.preventDefault(); pressione.ingoia = null; }
+  }, true);
 }
 
 /* ---------- 5.1 Verifiche ---------- */
@@ -2973,6 +3135,7 @@ function aggiornaContatori() {
   if (bp) bp.disabled = !stato.ripeti.length;
   const br = $('#btn-riordina');
   if (br) br.classList.toggle('evidenzia', stato.vistaVecchia);
+  controllaStriscia();
 }
 
 /* Contatore dell'intestazione: per uno studente vale su tutti i suoi esercizi, anche quelli nascosti. */
@@ -3155,6 +3318,7 @@ function premiPunteggio(key, v) {
   aggiornaContatori();
   if (nuovo !== null && db.ui.avanza) impostaFocus(chiaveSuccessiva(key), true);
   else impostaFocus(key, false);
+  mostraStriscia(key, nuovo);
 }
 
 function impostaPunto(d, valore) {
@@ -4297,8 +4461,17 @@ function avvia() {
   chiediArchiviazionePersistente();
   document.getElementById('schede').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');
-    if (b) vaiA(b.dataset.tab);
+    if (b) { apriMenu(false); vaiA(b.dataset.tab); }
   });
+  $('#btn-menu').addEventListener('click', () => apriMenu($('#schede').hidden));
+  $('#velo-menu').addEventListener('click', () => apriMenu(false));
+  $('#menu-griglia').addEventListener('click', () => { apriMenu(false); apriGrigliaIntera(); });
+  $('#striscia').addEventListener('click', e => {
+    if (e.target.closest('.chiudi')) nascondiStriscia();
+    else if (e.target.closest('.apri')) apriGrigliaIntera();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') apriMenu(false); });
+  preparaPressioneLunga();
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-sez-toggle]');
     if (b) alternaSezione(b);

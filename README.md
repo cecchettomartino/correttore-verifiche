@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.19.0**
+Versione corrente: **1.20.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -61,6 +61,9 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
 
 ## 3. Come funziona
 
+**Menu ☰ (1.20.0)**: in alto a destra; da lì si passa tra Verifiche, Correzione, Riepilogo, Esporta e Impostazioni.
+**Consultare la griglia in Correzione**: tieni premuto un punteggio per leggerne la fascia (rilasciando non viene assegnato nulla); dopo un tocco normale la striscia mostra la riga del punteggio dato, e toccandola si apre la griglia intera.
+
 1. **Impostazioni** → incolla l'elenco studenti → *Importa*. Controlla i tipi di verifica.
 2. **Verifiche** → *＋ Nuova verifica*: classe, data, argomento, numero di esercizi per ogni tipo (0 = tipo non usato).
 3. **Correggi** → in **👥 Studenti** segna gli assenti e cambia tipo a chi fa il recupero (o il recupero DSA).
@@ -99,6 +102,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.20.0** — 13/12/2026 — **Griglia sempre a portata di mano (solo scritto).** Tenendo premuto un punteggio compare la fascia della griglia, che sparisce al rilascio senza assegnare nulla. Dopo ogni punteggio una striscia mostra la riga corrispondente (✕ per chiuderla; toccandola si apre la griglia intera, raggiungibile anche dal menu). Le schede in basso sono ora nel menu **☰** in alto a destra. Serve aver caricato la griglia dello scritto nelle Impostazioni. Nessuna migrazione; aggiornare riaprendo l'app due volte.
 - **1.19.0** — 12/12/2026 — **Passaggio tra dispositivi.** In Impostazioni → Backup il pulsante «📲 Invia all'altro dispositivo» apre la condivisione di Android (es. Quick Share) con il backup in un file `.txt`; sull'altro dispositivo si usa «Ripristina da file» (che ora accetta anche i `.txt`). La conferma di ripristino mostra la data del file e dell'ultima modifica e avvisa se il file è più vecchio o se ci sono dati non ancora salvati né inviati. Il ripristino **sostituisce** i dati, non li unisce. Il file contiene i dati in chiaro: meglio Quick Share (diretto, senza cloud) e cancellarlo dai Download dopo il ripristino. Aggiornare l'app su entrambi i dispositivi.
 - **1.18.0** — 12/12/2026 — **Sedute di interrogazioni.** Pulsante «＋ Interrogazioni» in Verifiche: scegli classe, data, argomento e **gli studenti da interrogare** (accanto a ognuno: quante volte è già stato interrogato e l'ultima data; «Tutti»/«Nessuno»). In Correzione compaiono solo gli studenti scelti, con «＋ Studenti» per aggiungerne. Lo stesso studente può stare in più sedute e ogni interrogazione conta come una prova nella media. Le sedute create con la 1.15–1.17 restano valide (senza elenco = tutta la classe). Nessuna migrazione.
 - **1.17.0** — 12/12/2026 — **Date diverse per tipo di verifica.** Nella modifica di una verifica scritta, per ogni tipo (es. recupero) si può indicare un'altra data; vuoto = data della verifica. Le esportazioni (formato lungo e largo) e le schede delle griglie usano la data del tipo di ciascuno studente; la data per tipo si vede nella voce della verifica. Nessuna migrazione.

@@ -15,6 +15,8 @@ def con_apertura_automatica(pg):
         if 'sez-testa' in str(sel) or 'data-sez' in str(sel):
             return orig_click(sel, *a, **k)
         apri_tutto(pg)
+        if str(sel).startswith('nav '):   # dalla 1.20.0 le schede stanno nel menu ☰
+            orig_click('#btn-menu')
         r = orig_click(sel, *a, **k)
         apri_tutto(pg)
         return r

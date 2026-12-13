@@ -78,7 +78,7 @@ def main():
         verifica(len(db()['grigliaOrale']['indicatori']) == 3, 'griglia salvata')
 
         # 3. Nuova verifica orale
-        pg.click('nav [data-tab=verifiche]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=verifiche]')
         pg.click('[data-az=nuova-orale]')
         verifica(pg.input_value('#ed-prova') == 'orale', 'il pulsante Interrogazioni apre una seduta orale')
         verifica(not pg.locator('#ed-scritta').is_visible(), 'esercizi nascosti per l\'orale')
@@ -96,7 +96,7 @@ def main():
         verifica('Orale' in pg.inner_text('#vista, main') or True, 'ok')
 
         # 4. Correzione dell'orale
-        pg.click('nav [data-tab=correzione]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=correzione]')
         verifica(pg.locator('.orale-st').count() == 3, 'tre studenti della 3B')
         verifica('Interrogati 0/3' in pg.inner_text('#av-testo'), 'avanzamento iniziale')
         pg.locator('.orale-st[data-st=s2] [data-az=orale-apri]').click()
@@ -135,7 +135,7 @@ def main():
         verifica('attivo' not in pg.locator('label:has([data-orale-solo])').get_attribute('class'), 'chip "Nascondi già interrogati" spento')
 
         # 5. Riepilogo: tutte le classi, comprimibili, con scelta della verifica
-        pg.click('nav [data-tab=riepilogo]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=riepilogo]')
         verifica(pg.locator('.sez').count() == 2, 'due classi nel Riepilogo')
         verifica(pg.locator('select[data-riep]:visible').count() == 1, 'solo la classe corrente è aperta')
         verifica(pg.locator('table.tab[data-classe="3B"]').count() == 1, 'tabella della 3B')
@@ -168,16 +168,16 @@ def main():
         verifica(pg.locator('.orale-st').count() == 3, 'ordine per media anche nell\'orale')
 
         # 6. Esporta (torna alla verifica orale):
-        pg.click('nav [data-tab=riepilogo]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=riepilogo]')
         pg.select_option('select[data-riep="3B"]', vo[0]['id'])
         pg.locator('[data-az=correggi-difficolta]:visible').first.click()
         # Esporta: voci comprimibili, orale senza griglie PDF
-        pg.click('nav [data-tab=esporta]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=esporta]')
         verifica(pg.locator('#card-griglie').count() == 0, 'niente stampa griglie per l\'orale')
         verifica('Bianchi' in pg.input_value('#exp-largo'), 'esportazione largo orale')
 
         # 7. Correzione di uno scritto: gruppi comprimibili (per studente, per esercizio)
-        pg.click('nav [data-tab=correzione]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=correzione]')
         pg.select_option('select[data-imp=verifica]', 'v1')
         verifica(pg.locator('.gruppo-testa').count() >= 2 and pg.locator('.gruppo-corpo:visible').count() == pg.locator('.gruppo-corpo').count(), 'gruppi aperti all\'inizio')
         pg.locator('.gruppo-testa').first.click()
@@ -186,8 +186,8 @@ def main():
         verifica(pg.locator('.gruppo-corpo:visible').count() == 0, 'comprimi tutti')
         pg.click('[data-az=espandi-tutti]')
         verifica(pg.locator('.gruppo-corpo:visible').count() == pg.locator('.gruppo-corpo').count(), 'espandi tutti')
-        pg.click('nav [data-tab=verifiche]')
-        pg.click('nav [data-tab=verifiche]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=verifiche]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=verifiche]')
         verifica(pg.locator('.sez-testa', has_text='3B').count() >= 1 and pg.locator('.sez-testa', has_text='4A').count() >= 1, 'verifiche raggruppate per classe')
         # 7b. Seconda seduta: solo alcuni studenti, e chi è già stato interrogato lo mostra; stesso studente ripetibile
         pg.click('[data-az=nuova-orale]')
@@ -199,7 +199,7 @@ def main():
         pg.click('[data-az=salva]')
         seconde = [v for v in db()['verifiche'] if v.get('prova') == 'orale' and v['argomento'] == 'Seconda seduta finta']
         verifica(len(seconde) == 1 and seconde[0]['interrogandi'] == ['s2'], 'seconda seduta con un solo studente (già interrogato: si può ripetere)')
-        pg.click('nav [data-tab=correzione]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=correzione]')
         verifica(pg.locator('.orale-st').count() == 1, 'in correzione solo lo studente scelto')
         pg.locator('[data-az=orale-modifica]').click()
         pg.locator('input[data-int="s3"]').check()
@@ -217,7 +217,7 @@ def main():
         verifica(pg.locator('input[data-int="s2"]').is_disabled(), 'chi ha già un voto è bloccato')
         pg.click('[data-az=annulla]')
         pg.select_option('select[data-imp=verifica]', vo[0]['id'])
-        pg.click('nav [data-tab=verifiche]')
+        pg.click('#btn-menu'); pg.click('nav [data-tab=verifiche]')
 
         # 8. Date diverse per tipo (1.17.0)
         pg.locator('.verifica[data-id=v1] [data-az=modifica]').click()
