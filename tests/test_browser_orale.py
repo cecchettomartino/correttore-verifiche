@@ -150,15 +150,9 @@ def main():
         verifica('Tipo' not in pg.locator('table.tab[data-classe="3B"] thead').inner_text(), 'orale: niente colonna Tipo')
         pg.screenshot(path=f'{SHOT}/orale_03_riepilogo.png')
 
-        # 5b. Riepilogo: colonna Prec. (media delle altre verifiche) ordinabile e pulsante «Correggi partendo dai più in difficoltà»
+        # 5b. Riepilogo: niente colonna Prec., resta il pulsante «Correggi partendo dai più in difficoltà»
         pg.select_option('select[data-riep="3B"]', 'v1')
-        verifica(pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').count() == 1, 'colonna Prec. presente')
-        pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').click()
-        nomi = pg.locator('table.tab[data-classe="3B"] tbody tr td.nome').all_inner_texts()
-        verifica(nomi[0].startswith('Rossi') and nomi[1].startswith('Bianchi') and nomi[2].startswith('Verdi'), f'dalla media più bassa, senza media in fondo: {nomi}')
-        pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').click()
-        nomi = pg.locator('table.tab[data-classe="3B"] tbody tr td.nome').all_inner_texts()
-        verifica(nomi[0].startswith('Bianchi') and nomi[2].startswith('Verdi'), f'invertito: chi non ha media resta in fondo: {nomi}')
+        verifica(pg.locator('table.tab[data-classe="3B"] th[data-col=prec]').count() == 0, 'colonna Prec. tolta')
         pg.locator('[data-az=correggi-difficolta]:visible').first.click()
         verifica(db()['ui']['ordine'] == 'prec' and db()['ui']['verificaId'] == 'v1', 'impostato ordine per media più bassa')
         gruppi = pg.locator('.gruppo-testa .nome, .gruppo-testa').all_inner_texts()
