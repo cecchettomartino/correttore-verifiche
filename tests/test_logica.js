@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1636,6 +1636,50 @@ test('fascia della griglia per un punteggio, anche con il trattino lungo di un b
   assert.strictEqual(L.fasciaPerPunto(g, 5).voci[0], 'finto b');
   assert.strictEqual(L.fasciaPerPunto(g, 10).voci[0], 'finto c');
   assert.strictEqual(L.fasciaPerPunto(g, 3), null);
+});
+
+test('nota: si salva, si toglie, limite di lunghezza; dati senza note invariati (1.22.0)', () => {
+  const { db, ver } = dbProva();
+  const st = db.studenti[0];
+  L.rigaDi(db, ver, st).punti = [8, 7, 6, 5];
+  const prima = JSON.stringify(L.migraDb(JSON.parse(JSON.stringify(db))));
+  assert.ok(!/"nota"/.test(prima), 'nessun campo aggiunto ai dati esistenti');
+  assert.deepStrictEqual(Array.from(L.migraDb(JSON.parse(prima)).verifiche[0].righe[st.id].punti), [8, 7, 6, 5]);
+  const senza = L.impronta(db);
+  L.impostaNota(db, ver, st, 'Buon lavoro ' + 'x'.repeat(300));
+  assert.strictEqual(L.notaDi(ver, st.id).length, L.MAX_NOTA);
+  assert.notStrictEqual(L.impronta(db), senza, 'la nota conta come modifica');
+  assert.strictEqual(L.notaDi(L.migraDb(JSON.parse(JSON.stringify(db))).verifiche[0], st.id), L.notaDi(ver, st.id));
+  L.impostaNota(db, ver, st, '   ');
+  assert.strictEqual(L.notaDi(ver, st.id), '');
+  assert.strictEqual(L.impronta(db), senza);
+});
+
+test('nota: anche senza punteggi non viene considerata riga vuota (1.22.0)', () => {
+  const { db, ver } = dbProva();
+  const senza = L.impronta(db);
+  L.impostaNota(db, ver, db.studenti[0], 'solo nota');
+  assert.notStrictEqual(L.impronta(db), senza);
+});
+
+test('nota nella griglia: scheda, ordine con i chip, al massimo 3 righe (1.22.0)', () => {
+  const { db, ver } = dbProva();
+  const st = db.studenti[0];
+  L.rigaDi(db, ver, st).punti = [8, 7, 6, 5];
+  assert.ok(!('nota' in L.datiGriglie(db, ver).schede[0]));
+  L.impostaNota(db, ver, st, 'rivedere\nle   frazioni');
+  const s = L.datiGriglie(db, ver).schede[0];
+  assert.strictEqual(s.nota, 'rivedere le frazioni');
+  s.note = 'Es. 1: segno';
+  const due = L.righeOsservazioni(s, { noteChip: true }, 370);
+  assert.deepStrictEqual(Array.from(due.righe), ['rivedere le frazioni', 'Es. 1: segno']);
+  assert.strictEqual(due.tagliate, false);
+  assert.deepStrictEqual(Array.from(L.righeOsservazioni(s, {}, 370).righe), ['rivedere le frazioni']);
+  s.note = 'parola '.repeat(200);
+  const tante = L.righeOsservazioni(s, { noteChip: true }, 370);
+  assert.strictEqual(tante.righe.length, 3);
+  assert.strictEqual(tante.tagliate, true);
+  assert.strictEqual(L.opzioniScheda(s, {}).nota, true);
 });
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

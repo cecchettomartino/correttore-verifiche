@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.21.0
+  Correttore Verifiche — versione 1.22.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -134,6 +134,8 @@ label.campo > *{color:var(--ink)}
 .gruppo-testa .cont{font-weight:400;color:var(--muted);font-size:14px}
 .gruppo-testa .voto{margin-left:auto;font-size:14px;font-weight:600;color:var(--accent)}
 .gruppo-testa .voto.provv{color:var(--muted);font-weight:500}
+.nota-st{margin:4px 0 2px;text-align:right}
+.nota-st textarea{min-height:56px;font-family:inherit;font-size:15px;text-align:left}
 .gruppo-testa .nascondi{margin-left:8px;font-weight:400;min-height:34px;padding:4px 10px}
 .scelta-ver{margin-top:10px}
 .scelta-ver select{width:100%;font-weight:600}
@@ -318,7 +320,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.21.0';
+const VERSIONE = '1.22.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -451,6 +453,8 @@ function normalizzaVerifica(v) {
       if (chip) righe[id].chip = chip;
       const orale = normalizzaOraleRiga(r.orale);
       if (orale) righe[id].orale = orale;
+      const nota = normalizzaNota(r.nota);
+      if (nota) righe[id].nota = nota;
     }
   });
   const out = { id: v.id, classe: comeTesto(v.classe), data: comeTesto(v.data), argomento: comeTesto(v.argomento), esercizi, righe,
@@ -559,6 +563,25 @@ function studentiDiClasse(db, classe) {
 
 function tipoPredefinito(db, st) {
   return st.dsa ? db.tipoDefaultDsa : db.tipoDefault;
+}
+
+/* ---------- Nota per studente (1.22.0): finisce in «Osservazioni» sulla griglia ---------- */
+const MAX_NOTA = 200;
+
+/* Testo così come scritto, entro il limite; solo spazi = nessuna nota. */
+function normalizzaNota(x) {
+  const t = typeof x === 'string' ? x.slice(0, MAX_NOTA) : '';
+  return t.trim() ? t : '';
+}
+
+function notaDi(ver, stId) {
+  const r = ver.righe[stId];
+  return (r && r.nota) || '';
+}
+
+function impostaNota(db, ver, st, testo) {
+  const r = rigaDi(db, ver, st), nota = normalizzaNota(testo);
+  if (nota) r.nota = nota; else delete r.nota;
 }
 
 /* Restituisce (creandola se manca) la riga dello studente nella verifica. */
@@ -1670,6 +1693,8 @@ function datiGriglie(db, ver) {
     const scheda = { stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(dataPerTipo(ver, s.riga.tipo)),
       titolo: pulisci(ver.titoloStampa) || pulisci(ver.argomento) || 'Verifica di matematica',
       punti: s.punti.slice(), totale: s.totale, voto: s.voto };
+    const nota = pulisci(notaDi(ver, st.id));
+    if (nota) scheda.nota = nota;
     if (chipAttivi(db) && db.opzioni.noteChip) {
       const note = testoNoteChip(db, ver, st, s.punti.length);
       if (note) scheda.note = note;
@@ -1841,7 +1866,7 @@ function tabellaDescrittori(p, x, y, w, griglia, corpo) {
    Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma.
    Testata reale nel caso peggiore: 122,5 pt (124 = margine minimo, così le griglie accettate fino alla 1.10 stanno ancora). */
 function corpoGriglia(griglia, nEs, opz) {
-  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 11 + 4 + (opz && (opz.osservazioni || opz.noteChip) ? 62 : 0) + 22;
+  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 11 + 4 + (opz && (opz.osservazioni || opz.noteChip || opz.nota) ? 62 : 0) + 22;
   const spazio = A5.h - MARGINE - testata - punteggi - coda;
   return CORPI_GRIGLIA.find(c => altezzaDescrittori(griglia, A5.w - 2 * MARGINE, c) <= spazio) || null;
 }
@@ -1901,6 +1926,16 @@ function tabellaPunteggi(p, x, y, w, scheda, opz) {
     [{ t: tot, f: 'F2', c: 11 }, voto]]);
 }
 
+/* Chi ha una nota riserva lo spazio per le osservazioni anche a opzioni spente. */
+function opzioniScheda(scheda, opz) { return scheda.nota ? Object.assign({}, opz, { nota: true }) : opz; }
+
+/* Le righe (al massimo 3) sotto «Osservazioni»: prima la nota del docente, poi i chip se richiesti. */
+function righeOsservazioni(scheda, opz, w) {
+  const aCapoNota = t => t ? aCapo(t, 'F1', 8.5, w) : [];
+  const tutte = aCapoNota(scheda.nota).concat(aCapoNota(opz.noteChip ? scheda.note : ''));
+  return { righe: limitaRighe(tutte, 3, 'F1', 8.5, w), tagliate: tutte.length > 3 };
+}
+
 /* Riga del voto con il calcolo sui numeri dello studente e (facoltative) righe per le osservazioni. */
 function pieDiGriglia(p, x, y, w, scheda, opz) {
   const max = 10 * scheda.punti.length;
@@ -1908,7 +1943,7 @@ function pieDiGriglia(p, x, y, w, scheda, opz) {
   const righe = ['Voto = 1 + 9 · ' + scheda.totale + ' / ' + max + ' = ' + formatta2(scheda.voto) + resto];
   righe.forEach((r, i) => { scrivi(p, x, y + 9 + i * 11, r, 'F1', 9); });
   y += righe.length * 11 + 4;
-  const note = opz.noteChip && scheda.note ? limitaRighe(aCapo(scheda.note, 'F1', 8.5, w), 3, 'F1', 8.5, w) : [];
+  const note = righeOsservazioni(scheda, opz, w).righe;
   if (opz.osservazioni || note.length) {
     scrivi(p, x, y + 10, 'Osservazioni:', 'F2', 9);
     if (opz.osservazioni) for (let i = 1; i <= 3; i++) linea(p, x, y + 10 + i * 16, x + w, y + 10 + i * 16, 0.5);
@@ -1923,7 +1958,7 @@ function disegnaGriglia(p, x0, scheda, opz) {
   const x = x0 + MARGINE, w = A5.w - 2 * MARGINE;
   let y = testataGriglia(p, x, w, scheda, opz);
   const griglia = opz.griglia || [];
-  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length, opz) || 6);
+  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length, opzioniScheda(scheda, opz)) || 6);
   y += 10;
   y = tabellaPunteggi(p, x, y, w, scheda, opz) + 7;
   pieDiGriglia(p, x, y, w, scheda, opz);
@@ -2100,7 +2135,7 @@ function impronta(db) {
       const r = v.righe[id], st = d.studenti.find(s => s.id === id);
       r.punti = r.punti.slice();
       while (r.punti.length && r.punti[r.punti.length - 1] == null) r.punti.pop();
-      if (!r.punti.length && !r.assente && !r.chip && !r.orale && (!st || r.tipo === tipoPredefinito(d, st))) delete v.righe[id];
+      if (!r.punti.length && !r.assente && !r.chip && !r.orale && !r.nota && (!st || r.tipo === tipoPredefinito(d, st))) delete v.righe[id];
     });
   });
   const ordina = x => Array.isArray(x) ? x.map(ordina)
@@ -2161,6 +2196,7 @@ const stato = {
   annulla: [],          // pila delle modifiche per il pulsante Annulla
   ripeti: [],           // pila delle modifiche annullate, per il pulsante Ripeti
   riepOrd: new Map(),   // ordinamento del Riepilogo, per classe: "3B" → { col, dir }
+  noteAperte: new Set(),     // campi nota aperti e ancora vuoti ("idVerifica|idStudente")
   gruppiChiusi: new Set(),   // gruppi compressi nella Correzione ("idVerifica|idGruppo")
   oraleSel: null,       // studente aperto nella Correzione di un orale
   oraleElenco: new Set(),    // elenchi completi dei descrittori aperti ("idStudente|indicatore")
@@ -2811,6 +2847,7 @@ function renderCorrezione(el) {
   el.innerHTML = htmlSceltaVerifica(ver) + htmlFiltri(ver) + htmlStrumenti() + avviso + '<div id="elenco">' + corpo + '</div>';
   el.onclick = gestisciClickCorrezione;
   el.onchange = gestisciChangeCorrezione;
+  el.oninput = e => { if (e.target.dataset.nota) scriviNota(e.target); };
   aggiornaContatori();
 }
 
@@ -2891,7 +2928,49 @@ function htmlGruppo(g) {
   const testa = '<div class="gruppo-testa' + (chiuso ? ' chiuso' : '') + '" data-g="' + esc(g.id) + '" title="Tocca per comprimere o espandere">' +
     '<span class="arr">▸</span><span>' + esc(g.label) + '</span>' +
     '<span class="cont"></span><span class="voto"></span>' + htmlBottoneNascondi(g) + '<span class="media"></span></div>';
-  return testa + '<div class="gruppo-corpo" data-gb="' + esc(g.id) + '"' + (chiuso ? ' hidden' : '') + '>' + g.keys.map(htmlRiga).join('') + '</div>';
+  return testa + '<div class="gruppo-corpo" data-gb="' + esc(g.id) + '"' + (chiuso ? ' hidden' : '') + '>' + g.keys.map(htmlRiga).join('') + htmlNotaGruppo(ver, g) + '</div>';
+}
+
+/* Sotto le righe dello studente (solo raggruppando per studente): pulsante, o campo se c'è una nota. */
+function htmlNotaGruppo(ver, g) {
+  if (!ver || db.ui.gruppo !== 'studente' || !g.stId) return '';
+  const aperta = notaDi(ver, g.stId) || stato.noteAperte.has(ver.id + '|' + g.stId);
+  return '<div class="nota-st" data-nota-st="' + esc(g.stId) + '">' + (aperta ? htmlCampoNota(ver, g.stId)
+    : '<button class="btn piccolo tenue" data-az="nota-apri">📝 Nota</button>') + '</div>';
+}
+
+function htmlCampoNota(ver, stId) {
+  const nota = notaDi(ver, stId);
+  return '<textarea data-nota="' + esc(stId) + '" maxlength="' + MAX_NOTA + '" rows="2" aria-label="Nota per le osservazioni" ' +
+    'placeholder="Nota per le Osservazioni della griglia">' + esc(nota) + '</textarea>' +
+    '<div class="piccolo muted conta-nota">' + nota.length + '/' + MAX_NOTA + '</div>';
+}
+
+function apriNota(box) {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  stato.noteAperte.add(ver.id + '|' + box.dataset.notaSt);
+  box.innerHTML = htmlCampoNota(ver, box.dataset.notaSt);
+  box.querySelector('textarea').focus();
+}
+
+/* La nota entra subito nei dati; il salvataggio aspetta una pausa nella scrittura (salva() non è istantaneo). */
+let timerNota = null;
+
+function scriviNota(campo) {
+  const ver = verificaCorrente(), st = trovaStudente(db, campo.dataset.nota);
+  if (!ver || !st) return;
+  impostaNota(db, ver, st, campo.value);
+  campo.nextElementSibling.textContent = campo.value.length + '/' + MAX_NOTA;
+  clearTimeout(timerNota);
+  timerNota = setTimeout(salvaNota, 500);
+}
+
+function salvaNota() {
+  if (timerNota === null) return;
+  clearTimeout(timerNota);
+  timerNota = null;
+  salva();
 }
 
 /* Gruppi compressi nella Correzione (solo in memoria: si perdono alla chiusura dell'app). */
@@ -3216,12 +3295,14 @@ function azioneCorrezione(az, el) {
     case 'annulla': annullaUltima(); break;
     case 'ripeti': ripetiUltima(); break;
     case 'partecipanti': apriPartecipanti(); break;
+    case 'nota-apri': apriNota(el.closest('.nota-st')); break;
     case 'chip-apri': apriChipModale(el.closest('.riga').dataset.key); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
   }
 }
 
 function gestisciChangeCorrezione(e) {
+  if (e.target.dataset.nota) { salvaNota(); return; }
   if (e.target.dataset.filtroTipo) { cambiaFiltro('tipi', e.target.dataset.filtroTipo, !e.target.checked); return; }
   if (e.target.dataset.filtroEs) { cambiaFiltro('esercizi', parseInt(e.target.dataset.filtroEs, 10), !e.target.checked); return; }
   if (e.target.hasAttribute('data-filtro-solo')) { impostaSoloDaCorreggere(e.target.checked); return; }
@@ -3864,6 +3945,15 @@ function htmlCardReportChip(ver) {
 }
 
 /* ---------- 5.4 bis Griglie PDF ---------- */
+/* Chi va controllato prima di stampare: osservazioni tagliate, o griglia che con la nota non sta nel foglio. */
+function htmlAvvisiNote(schede) {
+  const opz = opzioniStampa(db), w = A5.w - 2 * MARGINE;
+  const elenco = (testo, lista) => lista.length ? '<div class="avviso">' + testo + ': ' + lista.map(s => esc(s.nome)).join(', ') + '</div>' : '';
+  return elenco('⚠️ Osservazioni oltre le 3 righe (saranno tagliate)', schede.filter(s => righeOsservazioni(s, opz, w).tagliate)) +
+    elenco('⚠️ PDF non creabile: con la nota la griglia non sta nel foglio per', schede.filter(s => s.nota && db.griglia.length &&
+      !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opz))));
+}
+
 function htmlCardGriglie(ver) {
   const d = datiGriglie(db, ver), o = db.stampa;
   const elenco = (titolo, lista) => lista.length ? '<p class="piccolo muted">' + titolo + ' (' + lista.length + '): ' + lista.map(esc).join(', ') + '</p>' : '';
@@ -3872,7 +3962,7 @@ function htmlCardGriglie(ver) {
     '<button class="btn piccolo" data-az="vai-impostazioni">Carica griglia</button></div>';
   return '<div class="card" id="card-griglie"><h2>🖨 Griglie da consegnare (PDF)</h2>' +
     '<p class="piccolo muted">Una griglia per ogni studente corretto del tutto: <b>' + d.schede.length + '</b> pronte.</p>' +
-    senzaGriglia + elenco('Non ancora completi, esclusi', d.incompleti) + elenco('Assenti, esclusi', d.assenti) +
+    senzaGriglia + htmlAvvisiNote(d.schede) + elenco('Non ancora completi, esclusi', d.incompleti) + elenco('Assenti, esclusi', d.assenti) +
     '<div class="griglia2">' +
     '<label class="campo">Titolo della verifica<input type="text" data-stampa="titolo" value="' + esc(ver.titoloStampa || '') +
       '" placeholder="' + esc(ver.argomento || 'Verifica di matematica') + '"></label>' +
@@ -3942,7 +4032,7 @@ function puoCondividerePdf() {
 
 function creaFilePdf(ver) {
   const schedeTutte = datiGriglie(db, ver).schede;
-  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniStampa(db)))) return null;
+  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opzioniStampa(db))))) return null;
   const scelto = $('#pdf-studente').value;
   const schede = schedeTutte.filter(s => !scelto || s.stId === scelto);
   if (!schede.length) return null;
@@ -4500,6 +4590,9 @@ function avvia() {
     else if (e.target.closest('.apri')) apriGrigliaIntera();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') apriMenu(false); });
+  /* Se si chiude o si cambia app mentre si scrive una nota, salvarla subito. */
+  document.addEventListener('visibilitychange', salvaNota);
+  window.addEventListener('pagehide', salvaNota);
   preparaPressioneLunga();
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-sez-toggle]');
