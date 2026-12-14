@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.24.2
+  Correttore Verifiche — versione 1.25.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -291,6 +291,13 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* Prova orale (1.18.0) */
 .orale-st{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .orale-st.aperto{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.orale-riga{display:flex;flex-wrap:wrap;align-items:center}
+.orale-riga .orale-testa{flex:1 1 300px;width:auto}
+.orale-registro{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:8px;margin:6px 10px;padding:4px 4px 4px 10px;background:#f7f8f6;border:1px solid var(--line);border-radius:10px}
+.orale-registro .testo{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;font-size:13px;line-height:1.35;color:var(--ink)}
+.orale-registro .testo span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.orale-registro.aperta .testo span{display:block}
+.orale-registro textarea{position:absolute;left:-9999px;width:1px;height:1px}
 .orale-testa{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;min-height:58px;text-align:left}
 .orale-testa .nome{flex:1;min-width:0;font-weight:600}
 .orale-testa .nome .sub{display:block;font-weight:400;font-size:13px;color:var(--muted)}
@@ -345,7 +352,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.24.2';
+const VERSIONE = '1.25.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2242,6 +2249,7 @@ const stato = {
   noteChiuse: new Set(),     // note con testo chiuse a mano ("idVerifica|idStudente")
   gruppiChiusi: new Set(),   // gruppi compressi nella Correzione ("idVerifica|idGruppo")
   oraleSel: null,       // studente aperto nella Correzione di un orale
+  oraleNote: new Set(),      // note per il registro aperte per intero (id studente)
   oraleElenco: new Set(),    // elenchi completi dei descrittori aperti ("idStudente|indicatore")
   oraleSolo: false,     // nasconde gli studenti già interrogati
   striscia: null,       // riga e punteggio mostrati nella striscia della griglia
@@ -3687,6 +3695,33 @@ function testoVotoOrale(s) {
   return (s.completo ? '' : 'provv. ') + formatta2(s.votoParziale) + ' (' + votoQuarti(s.votoParziale) + ')';
 }
 
+/* Nota per il registro (1.25.0): «Indicatore: descrittore; …» dai punteggi scelti, oppure il testo del rifiuto.
+   Si ricava ogni volta da punteggi e griglia: non si salva. */
+function notaRegistro(db, ver, st) {
+  if (!grigliaOraleOk(db)) return '';
+  const g = db.grigliaOrale, s = statoStudenteOrale(db, ver, st);
+  const senzaPunto = t => t.replace(/[\s.;,]+$/, '');
+  if (s.rifiuto) return senzaPunto(g.rifiuto.testo) + '.';
+  const parti = [];
+  g.indicatori.forEach((ind, i) => {
+    if (s.punti[i] === null) return;
+    const testi = ind.voci.filter(v => Math.abs(v.punti - s.punti[i]) < 1e-9).map(v => senzaPunto(v.testo)).filter(Boolean);
+    if (testi.length) parti.push(ind.nome + ': ' + testi.join(' / '));
+  });
+  return parti.length ? parti.join('; ') + '.' : '';
+}
+
+/* Riquadro accanto al voto: un tocco sul testo lo apre per intero. */
+function htmlNotaRegistro(ver, st) {
+  const nota = notaRegistro(db, ver, st);
+  if (!nota) return '';
+  const aperta = stato.oraleNote.has(st.id);
+  return '<div class="orale-registro' + (aperta ? ' aperta' : '') + '"><button type="button" class="testo" data-az="orale-nota" aria-expanded="' + aperta +
+    '" title="Tocca per leggere tutta la nota"><span>' + esc(nota) + '</span></button>' +
+    '<button type="button" class="btn piccolo" data-az="orale-copia" aria-label="Copia la nota per il registro">📋 Copia</button>' +
+    '<textarea readonly tabindex="-1" aria-hidden="true">' + esc(nota) + '</textarea></div>';
+}
+
 function htmlStudenteOrale(ver, st, altre) {
   const s = statoStudente(db, ver, st);
   const aperto = stato.oraleSel === st.id;
@@ -3695,8 +3730,8 @@ function htmlStudenteOrale(ver, st, altre) {
   const voto = s.votoParziale == null ? '<span class="orale-voto vuoto">da interrogare</span>'
     : '<span class="orale-voto' + (f ? ' s' + f : '') + (s.completo ? '' : ' provv') + '">' + esc(s.rifiuto ? 'rifiuto ' + formatta2(s.votoParziale) : testoVotoOrale(s)) + '</span>';
   return '<div class="orale-st' + (aperto ? ' aperto' : '') + '" data-st="' + esc(st.id) + '">' +
-    '<button type="button" class="orale-testa" data-az="orale-apri"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
-    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') + '</span></span>' + voto + '</button>' +
+    '<div class="orale-riga"><button type="button" class="orale-testa" data-az="orale-apri"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
+    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') + '</span></span>' + voto + '</button>' + htmlNotaRegistro(ver, st) + '</div>' +
     (aperto ? htmlPannelloOrale(ver, st, s, altre, mm) : '') + '</div>';
 }
 
@@ -3760,6 +3795,15 @@ function gestisciClickOrale(e) {
       const chiave = stId + '|' + b.dataset.i;
       if (stato.oraleElenco.has(chiave)) stato.oraleElenco.delete(chiave); else stato.oraleElenco.add(chiave);
       aggiornaStudenteOrale(stId);
+      break;
+    }
+    case 'orale-nota':
+      if (stato.oraleNote.has(stId)) stato.oraleNote.delete(stId); else stato.oraleNote.add(stId);
+      aggiornaStudenteOrale(stId);
+      break;
+    case 'orale-copia': {
+      const area = box.querySelector('.orale-registro textarea');
+      copiaTesto(area.value, area);
       break;
     }
     case 'orale-azzera': azzeraStudenteOrale(stId); break;

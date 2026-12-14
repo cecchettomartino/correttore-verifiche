@@ -110,6 +110,18 @@ def main():
         verifica('provv' not in pg.locator('.orale-st[data-st=s2] .orale-voto').get_attribute('class'), 'voto definitivo')
         verifica('Interrogati 1/3' in pg.inner_text('#av-testo'), 'avanzamento dopo un orale')
         verifica(db()['verifiche'][-1]['righe']['s2']['orale']['p'] == [3.5, 2.5, 2], 'salvato nel db')
+        # nota per il registro accanto al voto
+        nota = pg.locator('.orale-st[data-st=s2] .orale-registro textarea').input_value()
+        verifica('alfa tre e mezzo' in nota and nota.count('; ') == 2 and nota.endswith('.'), 'nota con i tre descrittori: ' + nota)
+        verifica(pg.locator('.orale-st[data-st=s3] .orale-registro').count() == 0, 'niente nota per chi non è interrogato')
+        pg.locator('.orale-st[data-st=s2] [data-az=orale-copia]').click()
+        pg.locator('.orale-st[data-st=s2] [data-az=orale-nota]').click()
+        verifica('aperta' in pg.locator('.orale-st[data-st=s2] .orale-registro').get_attribute('class'), 'nota aperta per intero')
+        verifica(pg.locator('.orale-pannello').count() == 1, 'la nota non chiude il pannello')
+        pg.screenshot(path=f'{SHOT}/orale_nota_telefono.png')
+        pg.set_viewport_size({'width': 800, 'height': 1280})
+        pg.screenshot(path=f'{SHOT}/orale_nota_tablet.png')
+        pg.set_viewport_size({'width': 390, 'height': 844})
         # riclic = deseleziona
         pg.locator('.orale-st[data-st=s2] [data-i="2"][data-p="2"]').first.click()
         verifica(db()['verifiche'][-1]['righe']['s2']['orale']['p'] == [3.5, 2.5], 'riclic toglie la scelta')
