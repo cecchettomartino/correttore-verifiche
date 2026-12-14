@@ -851,6 +851,19 @@ test('cartellina: impostazioni normalizzate, immagine solo se JPEG valido', () =
   assert.deepStrictEqual(Object.keys(L.migraDb(JSON.parse(JSON.stringify(L.nuovoDb()))).cartellina).sort(), ['as', 'dirigente', 'immagine', 'insegnante', 'titolo']);
 });
 
+test('cartellina: recupero e altra data segnati sotto il voto, senza nome del tipo (1.25.1)', () => {
+  const { db, ver } = dbProva();
+  const st = L.studentiDiClasse(db, '3B');
+  ver.esercizi.t_rec = 4; ver.esercizi.t_recdsa = 4;
+  ver.dateTipi = { t_rec: '2099-01-09' };
+  [['t_rec', 0], ['t_recdsa', 1]].forEach(([tipo, i]) => Object.assign(L.rigaDi(db, ver, st[i]), { tipo, punti: [8, 8, 8, 8] }));
+  Object.assign(L.rigaDi(db, ver, st[2]), { tipo: 't_rec' });
+  const d = L.datiCartellina(db, ver);
+  assert.deepStrictEqual(Array.from(d.studenti, s => s.segno), ['REC. 09/01', 'REC.', '']);
+  const pdf = L.documentoPdf(L.pagineCartellina(d, null), null);
+  assert.ok(pdf.includes('(REC. 09/01)') && !pdf.includes('DSA'));
+});
+
 test('cartellina: periodo e data di consegna della verifica', () => {
   const v = L.normalizzaVerifica({ id: 'v1', classe: '3B', periodo: '2° Pentamestre', consegna: '2026-12-15', righe: {}, esercizi: {} });
   assert.strictEqual(v.periodo, '2° Pentamestre');

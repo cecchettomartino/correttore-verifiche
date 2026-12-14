@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.25.0
+  Correttore Verifiche — versione 1.25.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -352,7 +352,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.25.0';
+const VERSIONE = '1.25.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2038,12 +2038,21 @@ function pagineGriglie(schede, opz) {
 const A3_ORIZZ = { w: 1190.55, h: 841.89 };
 const RIGHE_CARTELLINA = 15;   // per colonna: 2 colonne = 30 studenti per foglio
 
+/* Scritta sotto il voto in cartellina (1.25.1): «REC. 18/12» per chi ha fatto il recupero, solo «18/12» per un altro
+   tipo svolto in un giorno diverso. Il nome del tipo non si stampa (non deve rivelare il DSA). */
+function segnoAltraData(db, ver, tipoId) {
+  const tipo = db.tipi.find(t => t.id === tipoId);
+  const giorno = dataPerTipo(ver, tipoId);
+  return [tipo && /recuper/i.test(tipo.nome) ? 'REC.' : '', giorno !== ver.data ? dataBreve(giorno) : ''].filter(Boolean).join(' ');
+}
+
 /* Elenco della classe con il voto di chi è corretto del tutto (assenti e incompleti: riga senza voto). */
 function datiCartellina(db, ver) {
   const c = db.cartellina || nuovaCartellina();
   const studenti = studentiDiClasse(db, ver.classe).map(st => {
     const s = statoStudente(db, ver, st);
-    return { nome: pulisci(st.cognome + ' ' + st.nome), voto: !s.riga.assente && s.completo ? s.voto : null };
+    const voto = !s.riga.assente && s.completo ? s.voto : null;
+    return { nome: pulisci(st.cognome + ' ' + st.nome), voto, segno: voto == null ? '' : segnoAltraData(db, ver, s.riga.tipo) };
   });
   return { classe: ver.classe, data: formattaData(ver.data), argomento: pulisci(ver.argomento) || pulisci(ver.titoloStampa),
     periodo: periodoDellaVerifica(ver), consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, titolo: pulisci(ver.provaCartellina) || (eOrale(ver) ? TITOLO_PROVA_ORALE : c.titolo),
@@ -2112,7 +2121,15 @@ function disegnaCartellina(p, dati, img, studenti, primo) {
       while (corpo > 6.5 && larghezza(t, 'F1', corpo) > nomeW - 8) corpo -= 0.5;
       while (t && larghezza(t + (t === st.nome ? '' : '…'), 'F1', corpo) > nomeW - 8) t = t.slice(0, -1);
       scrivi(p, xc + NW + 4, yr, t === st.nome ? t : t.trim() + '…', 'F1', corpo);
-      if (st.voto != null) scrivi(p, xc + cw - VW / 2, yr + 1, votoQuarti(st.voto), 'F2', 13, 'centro');
+      if (st.voto == null) continue;
+      const xv = xc + cw - VW / 2, alta = y + intest + k * alto;
+      if (!st.segno) { scrivi(p, xv, yr + 1, votoQuarti(st.voto), 'F2', 13, 'centro'); continue; }
+      // cella grigia, voto in alto e scritta sotto: si nota anche in bianco e nero
+      rettangolo(p, xc + cw - VW + 1, alta + 1, VW - 2, alto - 2, 0.82);
+      scrivi(p, xv, alta + alto * 0.5, votoQuarti(st.voto), 'F2', 13, 'centro');
+      let piccolo = 8.5;
+      while (piccolo > 6 && larghezza(st.segno, 'F2', piccolo) > VW - 4) piccolo -= 0.5;
+      scrivi(p, xv, alta + alto - 4, st.segno, 'F2', piccolo, 'centro');
     }
   }
 }
