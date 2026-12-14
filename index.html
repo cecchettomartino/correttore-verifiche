@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.24.0
+  Correttore Verifiche — versione 1.24.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -48,6 +48,7 @@ header.testata{position:sticky;top:0;z-index:20;background:var(--bg);
 /* Menu laterale (1.20.0): sostituisce la barra delle schede in basso */
 header.testata{display:flex;align-items:center;gap:10px}
 header.testata .titolo{flex:1;min-width:0}
+.btn-passa[hidden]{display:none}
 .btn-menu{flex-shrink:0;width:48px;height:44px;margin:-8px 0;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:24px;line-height:1;padding:0}
 .velo-menu{position:fixed;inset:0;background:rgba(30,40,35,.35);z-index:45}
 nav.schede{position:fixed;top:0;right:0;bottom:0;width:min(300px,82vw);z-index:46;background:#fff;
@@ -321,6 +322,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
       <h1 id="titolo-app">Correttore Verifiche</h1><span class="ver" id="versione"></span>
       <span class="corrente" id="verifica-corrente"></span>
     </div>
+    <button type="button" class="btn-menu btn-passa" id="btn-passa" hidden></button>
     <button type="button" class="btn-menu" id="btn-menu" aria-label="Menu" aria-expanded="false">☰</button>
   </header>
   <main id="contenuto"></main>
@@ -343,7 +345,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.24.0';
+const VERSIONE = '1.24.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2224,6 +2226,7 @@ const stato = {
   annulla: [],          // pila delle modifiche per il pulsante Annulla
   ripeti: [],           // pila delle modifiche annullate, per il pulsante Ripeti
   riepOrd: new Map(),   // ordinamento del Riepilogo, per classe: "3B" → { col, dir }
+  posto: {},            // punto della pagina lasciato con il passaggio diretto, per scheda: { verId, y }
   riepFermo: new Map(), // ordine delle righe tenuto dopo un punteggio dato dal Riepilogo, per classe
   noteAperte: new Set(),     // campi nota aperti e ancora vuoti ("idVerifica|idStudente")
   noteChiuse: new Set(),     // note con testo chiuse a mano ("idVerifica|idStudente")
@@ -2400,6 +2403,7 @@ function vaiA(tab) {
 
 function render() {
   aggiornaTestata();
+  aggiornaPassaggio();
   const fn = { verifiche: renderVerifiche, correzione: renderCorrezione, riepilogo: renderRiepilogo,
     esporta: renderEsporta, impostazioni: renderImpostazioni }[db.ui.tab] || renderVerifiche;
   fn($('#contenuto'));
@@ -3845,6 +3849,49 @@ function correggiDaiPiuInDifficolta(verId) {
   vaiA('correzione');
 }
 
+/* Pulsante nella testata fissa: dalla Correzione al Riepilogo e viceversa, sulla verifica in correzione. */
+function aggiornaPassaggio() {
+  const b = $('#btn-passa'), tab = db.ui.tab, ver = verificaCorrente();
+  b.hidden = !(ver && (tab === 'correzione' || tab === 'riepilogo'));
+  b.textContent = tab === 'correzione' ? '📊' : '✏️';
+  b.setAttribute('aria-label', tab === 'correzione' ? 'Vai al Riepilogo' : 'Vai alla Correzione');
+  b.title = b.getAttribute('aria-label');
+}
+
+/* ---------- Passaggio diretto Correzione ↔ Riepilogo (1.24.1) ----------
+   Lasciando una scheda con il pulsante si ricorda il punto della pagina; tornando sulla stessa verifica lo si ritrova. */
+function segnaPosto(tab, verId) { stato.posto[tab] = { verId, y: window.scrollY }; }
+
+function passaAlRiepilogo() {
+  const ver = verificaCorrente();
+  if (!ver) return;
+  salvaNota();
+  segnaPosto('correzione', ver.id);
+  const chiave = chiaveSezione(ver.classe);
+  if (!db.ui.riepilogo) db.ui.riepilogo = {};
+  db.ui.riepilogo['c_' + chiave] = ver.id;
+  db.ui.sezioni['riep:' + chiave] = true;
+  nascondiStriscia();
+  vaiA('riepilogo');
+  const p = stato.posto.riepilogo;
+  if (p && p.verId === ver.id) { window.scrollTo(0, p.y); return; }
+  const sez = document.querySelector('[data-sez="riep:' + chiave + '"]');
+  if (sez) sez.scrollIntoView();
+}
+
+function passaAllaCorrezione(verId) {
+  const ver = trovaVerifica(db, verId);
+  if (!ver) return;
+  segnaPosto('riepilogo', ver.id);
+  if (db.ui.verificaId !== ver.id) {   // come cambiando verifica dal menu: annulla e selezione ripartono
+    db.ui.verificaId = ver.id;
+    stato.vista = null; stato.focusKey = null; stato.oraleSel = null; stato.annulla = []; stato.ripeti = [];
+  }
+  vaiA('correzione');
+  const p = stato.posto.correzione;
+  if (p && p.verId === ver.id) window.scrollTo(0, p.y);
+}
+
 function ordRiep(classe) { return stato.riepOrd.get(classe) || { col: 'nome', dir: 1 }; }
 
 function ordinaRiepilogo(righe, ord) {
@@ -3918,7 +3965,8 @@ function renderRiepilogo(el) {
     const corpo = !ver ? '<p class="muted piccolo">Nessuna verifica per questa classe.</p>' :
       '<label class="campo riepilogo-ver">Verifica<select data-riep="' + esc(c) + '" aria-label="Verifica da mostrare">' +
       opzioni(lista.map(v => [v.id, nomeVerifica(v)]), ver.id) + '</select></label>' +
-      (verifichePerClasse(c).length > 1 ? '<div class="riga-flex" style="margin:6px 0"><button class="btn primario" data-az="correggi-difficolta" data-ver="' + esc(ver.id) + '">▶ Correggi partendo dai più in difficoltà</button></div>' : '') +
+      '<div class="riga-flex" style="margin:6px 0"><button class="btn" data-az="al-correggi" data-ver="' + esc(ver.id) + '">✏️ Correggi</button>' +
+      (verifichePerClasse(c).length > 1 ? '<button class="btn primario" data-az="correggi-difficolta" data-ver="' + esc(ver.id) + '">▶ Correggi partendo dai più in difficoltà</button>' : '') + '</div>' +
       htmlTabellaRiepilogo(ver, c);
     return htmlSezione('riep:' + chiaveSezione(c), esc(c), corpo,
       { aperta: !!corr && corr.classe === c, info: lista.length + (lista.length === 1 ? ' verifica' : ' verifiche') });
@@ -3927,6 +3975,8 @@ function renderRiepilogo(el) {
     if (e.target.closest('[data-az="vai-impostazioni"]')) { vaiA('impostazioni'); return; }
     const bt = e.target.closest('[data-az="correggi-difficolta"]');
     if (bt) { correggiDaiPiuInDifficolta(bt.dataset.ver); return; }
+    const va = e.target.closest('[data-az="al-correggi"]');
+    if (va) { passaAllaCorrezione(va.dataset.ver); return; }
     const cella = e.target.closest('td[data-p]');
     if (cella) { apriPuntoRiepilogo(cella.closest('table').dataset.ver, cella.dataset.p); return; }
     const h = e.target.closest('th[data-col]');
@@ -4850,6 +4900,9 @@ function avvia() {
     if (b) { apriMenu(false); vaiA(b.dataset.tab); }
   });
   $('#btn-menu').addEventListener('click', () => apriMenu($('#schede').hidden));
+  $('#btn-passa').addEventListener('click', () => {
+    if (db.ui.tab === 'correzione') passaAlRiepilogo(); else passaAllaCorrezione(db.ui.verificaId);
+  });
   $('#velo-menu').addEventListener('click', () => apriMenu(false));
   $('#menu-griglia').addEventListener('click', () => { apriMenu(false); apriGrigliaIntera(); });
   $('#striscia').addEventListener('click', e => {

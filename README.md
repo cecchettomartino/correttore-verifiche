@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.24.0**
+Versione corrente: **1.24.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -104,6 +104,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.24.1** — 14/12/2026 — Passaggio diretto: nella barra del titolo «📊» porta dalla Correzione al Riepilogo e «✏️» torna alla Correzione; nel Riepilogo c'è anche «✏️ Correggi» per la verifica mostrata, ritrovando il punto della pagina.
 - **1.24.0** — 14/12/2026 — Riepilogo (scritto): toccando il punteggio di un esercizio si sceglie da 1 a 10 o si cancella; voto, media e righe in fondo si aggiornano subito, le righe restano al loro posto e c'è «Annulla». Non si apre per verifiche bloccate, assenti, orali e altre verifiche. In fondo, media, deviazione standard e sufficienti anche per ogni esercizio (contano solo i punteggi assegnati, di tutti i tipi; assenti esclusi). Dati invariati.
 - **1.23.3** — 14/12/2026 — Backup: resta solo **Salva backup in…** (anche da «Fai backup»); «Scarica backup» compare solo se la scelta della cartella non è disponibile o fallisce. Nel nome del file ci sono data e ora (ore, minuti, secondi).
 - **1.23.2** — 13/12/2026 — Tolta dal Riepilogo la colonna «Prec.». Resta il pulsante «Correggi partendo dai più in difficoltà».
