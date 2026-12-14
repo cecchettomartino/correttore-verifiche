@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.25.3**
+Versione corrente: **1.25.4**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -99,12 +99,31 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Dati personali: solo sul tablet e nei file di backup che scarichi tu. Conserva i backup in un posto sicuro e cancellali quando non servono più.
 
 ## 5. Roadmap (idee, non pianificate)
-- Statistiche per esercizio (media, distribuzione) nel Riepilogo.
-- Copia della struttura di una verifica su un'altra classe.
+Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i backup delle versioni precedenti restano leggibili.
+
+**Prestazioni**
+- **Salvataggio più leggero**: oggi a ogni tocco l'app ricalcola l'impronta di tutti i dati (copia, validazione completa, immagine dell'intestazione compresa); con molte classi e verifiche il tocco può rallentare sui tablet. Idea: a ogni tocco segnare solo che i dati sono cambiati e calcolare l'impronta per backup, invio e ripristino; raggruppare i salvataggi ravvicinati, salvando subito quando l'app passa in secondo piano; tenere l'immagine della cartellina in una chiave separata, lasciando invariato il formato del backup.
+- **Archiviazione di fine anno**: backup completo, poi si tengono solo le classi in corso.
+
+**Valutazioni**
+- **Media per periodo**: oggi la media unisce tutte le verifiche della classe. Idea: media del periodo (trimestre/pentamestre, ricavato dalla data come per la cartellina) per default, media annuale a richiesta, anche nell'esportazione «Tutte le verifiche della classe».
+- **Recuperi da fare**: elenco per classe degli assenti non ancora recuperati, con passaggio rapido al tipo «Recupero» e alla sua data.
+- **Modalità registro**: elenco con studente, voto e nota, con «Copia» e spunta «trascritto», per sapere cosa è già stato riportato.
+- **Studente ritirato/trasferito**: escluso da elenchi e medie senza cancellarne i voti.
+- **Proposta di blocco** quando una verifica è completa ed esportata.
+
+**Dispositivi**
+- **Passaggio parziale**: inviare una sola verifica o seduta di interrogazioni e unirla sull'altro dispositivo, senza sostituire tutti i dati.
+
+**Uso quotidiano**
+- **Duplica una verifica su un'altra classe**, con esercizi per tipo e tipologie.
+- **Scelta della verifica raggruppata per classe** nel menu della Correzione, con prima la classe corrente.
+- **Barra della Correzione compatta**, richiudibile, con Annulla, Riordina e avanzamento sempre in vista.
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
-- **1.25.3** — 14/12/2026 — Nomi dei PDF come quelli delle verifiche: data, classe, tipo di foglio (es. `2026_11_24_4FDI_Griglie.pdf`, `..._Griglie_singola.pdf`, `..._Cartellina.pdf`).
+- **1.25.4** — 14/12/2026 — Solo documentazione: roadmap aggiornata con le migliorie proposte; esempio di classe nei nomi dei PDF reso generico. Nessun cambiamento all'app né ai dati.
+- **1.25.3** — 14/12/2026 — Nomi dei PDF come quelli delle verifiche: data, classe, tipo di foglio (es. `2026_11_24_3B_Griglie.pdf`, `..._Griglie_singola.pdf`, `..._Cartellina.pdf`).
 - **1.25.2** — 14/12/2026 — Cartellina A3: sotto il voto resta solo la data (gg/mm), senza «REC.», per qualunque tipo svolto in un giorno diverso dalla verifica. Senza una data diversa non c'è nessun segno.
 - **1.25.1** — 14/12/2026 — Cartellina A3: chi ha fatto il recupero ha la cella del voto in grigio con «REC. gg/mm» sotto il voto; per gli altri tipi svolti in un giorno diverso c'è solo la data. La data è quella impostata per il tipo in *Modifica verifica*.
 - **1.25.0** — 14/12/2026 — **Nota per il registro (solo orale).** Accanto al voto compaiono i descrittori scelti («Indicatore: descrittore; …», o il testo del rifiuto) con **📋 Copia**; toccando il testo si legge per intero. Niente voto, chip o note a mano; non si modifica nell'app e non si salva.

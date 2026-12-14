@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.25.3
+  Correttore Verifiche — versione 1.25.4
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -352,7 +352,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.25.3';
+const VERSIONE = '1.25.4';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1743,7 +1743,7 @@ function testoVotoStampa(v, formato) {
   return votoQuarti(v);
 }
 
-/* «2026_11_24_4FDI_Griglie.pdf»: data, classe e tipo di foglio (1.25.3). */
+/* «2026_11_24_3B_Griglie.pdf»: data, classe e tipo di foglio (1.25.3). */
 function nomeFilePdf(ver, foglio) {
   const parte = x => pulisci(x).replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_+|_+$/g, '');
   return [parte(ver.data).replace(/-/g, '_'), parte(ver.classe), foglio || 'Griglie'].filter(Boolean).join('_') + '.pdf';
