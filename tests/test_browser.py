@@ -372,7 +372,7 @@ def main():
         pg.check('[data-stampa=osservazioni]')
         with pg.expect_download() as dl:
             pg.click('[data-az=pdf-scarica]')
-        verifica(dl.value.suggested_filename.startswith('griglie_3B_') and dl.value.suggested_filename.endswith('.pdf'), 'nome del PDF')
+        verifica(dl.value.suggested_filename.endswith('_3B_Griglie.pdf'), 'nome del PDF')
         pdf_out = f'{SHOT}/griglie.pdf'
         dl.value.save_as(pdf_out)
         with open(pdf_out, 'rb') as fh: dati = fh.read()
@@ -387,7 +387,7 @@ def main():
         verifica(pg.locator('#card-cartellina').count() == 1 and 'Nessuna intestazione' in pg.inner_text('#card-cartellina'), 'cartellina: avviso senza intestazione')
         with pg.expect_download() as dl:
             pg.click('[data-az=cart-scarica]')
-        verifica(dl.value.suggested_filename.startswith('cartellina_3B_') and dl.value.suggested_filename.endswith('.pdf'), 'cartellina: nome del PDF')
+        verifica(dl.value.suggested_filename.endswith('_3B_Cartellina.pdf'), 'cartellina: nome del PDF')
         pg.click('#card-cartellina [data-az=vai-impostazioni]')
         pg.set_input_files('#file-intestazione', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'intestazione_finta.png'))
         pg.wait_for_selector('#card-cartellina-imp img')

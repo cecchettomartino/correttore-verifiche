@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.25.2**
+Versione corrente: **1.25.3**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -104,6 +104,7 @@ Colori: rosso da 1 a 4 (più chiaro salendo), giallo il 5, verde da 6 a 10 (più
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.25.3** — 14/12/2026 — Nomi dei PDF come quelli delle verifiche: data, classe, tipo di foglio (es. `2026_11_24_4FDI_Griglie.pdf`, `..._Griglie_singola.pdf`, `..._Cartellina.pdf`).
 - **1.25.2** — 14/12/2026 — Cartellina A3: sotto il voto resta solo la data (gg/mm), senza «REC.», per qualunque tipo svolto in un giorno diverso dalla verifica. Senza una data diversa non c'è nessun segno.
 - **1.25.1** — 14/12/2026 — Cartellina A3: chi ha fatto il recupero ha la cella del voto in grigio con «REC. gg/mm» sotto il voto; per gli altri tipi svolti in un giorno diverso c'è solo la data. La data è quella impostata per il tipo in *Modifica verifica*.
 - **1.25.0** — 14/12/2026 — **Nota per il registro (solo orale).** Accanto al voto compaiono i descrittori scelti («Indicatore: descrittore; …», o il testo del rifiuto) con **📋 Copia**; toccando il testo si legge per intero. Niente voto, chip o note a mano; non si modifica nell'app e non si salva.

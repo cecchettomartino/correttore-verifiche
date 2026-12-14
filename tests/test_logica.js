@@ -655,7 +655,8 @@ test('griglie: formati del voto e nome file', () => {
   assert.strictEqual(L.testoVotoStampa(6.7, 'quarti'), '7-');
   assert.strictEqual(L.testoVotoStampa(6.7, 'decimale'), '6,70');
   assert.strictEqual(L.testoVotoStampa(6.7, 'entrambi'), '7-');
-  assert.strictEqual(L.nomeFilePdf({ classe: '3 B/x', data: '2026-12-01' }), 'griglie_3_B_x_2026-12-01.pdf');
+  assert.strictEqual(L.nomeFilePdf({ classe: '3 B/x', data: '2026-12-01' }), '2026_12_01_3_B_x_Griglie.pdf');
+  assert.strictEqual(L.nomeFilePdf({ classe: '4FDI', data: '2026-11-24' }, 'Cartellina'), '2026_11_24_4FDI_Cartellina.pdf');
 });
 
 test('griglie: opzioni di stampa normalizzate e compatibili con vecchi backup', () => {
