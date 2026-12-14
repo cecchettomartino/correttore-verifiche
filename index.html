@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.24.1
+  Correttore Verifiche — versione 1.24.2
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -345,7 +345,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.24.1';
+const VERSIONE = '1.24.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -591,7 +591,7 @@ function tipoPredefinito(db, st) {
   return st.dsa ? db.tipoDefaultDsa : db.tipoDefault;
 }
 
-/* ---------- Nota per studente (1.22.0): finisce in «Osservazioni» sulla griglia ---------- */
+/* ---------- Nota per studente (1.22.0): finisce nelle «Eventuali annotazioni» della griglia ---------- */
 const MAX_NOTA = 200;
 
 /* Testo così come scritto, entro il limite; solo spazi = nessuna nota. */
@@ -1773,16 +1773,17 @@ function larghezza(testo, font, corpo) {
 }
 
 /* Manda a capo per parole; spezza le parole più larghe della colonna. */
-function aCapo(testo, font, corpo, max) {
+function aCapo(testo, font, corpo, max, maxPrima) {
   const righe = [];
+  const limite = () => !righe.length && maxPrima ? maxPrima : max;
   let riga = '';
   pulisci(testo).split(' ').forEach(parola => {
     const prova = riga ? riga + ' ' + parola : parola;
-    if (larghezza(prova, font, corpo) <= max) { riga = prova; return; }
+    if (larghezza(prova, font, corpo) <= limite()) { riga = prova; return; }
     if (riga) righe.push(riga);
     riga = '';
     for (const ch of parola) {
-      if (riga && larghezza(riga + ch, font, corpo) > max) { righe.push(riga); riga = ''; }
+      if (riga && larghezza(riga + ch, font, corpo) > limite()) { righe.push(riga); riga = ''; }
       riga += ch;
     }
   });
@@ -1952,17 +1953,24 @@ function tabellaPunteggi(p, x, y, w, scheda, opz) {
     [{ t: tot, f: 'F2', c: 11 }, voto]]);
 }
 
-/* Chi ha una nota riserva lo spazio per le osservazioni anche a opzioni spente. */
+/* Chi ha una nota riserva lo spazio per le annotazioni anche a opzioni spente. */
 function opzioniScheda(scheda, opz) { return scheda.nota ? Object.assign({}, opz, { nota: true }) : opz; }
 
-/* Le righe (al massimo 3) sotto «Osservazioni»: prima la nota del docente, poi i chip se richiesti. */
+const ETICHETTA_ANNOTAZIONI = 'Eventuali annotazioni:';
+
+/* Spazio occupato dall'etichetta sulla prima riga: il testo comincia subito dopo. */
+function rientroAnnotazioni() { return larghezza(ETICHETTA_ANNOTAZIONI, 'F2', 9) + 5; }
+
+/* Le righe (al massimo 3) delle annotazioni: prima la nota del docente, poi i chip se richiesti.
+   La prima sta accanto all'etichetta, quindi è più corta. */
 function righeOsservazioni(scheda, opz, w) {
-  const aCapoNota = t => t ? aCapo(t, 'F1', 8.5, w) : [];
-  const tutte = aCapoNota(scheda.nota).concat(aCapoNota(opz.noteChip ? scheda.note : ''));
+  const nota = scheda.nota ? aCapo(scheda.nota, 'F1', 8.5, w, w - rientroAnnotazioni()) : [];
+  const chip = opz.noteChip && scheda.note ? aCapo(scheda.note, 'F1', 8.5, w, nota.length ? w : w - rientroAnnotazioni()) : [];
+  const tutte = nota.concat(chip);
   return { righe: limitaRighe(tutte, 3, 'F1', 8.5, w), tagliate: tutte.length > 3 };
 }
 
-/* Riga del voto con il calcolo sui numeri dello studente e (facoltative) righe per le osservazioni. */
+/* Riga del voto con il calcolo sui numeri dello studente e (facoltative) righe per le annotazioni. */
 function pieDiGriglia(p, x, y, w, scheda, opz) {
   const max = 10 * scheda.punti.length;
   const resto = opz.voto === 'decimale' ? '' : ', arrotondato a quarti: ' + votoQuarti(scheda.voto);
@@ -1971,9 +1979,11 @@ function pieDiGriglia(p, x, y, w, scheda, opz) {
   y += righe.length * 11 + 4;
   const note = righeOsservazioni(scheda, opz, w).righe;
   if (opz.osservazioni || note.length) {
-    scrivi(p, x, y + 10, 'Osservazioni:', 'F2', 9);
-    if (opz.osservazioni) for (let i = 1; i <= 3; i++) linea(p, x, y + 10 + i * 16, x + w, y + 10 + i * 16, 0.5);
-    note.forEach((t, i) => scrivi(p, x, y + 10 + (i + 1) * 16 - 3, t, 'F1', 8.5));
+    // 10 pt di stacco dal voto; etichetta e prima riga di testo sulla stessa linea di base
+    const base = y + 20, rientro = rientroAnnotazioni();
+    scrivi(p, x, base, ETICHETTA_ANNOTAZIONI, 'F2', 9);
+    if (opz.osservazioni) for (let i = 0; i < 3; i++) linea(p, i ? x : x + rientro, base + 3 + i * 16, x + w, base + 3 + i * 16, 0.5);
+    note.forEach((t, i) => scrivi(p, i ? x : x + rientro, base + i * 16, t, 'F1', 8.5));
     y += 62;
   }
   return y;
@@ -3053,8 +3063,8 @@ function htmlApriNota(ver, stId) {
 
 function htmlCampoNota(ver, stId) {
   const nota = notaDi(ver, stId);
-  return '<textarea data-nota="' + esc(stId) + '"' + (eBloccata(ver) ? ' readonly' : '') + ' maxlength="' + MAX_NOTA + '" rows="2" aria-label="Nota per le osservazioni" ' +
-    'placeholder="Nota per le Osservazioni della griglia">' + esc(nota) + '</textarea>' +
+  return '<textarea data-nota="' + esc(stId) + '"' + (eBloccata(ver) ? ' readonly' : '') + ' maxlength="' + MAX_NOTA + '" rows="2" aria-label="Nota per le annotazioni" ' +
+    'placeholder="Nota per le annotazioni della griglia">' + esc(nota) + '</textarea>' +
     '<div class="riga-flex"><button class="btn piccolo tenue" data-az="nota-chiudi">✕ Chiudi</button><span class="spazio"></span>' +
     '<span class="piccolo muted conta-nota">' + nota.length + '/' + MAX_NOTA + '</span></div>';
 }
@@ -4243,11 +4253,11 @@ function htmlCardReportChip(ver) {
 }
 
 /* ---------- 5.4 bis Griglie PDF ---------- */
-/* Chi va controllato prima di stampare: osservazioni tagliate, o griglia che con la nota non sta nel foglio. */
+/* Chi va controllato prima di stampare: annotazioni tagliate, o griglia che con la nota non sta nel foglio. */
 function htmlAvvisiNote(schede) {
   const opz = opzioniStampa(db), w = A5.w - 2 * MARGINE;
   const elenco = (testo, lista) => lista.length ? '<div class="avviso">' + testo + ': ' + lista.map(s => esc(s.nome)).join(', ') + '</div>' : '';
-  return elenco('⚠️ Osservazioni oltre le 3 righe (saranno tagliate)', schede.filter(s => righeOsservazioni(s, opz, w).tagliate)) +
+  return elenco('⚠️ Annotazioni oltre le 3 righe (saranno tagliate)', schede.filter(s => righeOsservazioni(s, opz, w).tagliate)) +
     elenco('⚠️ PDF non creabile: con la nota la griglia non sta nel foglio per', schede.filter(s => s.nota && db.griglia.length &&
       !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opz))));
 }
@@ -4271,7 +4281,7 @@ function htmlCardGriglie(ver) {
     '<label class="campo">Studente<select id="pdf-studente">' +
       opzioni([['', 'Tutti quelli pronti']].concat(d.schede.map(s => [s.stId, s.nome])), '') + '</select></label>' +
     '<label class="interruttore"><input type="checkbox" data-stampa="firma"' + (o.firma ? ' checked' : '') + '>Riga per la firma</label>' +
-    '<label class="interruttore"><input type="checkbox" data-stampa="osservazioni"' + (o.osservazioni ? ' checked' : '') + '>Righe per le osservazioni</label>' +
+    '<label class="interruttore"><input type="checkbox" data-stampa="osservazioni"' + (o.osservazioni ? ' checked' : '') + '>Righe per le annotazioni</label>' +
     (chipAttivi(db) ? '<label class="interruttore"><input type="checkbox" data-stampa="noteChip"' + (db.opzioni.noteChip ? ' checked' : '') + '>Stampa i chip come note</label>' : '') +
     '<label class="interruttore"><input type="checkbox" data-stampa="taglio"' + (o.taglio ? ' checked' : '') + '>Ordina per il taglio (solo A4)</label></div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn primario" data-az="pdf-scarica"' + spento + '>⬇ Scarica PDF</button>' +

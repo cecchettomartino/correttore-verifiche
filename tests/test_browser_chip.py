@@ -130,12 +130,12 @@ def main():
         with pg.expect_download() as d1:
             pg.click('[data-az=pdf-scarica]')
         senza = open(d1.value.path(), 'rb').read().decode('latin1')
-        verifica('Osservazioni' not in senza and 'errore di concetto' not in senza, 'PDF senza note con l\'opzione spenta')
+        verifica('annotazioni:' not in senza and 'errore di concetto' not in senza, 'PDF senza note con l\'opzione spenta')
         pg.click('[data-stampa=noteChip]')
         with pg.expect_download() as d2:
             pg.click('[data-az=pdf-scarica]')
         con = open(d2.value.path(), 'rb').read().decode('latin1')
-        verifica('(Osservazioni:)' in con and 'Es. 2: segno, errore di concetto' in con, 'PDF con i chip come note')
+        verifica('(Eventuali annotazioni:)' in con and 'Es. 2: segno, errore di concetto' in con, 'PDF con i chip come note')
         pg.select_option('#pdf-studente', value='s3')
         with pg.expect_download() as d3:
             pg.click('[data-az=pdf-scarica]')

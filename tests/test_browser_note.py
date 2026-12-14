@@ -60,7 +60,7 @@ def main():
         pdf = pg.evaluate("""() => {
             const v = db.verifiche[0];
             return documentoPdf(pagineGriglie(datiGriglie(db, v).schede, Object.assign({griglia: db.griglia}, opzioniStampa(db)))); }""")
-        verifica('Osservazioni:' in pdf and 'seconda versione' in pdf, 'nel PDF anche con le righe spente')
+        verifica('Eventuali annotazioni:' in pdf and 'seconda versione' in pdf, 'nel PDF anche con le righe spente')
         pg.click(uno + ' [data-az="nota-chiudi"]')
         verifica(pg.locator(uno + ' textarea').count() == 0 and 'seconda versione' in pg.inner_text(uno), 'chiusa, con anteprima')
         verifica(riga('s1')['nota'] == 'seconda versione', 'chiudere non cancella')

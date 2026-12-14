@@ -789,9 +789,9 @@ test('griglia stampata: riga del voto con il calcolo, senza formula né legenda,
   const q = testo({});
   assert.ok(q.includes('Voto = 1 + 9 · 13 / 20 = 6,85, arrotondato a quarti: 7-'), 'formula con i numeri');
   assert.ok(!q.includes('Formula') && !q.includes('Max = 10') && !q.includes('Voto a quarti') && !q.includes('Tot / Max') && q.includes('(Totale)'), 'niente formula né legenda, intestazione Totale');
-  assert.ok(!q.includes('Osservazioni'));
+  assert.ok(!q.includes('annotazioni:'));
   const d = testo({ voto: 'decimale', osservazioni: true });
-  assert.ok(!d.includes('arrotondato') && !d.includes('Voto a quarti') && d.includes('(Osservazioni:)'), 'decimale senza quarti, con osservazioni');
+  assert.ok(!d.includes('arrotondato') && !d.includes('Voto a quarti') && d.includes('(Eventuali annotazioni:)'), 'decimale senza quarti, con osservazioni');
   assert.ok(!testo({ voto: 'entrambi' }).includes('\\(6,85\\)') && testo({ voto: 'entrambi' }).includes('arrotondato a quarti: 7-'), 'entrambi: nella cella solo il voto');
   assert.ok(L.documentoPdf(L.pagineGriglie([Object.assign(scheda(1), { punti: [10], totale: 10, voto: 10 })], L.nuovaStampa())).includes('Voto = 1 + 9 · 10 / 10 = 10,00'));
 });
@@ -1162,11 +1162,11 @@ test('chip: il PDF stampa le note solo quando richiesto e lo spazio riservato no
   const opz = Object.assign(L.nuovaStampa(), { griglia: [{ punti: '6', voci: ['sufficiente'] }], formato: 'a5' });
   const s = Object.assign(scheda(1), { note: 'Es. 1: segno, incompleto · Es. 2: procedimento incompleto' });
   const senza = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: false })));
-  assert.ok(!senza.includes('segno') && !senza.includes('Osservazioni'));
+  assert.ok(!senza.includes('segno') && !senza.includes('annotazioni:'));
   const con = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: true })));
-  assert.ok(con.includes('(Osservazioni:)') && con.includes('Es. 1: segno, incompleto'));
+  assert.ok(con.includes('(Eventuali annotazioni:)') && con.includes('Es. 1: segno, incompleto'));
   const senzaNote = L.documentoPdf(L.pagineGriglie([scheda(1)], Object.assign({}, opz, { noteChip: true })));
-  assert.ok(!senzaNote.includes('Osservazioni'), 'studente senza chip: nessuna area note se le righe sono spente');
+  assert.ok(!senzaNote.includes('annotazioni:'), 'studente senza chip: nessuna area note se le righe sono spente');
   const conRighe = L.documentoPdf(L.pagineGriglie([s], Object.assign({}, opz, { noteChip: true, osservazioni: true })));
   assert.ok(conRighe.includes('Es. 1: segno') && (conRighe.match(/ l S/g) || []).length > (con.match(/ l S/g) || []).length, 'con le righe vuote restano le righe');
   const lunga = Object.assign(scheda(1), { note: Array.from({ length: 40 }, (_, i) => 'Es. ' + (i + 1) + ': errore di segno').join(' · ') });
