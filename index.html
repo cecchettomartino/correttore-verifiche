@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.25.1
+  Correttore Verifiche — versione 1.25.2
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -352,7 +352,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.25.1';
+const VERSIONE = '1.25.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2038,12 +2038,11 @@ function pagineGriglie(schede, opz) {
 const A3_ORIZZ = { w: 1190.55, h: 841.89 };
 const RIGHE_CARTELLINA = 15;   // per colonna: 2 colonne = 30 studenti per foglio
 
-/* Scritta sotto il voto in cartellina (1.25.1): «REC. 18/12» per chi ha fatto il recupero, solo «18/12» per un altro
-   tipo svolto in un giorno diverso. Il nome del tipo non si stampa (non deve rivelare il DSA). */
-function segnoAltraData(db, ver, tipoId) {
-  const tipo = db.tipi.find(t => t.id === tipoId);
+/* Scritta sotto il voto in cartellina (1.25.2): la data «18/12» per chi ha svolto la prova in un giorno diverso,
+   qualunque sia il tipo. Il nome del tipo non si stampa (non deve rivelare il DSA). */
+function segnoAltraData(ver, tipoId) {
   const giorno = dataPerTipo(ver, tipoId);
-  return [tipo && /recuper/i.test(tipo.nome) ? 'REC.' : '', giorno !== ver.data ? dataBreve(giorno) : ''].filter(Boolean).join(' ');
+  return giorno === ver.data ? '' : dataBreve(giorno);
 }
 
 /* Elenco della classe con il voto di chi è corretto del tutto (assenti e incompleti: riga senza voto). */
@@ -2052,7 +2051,7 @@ function datiCartellina(db, ver) {
   const studenti = studentiDiClasse(db, ver.classe).map(st => {
     const s = statoStudente(db, ver, st);
     const voto = !s.riga.assente && s.completo ? s.voto : null;
-    return { nome: pulisci(st.cognome + ' ' + st.nome), voto, segno: voto == null ? '' : segnoAltraData(db, ver, s.riga.tipo) };
+    return { nome: pulisci(st.cognome + ' ' + st.nome), voto, segno: voto == null ? '' : segnoAltraData(ver, s.riga.tipo) };
   });
   return { classe: ver.classe, data: formattaData(ver.data), argomento: pulisci(ver.argomento) || pulisci(ver.titoloStampa),
     periodo: periodoDellaVerifica(ver), consegna: ver.consegna ? formattaData(ver.consegna) : '', as: c.as, titolo: pulisci(ver.provaCartellina) || (eOrale(ver) ? TITOLO_PROVA_ORALE : c.titolo),
