@@ -1,6 +1,7 @@
 tests/screenshot/
 __pycache__/
 *.json
+!tests/dati_vecchi/*.json
 !manifest.webmanifest
 .DS_Store
 LEGGIMI_RIPRESA.md

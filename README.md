@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.25.4**
+Versione corrente: **1.25.5**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -122,6 +122,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.25.5** — 15/12/2026 — Solo test: aggiunti al repository i backup finti delle vecchie versioni (rigenerati dalla cronologia) per il controllo di compatibilità. Nessun cambiamento all'app né ai dati.
 - **1.25.4** — 14/12/2026 — Solo documentazione: roadmap aggiornata con le migliorie proposte; esempio di classe nei nomi dei PDF reso generico. Nessun cambiamento all'app né ai dati.
 - **1.25.3** — 14/12/2026 — Nomi dei PDF come quelli delle verifiche: data, classe, tipo di foglio (es. `2026_11_24_3B_Griglie.pdf`, `..._Griglie_singola.pdf`, `..._Cartellina.pdf`).
 - **1.25.2** — 14/12/2026 — Cartellina A3: sotto il voto resta solo la data (gg/mm), senza «REC.», per qualunque tipo svolto in un giorno diverso dalla verifica. Senza una data diversa non c'è nessun segno.
