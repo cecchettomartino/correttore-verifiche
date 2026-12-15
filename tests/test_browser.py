@@ -454,6 +454,9 @@ def main():
         pg.click('nav [data-tab=correzione]')
         pg.select_option('select[data-imp=gruppo]', 'studente')
         media_r = pg.locator('.gruppo-testa', has_text='Rossi Mario').locator('.media')
+        # 1.26.0: la verifica assegnata a mano al 2° pentamestre non conta i voti del 1° trimestre
+        verifica(media_r.count() == 0 or 'media 10,00' not in media_r.inner_text(), 'media limitata al periodo della verifica')
+        pg.evaluate("db.verifiche.forEach(v => delete v.periodo); stato.vista = null; render()")
         verifica('media 10,00' in media_r.inner_text(), 'media nell\'intestazione dello studente')
         verifica('provv' not in (media_r.get_attribute('class') or ''), 'media non grigia con tutto completo')
         media_b = pg.locator('.gruppo-testa', has_text='Bianchi Anna').locator('.media')

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.25.5
+  Correttore Verifiche — versione 1.26.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -286,6 +286,11 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .gruppo-testa .arr{display:inline-block;width:14px;color:var(--accent);font-size:13px;transition:transform .15s;transform:rotate(90deg)}
 .gruppo-testa.chiuso .arr{transform:none}
 .riepilogo-ver{margin-bottom:8px}
+.comandi-periodo{margin:6px 0}
+table.tab .sep{border-left:3px solid var(--accent)}
+table.tab th.per[data-mostra],table.tab td[data-mostra]{cursor:pointer;min-width:58px}
+table.tab td.det,table.tab th.det{font-size:13px;padding:8px 4px}
+table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--accent);font:inherit;cursor:pointer}
 .riepilogo-ver select{width:100%;font-weight:600}
 
 /* Prova orale (1.18.0) */
@@ -352,7 +357,7 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.25.5';
+const VERSIONE = '1.26.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1457,10 +1462,12 @@ function mediaComplessiva(db, ver, st, altre) {
 /* Testo della media per la scheda Correzione: null se non c'è nulla da aggiungere al voto provvisorio
    (studente assente, o nessun voto nelle altre verifiche della classe). */
 function testoMediaStudente(db, ver, st, altre) {
-  const m = mediaComplessiva(db, ver, st, altre);
+  const periodo = periodoMedia(ver);
+  const m = mediaComplessiva(db, ver, st, stessoPeriodo(periodo, altre));
   if (m.media == null || !m.altri) return null;
   if (statoStudente(db, ver, st).riga.assente) return null;
-  return { testo: 'media ' + formatta2(m.media) + ' (' + votoQuarti(m.media) + ')', provv: m.provvisoria };
+  const quale = periodo && dueperiodi(db, ver.classe) ? periodoBreve(periodo) + ' ' : '';
+  return { testo: 'media ' + quale + formatta2(m.media) + ' (' + votoQuarti(m.media) + ')', provv: m.provvisoria };
 }
 
 /* Esportazione di tutte le verifiche della classe: un voto definitivo per verifica + media. */
@@ -1470,12 +1477,20 @@ function esportaRiepilogo(db, ver) {
   const testa = ['Cognome', 'Nome', 'Classe'];
   tutte.forEach(v => testa.push(formattaData(v.data) + (eOrale(v) ? ' orale' : '') + (v.argomento ? ' ' + v.argomento : '')));
   testa.push('Media', 'Media (quarti)');
+  const periodi = dueperiodi(db, ver.classe) ? PERIODI : [];   // 1.26.0: in coda, le colonne di prima restano dove sono
+  periodi.forEach(p => testa.push('Media ' + p, 'Media ' + p + ' (quarti)'));
   const righe = [rigaTsv(testa)];
   studentiDiClasse(db, ver.classe).forEach(st => {
     const voti = tutte.map(v => { const s = statoInAltra(db, v, st); return s && s.completo ? s.voto : null; });
     const validi = voti.filter(x => x != null);
     const media = validi.length ? validi.reduce((a, b) => a + b, 0) / validi.length : null;
-    righe.push(rigaTsv([st.cognome, st.nome, st.classe].concat(voti.map(formatta2), [formatta2(media), votoQuarti(media)])));
+    const perPeriodo = [];
+    periodi.forEach(p => {
+      const scelti = voti.filter((x, i) => x != null && (!periodoMedia(tutte[i]) || periodoMedia(tutte[i]) === p));
+      const m = scelti.length ? scelti.reduce((a, b) => a + b, 0) / scelti.length : null;
+      perPeriodo.push(formatta2(m), votoQuarti(m));
+    });
+    righe.push(rigaTsv([st.cognome, st.nome, st.classe].concat(voti.map(formatta2), [formatta2(media), votoQuarti(media)], perPeriodo)));
   });
   return righe.join('\n');
 }
@@ -1613,6 +1628,17 @@ function normalizzaPeriodo(x) {
 
 function periodoDellaVerifica(ver) {
   return ver.periodo === PERIODO_NESSUNO ? '' : ver.periodo || periodoAutomatico(ver.data);
+}
+/* ---------- Media per periodo (1.26.0) ----------
+   Il periodo di una verifica è quello della cartellina: la scelta fatta in Esporta, altrimenti dalla data.
+   Le verifiche senza periodo (senza data) contano in entrambi, per non perderle. */
+function periodoMedia(ver) { return PERIODI.includes(ver.periodo) ? ver.periodo : periodoAutomatico(ver.data); }
+function periodoBreve(p) { return p === PERIODI[0] ? '1° Trim.' : p === PERIODI[1] ? '2° Pent.' : ''; }
+function stessoPeriodo(periodo, lista) {
+  return periodo ? lista.filter(v => { const q = periodoMedia(v); return !q || q === periodo; }) : lista;
+}
+function dueperiodi(db, classe) {
+  return PERIODI.every(p => db.verifiche.some(v => v.classe === classe && periodoMedia(v) === p));
 }
 const MAX_IMMAGINE = 700000;
 function nuovaCartellina() { return { immagine: '', dirigente: '', insegnante: '', as: '', titolo: TITOLO_PROVA }; }
@@ -2673,11 +2699,14 @@ function htmlSceltaStudentiOrale(v, ver) {
   const cont = conteggioInterrogazioni(db, v.classe, ver);
   const scelti = ver && Array.isArray(ver.interrogandi) ? new Set(ver.interrogandi) : null;
   const prove = altreVerifiche(db, { classe: v.classe });
+  const periodo = periodoMedia({ data: v.data || (ver && ver.data) || oggiIso(), periodo: ver && ver.periodo });
+  const nelPeriodo = stessoPeriodo(periodo, prove);
+  const titoloMedia = dueperiodi(db, v.classe) ? '<span class="sub">' + periodoBreve(periodo) + '</span>' : '';
   const righe = studentiDiClasse(db, v.classe).map((st, pos) => {
     const haDati = !!ver && eOrale(ver) && ver.classe === v.classe && statoStudenteOrale(db, ver, st).corretti > 0;
     const sel = haDati || (!!ver && eOrale(ver) && ver.classe === v.classe && (!scelti || scelti.has(st.id)));
     const c = cont.get(st.id);
-    const m = mediaDiClasse(db, v.classe, st, prove);
+    const m = mediaDiClasse(db, v.classe, st, nelPeriodo);
     return '<tr data-pos="' + pos + '" data-media="' + (m.media == null ? '' : m.media) + '"><th scope="row"><label class="orale-sc">' +
       '<input type="checkbox" data-int="' + esc(st.id) + '"' + (sel ? ' checked' : '') + (haDati ? ' disabled' : '') + '>' +
       '<span><span class="nome">' + esc(st.cognome + ' ' + st.nome) + '</span><span class="sub">' +
@@ -2686,7 +2715,7 @@ function htmlSceltaStudentiOrale(v, ver) {
       '<td class="media' + (m.provvisoria ? ' provv' : '') + '">' + (m.media == null ? '–' : htmlVoto(m.media)) + '</td></tr>';
   }).join('');
   const testa = '<tr><th scope="col">Studente</th>' + prove.map(p => '<th scope="col">' + esc(dataBreve(p.data)) +
-    '<span class="sub">' + esc(eOrale(p) ? 'orale' : (p.argomento || 'scritto').slice(0, 10)) + '</span></th>').join('') + '<th scope="col" class="media">Media</th></tr>';
+    '<span class="sub">' + esc(eOrale(p) ? 'orale' : (p.argomento || 'scritto').slice(0, 10)) + '</span></th>').join('') + '<th scope="col" class="media">Media' + titoloMedia + '</th></tr>';
   return '<h3>Studenti da interrogare</h3><p class="piccolo muted">Scegli chi interroghi in questa seduta; lo stesso studente può stare in più sedute (ogni interrogazione conta una prova nella media). Sopra il voto a quarti, sotto il decimale; in grigio corsivo quelli provvisori.</p>' +
     '<div class="riga-flex"><button type="button" class="btn piccolo" data-az="int-tutti">Tutti</button><button type="button" class="btn piccolo" data-az="int-nessuno">Nessuno</button>' +
     '<button type="button" class="btn piccolo" data-az="int-ordine">Media più bassa prima</button></div>' +
@@ -2754,7 +2783,7 @@ function apriEditorVerifica(ver, opz) {
       velo.querySelector('#ed-orale-st').hidden = !o;
     }
     if (e.target.id === 'ed-classe') {
-      velo.querySelector('#ed-orale-st').innerHTML = htmlSceltaStudentiOrale({ classe: e.target.value }, ver || null);
+      velo.querySelector('#ed-orale-st').innerHTML = htmlSceltaStudentiOrale({ classe: e.target.value, data: velo.querySelector('#ed-data').value }, ver || null);
     }
   });
 }
@@ -3889,8 +3918,13 @@ function azzeraStudenteOrale(stId) {
 /* ---------- 5.3 Riepilogo ---------- */
 function righeRiepilogo(ver) {
   const altre = altreVerifiche(db, ver);
+  const periodo = periodoMedia(ver), nelPeriodo = stessoPeriodo(periodo, altre);
+  const altro = periodo && dueperiodi(db, ver.classe) ? PERIODI.find(p => p !== periodo) : '';
+  const nellAltro = altro ? stessoPeriodo(altro, altre) : [];
   return studentiDiClasse(db, ver.classe).map(st => ({ st, s: statoStudente(db, ver, st),
-    altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, altre), mp: mediaAltre(db, ver, st, altre) }));
+    altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, nelPeriodo),
+    per: altro ? mediaDiClasse(db, ver.classe, st, nellAltro) : null,
+    anno: altro ? mediaComplessiva(db, ver, st, altre) : null, mp: mediaAltre(db, ver, st, altre) }));
 }
 
 function valoreColonna(x, col) {
@@ -3899,6 +3933,7 @@ function valoreColonna(x, col) {
   if (col === 'tot') return x.s.totaleParziale == null ? -1 : x.s.totaleParziale;
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   if (col === 'media') return x.m.media == null ? -1 : x.m.media;
+  if (col === 'per' || col === 'anno') return !x[col] || x[col].media == null ? -1 : x[col].media;
   if (col.startsWith('x')) {
     const a = x.altri[parseInt(col.slice(1), 10)];
     return !a || a.riga.assente || a.votoParziale == null ? -1 : a.votoParziale;
@@ -3969,7 +4004,7 @@ function ordinaRiepilogo(righe, ord) {
   const { col, dir } = ord;
   return righe.sort((a, b) => {
     if (a.s.riga.assente !== b.s.riga.assente) return a.s.riga.assente ? 1 : -1;
-    if (col === 'media' || col === 'voto' || /^x\d+$/.test(col)) {
+    if (col === 'media' || col === 'voto' || col === 'per' || col === 'anno' || /^x\d+$/.test(col)) {
       /* colonne di voti: chi non ha il valore resta in fondo, in qualunque direzione */
       const va = valoreColonna(a, col), vb = valoreColonna(b, col);
       return confrontaMedia(va < 0 ? null : va, vb < 0 ? null : vb, dir) || confrontaStudenti(a.st, b.st);
@@ -4050,6 +4085,8 @@ function renderRiepilogo(el) {
     if (va) { passaAllaCorrezione(va.dataset.ver); return; }
     const cella = e.target.closest('td[data-p]');
     if (cella) { apriPuntoRiepilogo(cella.closest('table').dataset.ver, cella.dataset.p); return; }
+    const mostra = e.target.closest('[data-mostra]');
+    if (mostra) { alternaVista(mostra.dataset.mostra); return; }
     const h = e.target.closest('th[data-col]');
     if (!h) return;
     const classe = h.closest('table').dataset.classe;
@@ -4166,48 +4203,140 @@ function htmlTabellaRiepilogo(ver, classe) {
     th += oral ? thOrd(ord, 'e' + k, esc(ind[k].nome.slice(0, 4)), '', ind[k].nome) : thOrd(ord, 'e' + k, 'E' + (k + 1));
   }
   th += thOrd(ord, 'tot', 'Tot') + thOrd(ord, 'voto', 'Voto');
-  altre.forEach((v, i) => {
-    th += thOrd(ord, 'x' + i, esc(dataBreve(v.data)) + (eOrale(v) ? '<span class="sub">orale</span>' : v.argomento ? '<span class="sub">' + esc(v.argomento.slice(0, 10)) + '</span>' : ''),
-      'altra', nomeVerifica(v));
-  });
-  th += thOrd(ord, 'media', 'Media', 'media', 'Media di tutte le verifiche, compresa questa');
-  const corpo = righe.map(x => htmlRigaRiepilogo(x, m, ind, ver)).join('');
+  const colonne = colonneRiepilogo(ver, classe, altre, ord);
+  th += colonne.map(c => c.th).join('');
+  const corpo = righe.map(x => htmlRigaRiepilogo(x, m, ind, colonne)).join('');
   /* Piede: media di classe per ogni colonna di voto (solo studenti con voto definitivo per la verifica mostrata) */
   const completi = righe.filter(x => x.s.completo);
-  const mediaCorr = mediaDi(completi.map(x => x.s.voto));
-  const cellaMedia = (v, provv, extra) => '<td' + classeCellaVoto(v, provv, extra) + '>' + htmlVoto(v) + '</td>';
-  /* le colonne di voto, nell'ordine della tabella: la media di classe, la dispersione e i sufficienti */
-  const colonne = [{ voti: completi.map(x => x.s.voto) }];
-  altre.forEach((v, i) => {
-    const stati = righe.map(x => x.altri[i]).filter(a => a && !a.riga.assente && a.votoParziale != null);
-    colonne.push({ voti: stati.map(a => a.votoParziale), provv: stati.some(a => !a.completo) });
-  });
-  colonne.push({ voti: righe.map(x => x.m.media), provv: righe.some(x => x.m.provvisoria), extra: 'media' });
+  const testoDev = v => { const d = dispersione(v); return d == null ? '·' : formatta2(d); };
+  const testoSuff = v => { const q = sufficienti(v); return q.n ? q.si + '/' + q.n : '·'; };
   /* esercizi dello scritto (1.24.0): solo i punteggi davvero assegnati, di tutti i tipi di verifica; assenti esclusi */
   const esercizi = oral ? [] : Array.from({ length: m }, (_, k) =>
     righe.filter(x => !x.s.riga.assente && k < x.s.n && x.s.punti[k] != null).map(x => x.s.punti[k]));
   const celleEs = cella => oral ? '<td></td>'.repeat(m) : esercizi.map(cella).join('');
-  const testoDev = v => { const d = dispersione(v); return d == null ? '·' : formatta2(d); };
-  const testoSuff = v => { const q = sufficienti(v); return q.n ? q.si + '/' + q.n : '·'; };
-  const rigaPiede = (titolo, cellaEs, cella) => '<tr><td class="nome">' + titolo + '</td>' + celleEs(cellaEs) + '<td></td>' + colonne.map(cella).join('') + '</tr>';
-  const classeCol = c => c.extra ? ' class="' + c.extra + '"' : '';
+  const rigaPiede = (titolo, cellaEs, cella) => '<tr><td class="nome">' + titolo + '</td>' + celleEs(cellaEs) + '<td></td>' +
+    cella({ voti: completi.map(x => x.s.voto) }) + colonne.map(c => cella(c.piede(righe))).join('') + '</tr>';
+  const classeCol = c => c.cls ? ' class="' + c.cls + '"' : '';
+  const mediaCella = (v, extra) => '<td' + classeCellaVoto(v, false, extra) + '>' + formatta2(v) + '</td>';
   const piede = rigaPiede('Media classe',
-      v => v.length ? '<td' + classeCellaVoto(mediaDi(v), false) + '>' + formatta2(mediaDi(v)) + '</td>' : '<td>·</td>',
-      c => cellaMedia(mediaDi(c.voti), c.provv, c.extra)) +
+      v => v.length ? mediaCella(mediaDi(v)) : '<td>·</td>',
+      /* punti d'indicatore dell'orale: niente colore della fascia di voto (non sono in decimi) */
+      c => c.punti ? (!c.voti.some(x => x != null) ? '<td' + classeCol(c) + '>·</td>' : c.orale ? '<td' + classeCol(c) + '>' + formatta2(mediaDi(c.voti)) + '</td>' : mediaCella(mediaDi(c.voti), c.cls))
+        : '<td' + classeCellaVoto(mediaDi(c.voti), c.provv, c.cls) + '>' + htmlVoto(mediaDi(c.voti)) + '</td>') +
     rigaPiede('Dev. standard', v => '<td>' + testoDev(v) + '</td>', c => '<td' + classeCol(c) + '>' + testoDev(c.voti) + '</td>') +
-    rigaPiede('Sufficienti', v => '<td>' + testoSuff(v) + '</td>', c => '<td' + classeCol(c) + '>' + testoSuff(c.voti) + '</td>');
+    rigaPiede('Sufficienti', v => '<td>' + testoSuff(v) + '</td>', c => '<td' + classeCol(c) + '>' + (c.orale ? '·' : testoSuff(c.voti)) + '</td>');
   const spiega = oral
     ? 'Verifica orale: una colonna per indicatore (passa il dito sull\'intestazione per il nome intero). Gli indicatori non ancora scelti contano il loro minimo (in grigio); ' +
       'chi non è stato interrogato resta vuoto e non entra nella media. '
     : 'Gli esercizi non ancora corretti contano come ' + VALORE_MANCANTE + ' (in grigio), anche nel totale: totale e voto restano provvisori finché non sono tutti corretti. ';
+  const periodo = periodoMedia(ver), due = periodo && dueperiodi(db, classe);
+  const media = due ? 'del <b>' + esc(periodo) + '</b>' : 'di tutte le verifiche';
   return '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare' + (oral ? '. ' : ', un punteggio per cambiarlo. ') + spiega +
-    (altre.length ? 'A destra i voti delle altre verifiche della classe e la <b>media</b> di tutte, compresa questa; è in grigio finché questa verifica non è completa.' :
+    (altre.length ? 'A destra i voti delle altre verifiche della classe (con ▸ si aprono i punteggi) e la <b>media</b> ' + media + ', compresa questa; è in grigio finché non è completa.' :
       'Quando la classe avrà altre verifiche (anche importate) compariranno qui di fianco, con la media complessiva.') + '</p>' +
+    (due ? htmlComandiPeriodo(classe, periodo) : '') +
     '<div class="tab-scroll"><table class="tab" data-classe="' + esc(classe) + '" data-ver="' + esc(ver.id) + '"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div>';
 }
 
-function htmlRigaRiepilogo(x, m, ind, ver) {
+/* ---------- Riepilogo a cascata (1.26.0) ----------
+   Quello che è aperto o nascosto si ricorda in db.ui.sezioni (si salva solo ciò che è acceso):
+   per:<classe> l'altro periodo è aperto, perh:<classe> è nascosto, anno:<classe> media annua, det:<verifica> punteggi. */
+function vistaAccesa(key) { return !!db.ui.sezioni && db.ui.sezioni[key] === true; }
+
+function alternaVista(key) {
+  if (!db.ui.sezioni) db.ui.sezioni = {};
+  if (db.ui.sezioni[key]) delete db.ui.sezioni[key]; else db.ui.sezioni[key] = true;
+  salva();
+  aggiornaRiepilogo();
+}
+
+function htmlComandiPeriodo(classe, periodo) {
+  const c = chiaveSezione(classe), altro = periodoBreve(PERIODI.find(p => p !== periodo));
+  const bt = (key, testo) => '<button type="button" class="btn piccolo' + (vistaAccesa(key) ? ' attivo' : '') + '" aria-pressed="' + vistaAccesa(key) +
+    '" data-mostra="' + esc(key) + '">' + testo + '</button>';
+  return '<div class="riga-flex comandi-periodo">' + bt('perh:' + c, (vistaAccesa('perh:' + c) ? 'Mostra ' : 'Nascondi ') + altro) +
+    bt('anno:' + c, 'Media anno') + '</div>';
+}
+
+/* Colonne di una verifica diversa da quella mostrata: il voto e, se aperti, i punteggi (solo lettura). */
+function colonneVerifica(v, i, ord, sep) {
+  const orale = eOrale(v), ind = orale && grigliaOraleOk(db) ? db.grigliaOrale.indicatori : [];
+  const n = orale ? ind.length : maxEsercizi(v);
+  const key = 'det:' + v.id, aperta = n > 0 && vistaAccesa(key);
+  const cls = k => (k === 0 && sep ? 'sep' : '');
+  const out = [];
+  if (aperta) for (let k = 0; k < n; k++) {
+    const nome = orale ? esc(ind[k].nome.slice(0, 4)) : 'E' + (k + 1);
+    const c = ('det ' + cls(k)).trim();
+    const punto = a => a && !a.riga.assente && k < a.n ? a.punti[k] : null;
+    out.push({ punti: true, cls: c,
+      th: '<th class="' + c + '" title="' + esc(nomeVerifica(v)) + '">' + nome + '<span class="sub">' + esc(dataBreve(v.data)) + '</span></th>',
+      cella: x => {
+        const p = punto(x.altri[i]);
+        if (p == null) return '<td class="muted ' + c + '">·</td>';
+        return '<td class="cella-p ' + (orale ? classeOrale(p, massimoIndicatore(ind[k])) : 's' + p) + ' ' + c + '">' + (orale ? formattaPunti(p) : p) + '</td>';
+      },
+      piede: righe => ({ punti: true, orale, cls: c, voti: righe.map(x => punto(x.altri[i])) }) });
+  }
+  const c = ('altra ' + (aperta ? 'fine-det' : cls(0))).trim();
+  const titolo = esc(dataBreve(v.data)) + (orale ? '<span class="sub">orale</span>' : v.argomento ? '<span class="sub">' + esc(v.argomento.slice(0, 10)) + '</span>' : '') +
+    (n > 0 ? '<button type="button" class="apri-col" data-mostra="' + esc(key) + '" aria-expanded="' + aperta + '" aria-label="Punteggi di ' + esc(nomeVerifica(v)) + '">' +
+      (aperta ? '◂' : '▸') + '</button>' : '');
+  out.push({ cls: c, th: thOrd(ord, 'x' + i, titolo, c, nomeVerifica(v)),
+    cella: x => {
+      const a = x.altri[i];
+      if (!a) return '<td class="muted ' + c + '">·</td>';
+      if (a.riga.assente) return '<td class="muted ' + c + '">ass.</td>';
+      if (a.votoParziale == null) return '<td class="muted ' + c + '">·</td>';
+      return '<td' + classeCellaVoto(a.votoParziale, !a.completo, c) + '>' + htmlVoto(a.votoParziale) + '</td>';
+    },
+    piede: righe => {
+      const stati = righe.map(x => x.altri[i]).filter(a => a && !a.riga.assente && a.votoParziale != null);
+      return { cls: c, voti: stati.map(a => a.votoParziale), provv: stati.some(a => !a.completo) };
+    } });
+  return out;
+}
+
+/* Colonna di una media (campo m, per o anno della riga). `mostra`: toccandola si apre l'altro periodo. */
+function colonnaMedia(campo, cls, th, mostra) {
+  const attr = mostra ? ' data-mostra="' + esc(mostra) + '"' : '';
+  return { cls, th,
+    cella: x => {
+      const q = x[campo];
+      return q.media == null ? '<td class="muted ' + cls + '"' + attr + '>·</td>'
+        : '<td' + classeCellaVoto(q.media, q.provvisoria, cls) + attr + '>' + htmlVoto(q.media) + '</td>';
+    },
+    piede: righe => ({ cls, voti: righe.map(x => x[campo].media), provv: righe.some(x => x[campo].provvisoria) }) };
+}
+
+/* Colonne a destra di Voto: altre verifiche del periodo, media anno, altro periodo (chiuso o aperto), media. */
+function colonneRiepilogo(ver, classe, altre, ord) {
+  const periodo = periodoMedia(ver), due = periodo && dueperiodi(db, classe), c = chiaveSezione(classe);
+  const out = [];
+  const conIndice = altre.map((v, i) => ({ v, i }));
+  const nelPeriodo = q => { const p = periodoMedia(q.v); return !periodo || !p || p === periodo; };
+  conIndice.filter(nelPeriodo).forEach(q => out.push(...colonneVerifica(q.v, q.i, ord)));
+  if (due) {
+    const altro = PERIODI.find(p => p !== periodo), breve = esc(periodoBreve(altro));
+    if (vistaAccesa('anno:' + c)) out.push(colonnaMedia('anno', 'anno sep', thOrd(ord, 'anno', 'Anno', 'anno sep', 'Media di tutte le verifiche dell\'anno')));
+    if (!vistaAccesa('perh:' + c)) {
+      const key = 'per:' + c;
+      if (vistaAccesa(key)) {
+        conIndice.filter(q => periodoMedia(q.v) === altro).forEach((q, n) => out.push(...colonneVerifica(q.v, q.i, ord, n === 0)));
+        const titolo = breve + '<button type="button" class="apri-col" data-mostra="' + esc(key) + '" aria-expanded="true" aria-label="Chiudi ' + breve + '">◂</button>';
+        out.push(colonnaMedia('per', 'per', thOrd(ord, 'per', titolo, 'per', 'Media ' + altro)));
+      } else {
+        out.push(colonnaMedia('per', 'per sep', '<th class="per sep" data-mostra="' + esc(key) + '" title="Apri ' + breve + '">▸ ' + breve + '</th>', key));
+      }
+    }
+  }
+  const titolo = 'Media' + (due ? '<span class="sub">' + periodoBreve(periodo) + '</span>' : '');
+  out.push(colonnaMedia('m', 'media', thOrd(ord, 'media', titolo, 'media', due ? 'Media del ' + periodo + ', compresa questa' : 'Media di tutte le verifiche, compresa questa')));
+  return out;
+}
+
+function htmlRigaRiepilogo(x, m, ind, colonne) {
   const { st, s } = x;
   const oral = !!s.orale;
   /* accanto al nome: il tipo (solo se non è Normale, in apice) e le etichette assente / rifiuto */
@@ -4218,16 +4347,9 @@ function htmlRigaRiepilogo(x, m, ind, ver) {
   }
   const nome = '<td class="nome">' + esc(st.cognome + ' ' + st.nome) + apice + (s.riga.assente ? ' <span class="tag ass">assente</span>' : '') +
     (s.rifiuto ? ' <span class="tag ass">rifiuto</span>' : '') + '</td>';
-  const celleAltre = x.altri.map(a => {
-    if (!a) return '<td class="muted">·</td>';
-    if (a.riga.assente) return '<td class="muted">ass.</td>';
-    if (a.votoParziale == null) return '<td class="muted">·</td>';
-    return '<td' + classeCellaVoto(a.votoParziale, !a.completo) + '>' + htmlVoto(a.votoParziale) + '</td>';
-  }).join('');
-  const cm = x.m.media == null ? '<td class="media muted">·</td>'
-    : '<td' + classeCellaVoto(x.m.media, x.m.provvisoria, 'media') + '>' + htmlVoto(x.m.media) + '</td>';
+  const destra = colonne.map(c => c.cella(x)).join('');
   if (s.riga.assente) {
-    return '<tr class="assente" data-st="' + esc(st.id) + '">' + nome + '<td></td>'.repeat(m + 2) + celleAltre + cm + '</tr>';
+    return '<tr class="assente" data-st="' + esc(st.id) + '">' + nome + '<td></td>'.repeat(m + 2) + destra + '</tr>';
   }
   let celle = '';
   /* esercizi dello studente nello scritto: la cella si tocca per dare il punteggio (1.24.0) */
@@ -4247,7 +4369,7 @@ function htmlRigaRiepilogo(x, m, ind, ver) {
   const cv = classeCellaVoto(s.votoParziale, !s.completo);
   const totale = s.totaleParziale == null ? '' : (oral ? formattaPunti(s.totaleParziale) : s.totaleParziale);
   return '<tr data-st="' + esc(st.id) + '">' + nome + celle +
-    '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) + '</td>' + celleAltre + cm + '</tr>';
+    '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) + '</td>' + destra + '</tr>';
 }
 
 /* Attributo class per le celle del voto: colore della fascia + stile provvisorio. */
