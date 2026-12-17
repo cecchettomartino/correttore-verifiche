@@ -45,6 +45,12 @@ def verifica(cond, msg):
     if not cond: raise AssertionError(msg)
     ok += 1
 
+def scegli(pg, i, punti):
+    st = pg.locator('.orale-st[data-st=s2]')
+    scheda = st.locator(f'.orale-scheda[data-i="{i}"]')
+    if scheda.get_attribute('aria-expanded') != 'true': scheda.click()
+    st.locator(f'.orale-voce[data-p="{punti}"]').first.click()
+
 def main():
     s = server()
     url = f'http://127.0.0.1:{s.server_address[1]}/index.html'
@@ -101,11 +107,11 @@ def main():
         verifica('Interrogati 0/3' in pg.inner_text('#av-testo'), 'avanzamento iniziale')
         pg.locator('.orale-st[data-st=s2] [data-az=orale-apri]').click()
         verifica(pg.locator('.orale-pannello').count() == 1, 'un solo pannello aperto')
-        pg.locator('.orale-st[data-st=s2] [data-i="0"][data-p="3.5"]').first.click()
-        verifica('alfa tre e mezzo' in pg.locator('.orale-st[data-st=s2] .orale-ind').nth(0).inner_text(), 'descrittore mostrato')
+        scegli(pg, 0, '3.5')
+        verifica('alfa tre e mezzo' in pg.locator('.orale-st[data-st=s2] .orale-voce.on').inner_text(), 'descrittore mostrato')
         verifica('provv' in pg.locator('.orale-st[data-st=s2] .orale-voto').get_attribute('class'), 'voto provvisorio')
-        pg.locator('.orale-st[data-st=s2] [data-i="1"][data-p="2.5"]').first.click()
-        pg.locator('.orale-st[data-st=s2] [data-i="2"][data-p="2"]').first.click()
+        scegli(pg, 1, '2.5')
+        scegli(pg, 2, '2')
         verifica('8' in pg.locator('.orale-st[data-st=s2] .orale-voto').inner_text(), 'voto 8 = 3,5 + 2,5 + 2: ' + pg.locator('.orale-st[data-st=s2] .orale-voto').inner_text())
         verifica('provv' not in pg.locator('.orale-st[data-st=s2] .orale-voto').get_attribute('class'), 'voto definitivo')
         verifica('Interrogati 1/3' in pg.inner_text('#av-testo'), 'avanzamento dopo un orale')
@@ -123,11 +129,27 @@ def main():
         pg.screenshot(path=f'{SHOT}/orale_nota_tablet.png')
         pg.set_viewport_size({'width': 390, 'height': 844})
         # riclic = deseleziona
-        pg.locator('.orale-st[data-st=s2] [data-i="2"][data-p="2"]').first.click()
+        scegli(pg, 2, '2')
         verifica(db()['verifiche'][-1]['righe']['s2']['orale']['p'] == [3.5, 2.5], 'riclic toglie la scelta')
-        # elenco di tutti i descrittori
-        pg.locator('.orale-st[data-st=s2] [data-az=orale-elenco][data-i="0"]').click()
-        verifica(pg.locator('.orale-st[data-st=s2] .orale-voce').count() == 4, 'tutti i descrittori dell\'indicatore')
+        # 1.27.0 — schede con il punteggio, un elenco alla volta che resta aperto
+        s2 = pg.locator('.orale-st[data-st=s2]')
+        schede = s2.locator('.orale-scheda')
+        verifica(schede.count() == 3 and ['3,5' in schede.nth(0).inner_text(), '2,5' in schede.nth(1).inner_text(), '–' in schede.nth(2).inner_text()] == [True] * 3, 'punteggi sulle schede')
+        schede.nth(0).click()
+        verifica(s2.locator('.orale-voce').count() == 4 and s2.locator('.orale-elenco-ind').count() == 1, 'elenco della scheda toccata')
+        verifica(all(c.inner_text().strip()[0].isdigit() for c in s2.locator('.orale-voce').all()), 'punteggio in ogni voce')
+        s2.locator('.orale-voce').last.click()
+        verifica(s2.locator('.orale-voce').count() == 4 and s2.locator('.orale-voce.on').count() >= 1, 'scegliendo, l\'elenco resta aperto')
+        schede.nth(1).click()
+        verifica(s2.locator('.orale-elenco-ind').get_attribute('data-i') == '1', 'una sola scheda aperta')
+        pg.screenshot(path=f'{SHOT}/orale_schede_telefono.png')
+        schede.nth(1).click()
+        verifica(s2.locator('.orale-voce').count() == 0, 'ritocco chiude l\'elenco')
+        schede.nth(2).click()
+        s2.locator('[data-az=orale-apri]').click()
+        verifica(pg.locator('.orale-pannello').count() == 0, 'ritoccando lo studente si chiude')
+        s2.locator('[data-az=orale-apri]').click()
+        verifica(s2.locator('.orale-voce').count() == 0, 'riaprendo, nessuna scheda aperta')
         # Altri voti e media
         pg.locator('.orale-st[data-st=s1] [data-az=orale-apri]').click()
         verifica(pg.locator('.orale-pannello').count() == 1 and pg.locator('.orale-st[data-st=s1] .orale-pannello').count() == 1, 'si apre un solo studente alla volta')

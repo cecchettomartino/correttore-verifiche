@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.26.0
+  Correttore Verifiche — versione 1.27.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -310,18 +310,17 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 .orale-voto.provv{font-style:italic;color:var(--muted);font-weight:500}
 .orale-voto.vuoto{background:none;color:var(--muted);font-weight:400}
 .orale-pannello{padding:2px 12px 12px;border-top:1px solid var(--line)}
-.orale-ind{margin-top:14px}
-.orale-ind-testa{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
-.orale-pt{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin:6px 0}
-.orale-pt button{height:50px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:17px;font-weight:600;
-  color:#4a5650;position:relative;overflow:hidden;padding:0}
-.orale-pt button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--c)}
-.orale-pt button.on{background:var(--c);border-color:var(--b);border-width:2px;color:var(--ink)}
-.orale-pt button.on::after{display:none}
-.orale-testo{font-size:14px;background:#f7f8f6;border-radius:10px;padding:8px 10px;min-height:38px}
+.orale-schede{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-top:12px}
+.orale-scheda{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 4px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.orale-scheda .nome-ind{font-size:13px;overflow-wrap:anywhere;text-align:center}
+.orale-scheda b{font-size:20px}
+.orale-scheda.scelta{background:var(--c);border-color:var(--b)}
+.orale-scheda[aria-expanded=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.orale-elenco-ind{margin-top:8px}
 .orale-voce{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:1px solid var(--line);background:#fff;
   border-radius:10px;padding:8px 10px;margin:4px 0;font-size:14px}
 .orale-voce b{min-width:38px}
+.orale-voce span{overflow-wrap:anywhere;min-width:0}
 .orale-voce.on{background:var(--c);border-color:var(--b)}
 .orale-totale{margin-top:14px;padding:10px 12px;background:var(--accent-soft);border-radius:10px;font-size:15px}
 .orale-rif{margin-top:10px;padding:8px 0}
@@ -357,7 +356,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.26.0';
+const VERSIONE = '1.27.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -2293,7 +2292,7 @@ const stato = {
   gruppiChiusi: new Set(),   // gruppi compressi nella Correzione ("idVerifica|idGruppo")
   oraleSel: null,       // studente aperto nella Correzione di un orale
   oraleNote: new Set(),      // note per il registro aperte per intero (id studente)
-  oraleElenco: new Set(),    // elenchi completi dei descrittori aperti ("idStudente|indicatore")
+  oraleScheda: null,         // indicatore aperto dello studente selezionato (indice), uno solo alla volta
   oraleSolo: false,     // nasconde gli studenti già interrogati
   striscia: null,       // riga e punteggio mostrati nella striscia della griglia
   ordineChip: null,     // ordine dei chip fissato a ogni ridisegno intero della Correzione (non si sposta a ogni tocco)
@@ -3685,7 +3684,7 @@ function apriPartecipanti() {
 
 /* ---------- 5.2 bis Correzione di una prova orale (1.18.0) ----------
    Elenco degli studenti della classe: toccando un nome si apre il pannello dell'interrogazione (un solo studente aperto).
-   Per ogni indicatore si tocca un punteggio; sotto compare il descrittore corrispondente. Voto, altri voti e media in tempo reale. */
+   Una scheda per indicatore; aprendola si sceglie la voce dall'elenco. Voto, altri voti e media in tempo reale. */
 function renderCorrezioneOrale(el, ver) {
   stato.vista = null;
   const avviso = grigliaOraleOk(db) ? '' : '<div class="avviso riga-flex"><span class="spazio">Prima carica la griglia dell\'orale nelle Impostazioni.</span>' +
@@ -3800,7 +3799,7 @@ function htmlPannelloOrale(ver, st, s, altre, mm) {
     h += '<label class="interruttore orale-rif"><input type="checkbox" data-orale-rif' + (s.rifiuto ? ' checked' : '') + '>' +
       esc(g.rifiuto.testo) + ' (voto ' + formattaPunti(g.rifiuto.punti) + ')</label>';
   }
-  if (!s.rifiuto) g.indicatori.forEach((ind, i) => { h += htmlIndicatoreOrale(st, ind, i, s); });
+  if (!s.rifiuto) h += htmlSchedeOrale(g, s);
   h += '<div class="orale-totale">' + (s.votoParziale == null ? 'Nessun indicatore scelto.' :
     'Totale <b>' + formattaPunti(s.totaleParziale) + '</b> · Voto <b>' + esc(testoVotoOrale(s)) + '</b>' + (mm ? ' · ' + esc(mm.testo) : '')) + '</div>' +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn piccolo pericolo" data-az="orale-azzera">Azzera</button><span class="spazio"></span>' +
@@ -3808,23 +3807,25 @@ function htmlPannelloOrale(ver, st, s, altre, mm) {
   return h;
 }
 
-function htmlIndicatoreOrale(st, ind, i, s) {
-  const sel = s.punti[i], max = massimoIndicatore(ind);
-  const voceSel = sel === null ? null : ind.voci.find(v => Math.abs(v.punti - sel) < 1e-9) || null;
-  const aperto = stato.oraleElenco.has(st.id + '|' + i);
-  const punti = [...new Set(ind.voci.map(v => v.punti))];
-  const btn = (cls, p) => ' data-az="orale-p" data-i="' + i + '" data-p="' + p + '"';
-  let h = '<div class="orale-ind" data-i="' + i + '"><div class="orale-ind-testa"><b>' + esc(ind.nome) + '</b>' +
-    '<span class="muted piccolo">max ' + formattaPunti(max) + '</span></div><div class="orale-pt">' +
-    punti.map(p => '<button type="button" class="' + classeOrale(p, max) + (sel !== null && Math.abs(p - sel) < 1e-9 ? ' on' : '') + '"' + btn('', p) + '>' + formattaPunti(p) + '</button>').join('') +
-    '</div><div class="orale-testo">' + (voceSel ? esc(voceSel.testo) : '<span class="muted">Tocca un punteggio per leggere il descrittore.</span>') + '</div>' +
-    '<button type="button" class="btn piccolo tenue" style="margin-top:6px" data-az="orale-elenco" data-i="' + i + '">' + (aperto ? '▴ Nascondi' : '▾ Tutti i descrittori') + '</button>';
-  if (aperto) {
-    h += (ind.descrizione ? '<p class="piccolo muted">' + esc(ind.descrizione) + '</p>' : '') +
-      ind.voci.map(v => '<button type="button" class="orale-voce ' + classeOrale(v.punti, max) + (sel !== null && Math.abs(v.punti - sel) < 1e-9 ? ' on' : '') + '"' +
-        btn('', v.punti) + '><b>' + formattaPunti(v.punti) + '</b><span>' + esc(v.testo) + '</span></button>').join('');
-  }
-  return h + '</div>';
+/* Una scheda per indicatore con il punteggio dato (1.27.0); toccandone una si apre sotto il suo elenco,
+   che resta aperto anche scegliendo, per confrontare le voci: si cambia scheda solo toccandone un'altra. */
+function htmlSchedeOrale(g, s) {
+  const aperta = stato.oraleScheda;
+  const scelto = (i, p) => s.punti[i] !== null && Math.abs(p - s.punti[i]) < 1e-9;
+  let h = '<div class="orale-schede">' + g.indicatori.map((ind, i) => {
+    const sel = s.punti[i];
+    return '<button type="button" class="orale-scheda' + (sel === null ? '' : ' scelta ' + classeOrale(sel, massimoIndicatore(ind))) +
+      '" data-az="orale-scheda" data-i="' + i + '" aria-expanded="' + (aperta === i) + '"><span class="nome-ind">' + esc(ind.nome) + '</span><b>' +
+      (sel === null ? '–' : formattaPunti(sel)) + '</b></button>';
+  }).join('') + '</div>';
+  const ind = aperta === null ? null : g.indicatori[aperta];
+  if (!ind) return h;
+  const max = massimoIndicatore(ind);
+  return h + '<div class="orale-elenco-ind" data-i="' + aperta + '"><p class="piccolo muted"><b>' + esc(ind.nome) + '</b> · max ' + formattaPunti(max) +
+    (ind.descrizione ? ' · ' + esc(ind.descrizione) : '') + '</p>' +
+    ind.voci.map(v => '<button type="button" class="orale-voce ' + classeOrale(v.punti, max) + (scelto(aperta, v.punti) ? ' on' : '') +
+      '" aria-pressed="' + scelto(aperta, v.punti) + '" data-az="orale-p" data-i="' + aperta + '" data-p="' + v.punti + '"><b>' + formattaPunti(v.punti) +
+      '</b><span>' + esc(v.testo) + '</span></button>').join('') + '</div>';
 }
 
 function gestisciClickOrale(e) {
@@ -3837,9 +3838,9 @@ function gestisciClickOrale(e) {
     case 'orale-apri': apriStudenteOrale(stId); break;
     case 'orale-chiudi': apriStudenteOrale(null); break;
     case 'orale-p': scegliOrale(stId, parseInt(b.dataset.i, 10), Number(b.dataset.p)); break;
-    case 'orale-elenco': {
-      const chiave = stId + '|' + b.dataset.i;
-      if (stato.oraleElenco.has(chiave)) stato.oraleElenco.delete(chiave); else stato.oraleElenco.add(chiave);
+    case 'orale-scheda': {
+      const i = parseInt(b.dataset.i, 10);
+      stato.oraleScheda = stato.oraleScheda === i ? null : i;
       aggiornaStudenteOrale(stId);
       break;
     }
@@ -3889,6 +3890,7 @@ function gestisciChangeOrale(e) {
 /* Apre lo studente (o chiude il pannello se è già aperto, o con null). */
 function apriStudenteOrale(stId) {
   stato.oraleSel = stId && stato.oraleSel !== stId ? stId : null;
+  stato.oraleScheda = null;
   aggiornaElencoOrale();
   const el = stato.oraleSel && document.querySelector('.orale-st[data-st="' + CSS.escape(stato.oraleSel) + '"]');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });

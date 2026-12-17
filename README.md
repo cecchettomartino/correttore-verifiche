@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.26.0**
+Versione corrente: **1.27.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -22,7 +22,7 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Chip sugli errori (facoltativi, 1.13.0) | tu, creandoli al volo in Correzione o in Impostazioni | etichette **senza punti**, per ricordare chi ha fatto quale errore; si vedono solo con i chip accesi, ma i dati restano salvati anche a chip spenti |
 | Tipologia di ogni esercizio (facoltativa, 1.14.0) | tu, in *Modifica verifica* o nella finestra del chip | testo libero (es. «derivate», «problema»), una per esercizio di ogni verifica; serve solo a scegliere quali chip mostrare |
 | Griglia dell'orale (indicatori e descrittori con punti, rifiuto) | tu, incollandola in Impostazioni → *Griglia di valutazione (orale)* (1.15.0) | formato: `RIFIUTO \| 1 \| testo`, `# NOME \| cosa valuta`, `4 \| descrittore`; resta sul dispositivo e nei backup, mai nel codice |
-| Valutazione orale di ogni studente (1.15.0) | tu, in Correzione di una verifica *Orale* | un descrittore per indicatore; voto = somma dei punti (max 10); un voto per interrogazione |
+| Valutazione orale di ogni studente (1.15.0) | tu, in Correzione di una verifica *Orale* | si tocca lo studente, poi la scheda di un indicatore e una voce dell'elenco (1.27.0); voto = somma dei punti (max 10); un voto per interrogazione |
 | Totale, voto, voto a quarti | **automatico** | voto = 0,9 × totale ÷ n. esercizi + 1; finché mancano esercizi è **provvisorio** (i mancanti contano 1) |
 
 Formato dell'elenco da incollare (colonne separate da tabulazione):
@@ -121,6 +121,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.27.0** — 17/12/2026 — **Orale a schede.** Aprendo uno studente compaiono le schede degli indicatori con il punteggio dato; toccandone una si apre l'elenco delle voci (punteggio e descrittore), che resta aperto dopo la scelta per confrontarle. Aperto un solo studente e una sola scheda. Dati invariati.
 - **1.26.0** — 15/12/2026 — **Media per periodo.** La media ora è quella del periodo della verifica (1° Trimestre settembre–dicembre, 2° Pentamestre gennaio–agosto, o quello scelto per la cartellina). Nel Riepilogo, quando ci sono entrambi i periodi, l'altro è compatto in una colonna: toccandola si aprono le verifiche, con ▸ i punteggi dei singoli esercizi (sola lettura); si può nascondere, e «Media anno» aggiunge la media complessiva. «Tutte le verifiche della classe» aggiunge in fondo le medie per periodo. Dati invariati.
 - **1.25.5** — 15/12/2026 — Solo test: aggiunti al repository i backup finti delle vecchie versioni (rigenerati dalla cronologia) per il controllo di compatibilità. Nessun cambiamento all'app né ai dati.
 - **1.25.4** — 14/12/2026 — Solo documentazione: roadmap aggiornata con le migliorie proposte; esempio di classe nei nomi dei PDF reso generico. Nessun cambiamento all'app né ai dati.
