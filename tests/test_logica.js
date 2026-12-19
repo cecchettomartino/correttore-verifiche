@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1729,5 +1729,113 @@ test('periodi: dalla data o dalla scelta della cartellina; media, esportazione',
   assert.deepStrictEqual([riga[5], riga[7], riga[9]], ['6,40', '4,60', '8,20']);
   assert.ok(L.testoMediaStudente(db, db.verifiche[1], db.studenti[0], [db.verifiche[0]]) === null);
 });
+
+/* ---------- Griglie con nome e confronto (1.28.0) ---------- */
+const ind = (nome, voci) => ({ nome, descrizione: '', voci: voci.map(([punti, testo]) => ({ punti, testo })) });
+const grOra = (...indicatori) => ({ rifiuto: null, indicatori });
+const dbGriglie = () => {
+  const db = L.nuovoDb();
+  db.studenti = [{ id: 's1', cognome: 'Alfa', nome: 'Finto', classe: '1Z', dsa: false }];
+  db.verifiche = [{ id: 'v1', classe: '1Z', data: '2026-12-01', argomento: '', esercizi: {}, prova: 'orale', righe: { s1: { tipo: 't_norm', assente: false, punti: [], orale: { rifiuto: false, p: [4, 2] } } } }];
+  db.grigliaOrale = grOra(ind('Contenuti', [[4, 'a'], [3, 'b'], [2, 'c']]), ind('Lessico', [[2, 'a'], [1, 'b']]));
+  return db;
+};
+
+test('griglie con nome: un db nuovo ha i nomi predefiniti e nessuna altra griglia', () => {
+  const db = L.nuovoDb();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(db.grigliaNomi)), { scritto: 'Griglia 1', orale: 'Griglia 1' });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(db.grigliaAltre)), { scritto: [], orale: [] });
+  assert.strictEqual(L.grigliaDiConfronto(db, 'orale'), null);
+});
+
+test('griglie con nome: aggiungere, nome automatico, limite, rimuovere azzera il confronto', () => {
+  const db = L.nuovoDb();
+  const a = L.aggiungiAltraGriglia(db, 'scritto', '', [{ punti: '6', voci: ['x'] }]);
+  assert.strictEqual(a.nome, 'Griglia 2');
+  const b = L.aggiungiAltraGriglia(db, 'scritto', '  Prova   nuova ', [{ punti: '6', voci: ['x'] }]);
+  assert.strictEqual(b.nome, 'Prova nuova');
+  assert.strictEqual(L.nomeNuovaGriglia(db, 'scritto'), 'Griglia 3');
+  db.ui.confronto.scritto = b.id;
+  assert.strictEqual(L.grigliaDiConfronto(db, 'scritto').nome, 'Prova nuova');
+  assert.ok(L.rimuoviAltraGriglia(db, 'scritto', b.id));
+  assert.strictEqual(db.ui.confronto.scritto, null);
+  while (db.grigliaAltre.scritto.length < L.MAX_ALTRE_GRIGLIE) L.aggiungiAltraGriglia(db, 'scritto', '', [{ punti: '6', voci: ['x'] }]);
+  assert.strictEqual(L.aggiungiAltraGriglia(db, 'scritto', '', [{ punti: '6', voci: ['x'] }]), null);
+  assert.strictEqual(L.rimuoviAltraGriglia(db, 'scritto', 'inesistente'), false);
+});
+
+test('griglie con nome: rendi predefinita scambia contenuto e nome; con predefinita vuota la sposta', () => {
+  const db = L.nuovoDb();
+  db.griglia = [{ punti: '6', voci: ['vecchia'] }]; db.grigliaNomi.scritto = 'Attuale';
+  const g = L.aggiungiAltraGriglia(db, 'scritto', 'Nuova', [{ punti: '7', voci: ['nuova'] }]);
+  assert.ok(L.rendiPredefinita(db, 'scritto', g.id));
+  assert.strictEqual(db.grigliaNomi.scritto, 'Nuova');
+  assert.strictEqual(db.griglia[0].voci[0], 'nuova');
+  assert.deepStrictEqual([db.grigliaAltre.scritto[0].nome, db.grigliaAltre.scritto[0].contenuto[0].voci[0]], ['Attuale', 'vecchia']);
+  db.griglia = [];
+  assert.ok(L.rendiPredefinita(db, 'scritto', g.id));
+  assert.strictEqual(db.grigliaAltre.scritto.length, 0);
+  assert.strictEqual(L.rendiPredefinita(db, 'scritto', 'inesistente'), false);
+});
+
+test('griglie con nome: backup e ripristino tengono nomi, altre griglie e scelta; dati ostili scartati', () => {
+  const db = dbGriglie();
+  db.grigliaNomi.orale = 'Attuale';
+  const g = L.aggiungiAltraGriglia(db, 'orale', 'Prova', L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[6, 'a'], [3, 'b']]))));
+  db.ui.confronto.orale = g.id;
+  const copia = L.migraDb(JSON.parse(JSON.stringify(db)));
+  assert.strictEqual(copia.grigliaNomi.orale, 'Attuale');
+  assert.strictEqual(copia.grigliaAltre.orale[0].nome, 'Prova');
+  assert.strictEqual(copia.ui.confronto.orale, g.id);
+  const ostile = JSON.parse(JSON.stringify(db));
+  ostile.grigliaAltre = { orale: [{ id: '__proto__', nome: 'x', contenuto: db.grigliaOrale }, { id: 'ok', nome: 'y', contenuto: { indicatori: [] } },
+    { id: 'ok2', nome: 'z'.repeat(100), contenuto: db.grigliaOrale }, { id: 'ok2', nome: 'doppia', contenuto: db.grigliaOrale }], scritto: 'no' };
+  ostile.ui.confronto = { orale: 'inesistente', scritto: 5 };
+  const c2 = L.migraDb(ostile);
+  assert.deepStrictEqual(Array.from(c2.grigliaAltre.orale.map(x => x.id)), ['ok2']);
+  assert.strictEqual(c2.grigliaAltre.orale[0].nome.length, 40);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c2.ui.confronto)), { scritto: null, orale: null });
+});
+
+test('confronto orale: stesso nome, livello più vicino alla stessa percentuale; il voto ufficiale non cambia', () => {
+  const db = dbGriglie();
+  const alt = L.normalizzaGrigliaOrale(grOra(ind('lessico', [[3, 'x'], [2, 'y'], [1, 'z']]), ind('Contenuti ', [[5, 'x'], [3, 'y'], [1, 'z']])));
+  const ver = db.verifiche[0], st = db.studenti[0];
+  const uff = L.statoStudenteOrale(db, ver, st);
+  assert.strictEqual(uff.votoParziale, 6);
+  const c = L.statoStudenteOrale(db, ver, st, alt);
+  /* Contenuti 4/4 → 5/5; Lessico 2/2 → 3/3. L'ordine è quello della griglia di confronto. */
+  assert.deepStrictEqual(Array.from(c.punti), [3, 5]);
+  assert.strictEqual(c.votoParziale, 8);
+  assert.strictEqual(c.completo, true);
+  assert.strictEqual(L.statoStudenteOrale(db, ver, st).votoParziale, 6);
+  assert.deepStrictEqual(Array.from(L.corrispondenzaIndicatori(db.grigliaOrale, alt)), [1, 0]);
+});
+
+test('confronto orale: a metà strada vince il livello più basso; indicatore senza corrispondente resta vuoto', () => {
+  const db = dbGriglie();
+  db.verifiche[0].righe.s1.orale.p = [3, null];
+  const alt = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [3, 'b'], [2, 'c'], [1, 'd']]), ind('Altro', [[2, 'a'], [1, 'b']])));
+  const c = L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], alt);
+  assert.deepStrictEqual(Array.from(c.punti), [3, null]);   // 3/4 → 3/4; «Altro» non c'è nella griglia ufficiale
+  assert.strictEqual(c.completo, false);
+  assert.strictEqual(c.votoParziale, 4);                    // 3 + minimo di «Altro» (1)
+  const bassa = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [2, 'b']])));
+  assert.deepStrictEqual(Array.from(L.mappaPuntiOrale(db.grigliaOrale, bassa, [3, null])), [2]);  // 3/4 di 4 = 3: tra 4 e 2 vince il più basso
+});
+
+test('confronto orale: stesso numero di indicatori con nomi diversi → per posizione; rifiuto con la sua griglia', () => {
+  const db = dbGriglie();
+  const alt = L.normalizzaGrigliaOrale({ rifiuto: { punti: 3, testo: 'Rifiuto B' }, indicatori: [ind('Uno', [[4, 'a'], [2, 'b']]), ind('Due', [[2, 'a'], [1, 'b']])] });
+  const c = L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], alt);
+  assert.deepStrictEqual(Array.from(c.punti), [4, 2]);
+  db.grigliaOrale.rifiuto = { punti: 1, testo: 'Rifiuto A' };
+  db.verifiche[0].righe.s1.orale = { rifiuto: true, p: [] };
+  assert.strictEqual(L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0]).votoParziale, 1);
+  assert.strictEqual(L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], alt).votoParziale, 3);
+  const senza = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a']])));
+  assert.strictEqual(L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], senza).votoParziale, null);
+});
+
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

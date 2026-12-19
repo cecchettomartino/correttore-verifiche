@@ -40,8 +40,14 @@ const finti = () => ({
   grigliaOrale: { rifiuto: { punti: 2, testo: 'Rifiuto finto' }, indicatori: [
     { nome: 'Primo', descrizione: 'Descrizione finta', voci: [{ punti: 5, testo: 'alto finto' }, { punti: 2, testo: 'basso finto' }] },
     { nome: 'Secondo', descrizione: '', voci: [{ punti: 5, testo: 'alto finto' }, { punti: 1, testo: 'basso finto' }] } ] },
+  grigliaNomi: { scritto: 'Griglia A', orale: 'Griglia A' },
+  grigliaAltre: {
+    scritto: [{ id: 'g_s1', nome: 'Griglia B', contenuto: [{ punti: '6-10', voci: ['Testo finto B'] }] }],
+    orale: [{ id: 'g_o1', nome: 'Griglia B', contenuto: { rifiuto: null, indicatori: [
+      { nome: 'Primo', descrizione: '', voci: [{ punti: 6, testo: 'alto finto B' }, { punti: 3, testo: 'basso finto B' }] },
+      { nome: 'Secondo', descrizione: '', voci: [{ punti: 4, testo: 'alto finto B' }, { punti: 1, testo: 'basso finto B' }] } ] } }] },
   ui: { tab: 'riepilogo', verificaId: 'v1', gruppo: 'studente', ordine: 'cognome', dir: -1, avanza: false,
-    sezioni: { 'ver:1Z': true }, riepilogo: { c_1Z: 'v1' } },
+    sezioni: { 'ver:1Z': true }, riepilogo: { c_1Z: 'v1' }, confronto: { scritto: 'g_s1', orale: 'g_o1' } },
 });
 
 function carica(file) {

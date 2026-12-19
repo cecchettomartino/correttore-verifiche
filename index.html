@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.27.0
+  Correttore Verifiche — versione 1.28.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -266,6 +266,9 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
   border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
 .modale h2{margin:0 0 12px;font-size:19px}
 .modale .azioni{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.sel-confronto.attivo{border-color:var(--accent,#1a73e8);font-weight:600}
+.conf-riga{color:var(--accent,#1a73e8)}
+.orale-confronto{margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:.92em}
 .griglia2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:640px){.griglia2{grid-template-columns:1fr}}
 .stepper{display:flex;align-items:center;gap:6px}
@@ -356,7 +359,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.27.0';
+const VERSIONE = '1.28.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -404,11 +407,13 @@ function nuovoDb() {
     scambio: null,          // impronta dei dati all'ultimo backup, invio o ripristino (1.19.0)
     stampa: nuovaStampa(),
     griglia: [],
+    grigliaNomi: nomiGrigliePredefiniti(),      // nome della griglia predefinita, scritto e orale (1.28.0)
+    grigliaAltre: { scritto: [], orale: [] },   // altre griglie con nome, solo per il confronto in Correzione (1.28.0)
     cartellina: nuovaCartellina(),
     opzioni: nuovaOpzioni(),
     chip: [],
     grigliaOrale: null,
-    ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true, sezioni: {}, riepilogo: {} },
+    ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true, sezioni: {}, riepilogo: {}, confronto: { scritto: null, orale: null } },
   };
 }
 
@@ -436,6 +441,10 @@ function migraDb(obj) {
   db.opzioni = normalizzaOpzioni(obj.opzioni);
   db.chip = normalizzaCatalogoChip(obj.chip);
   db.grigliaOrale = normalizzaGrigliaOrale(obj.grigliaOrale);
+  db.grigliaNomi = normalizzaNomiGriglie(obj.grigliaNomi);
+  db.grigliaAltre = normalizzaAltreGriglie(obj.grigliaAltre);
+  /* La griglia di confronto scelta deve esistere ancora (e la ui è già normalizzata sopra, prima delle griglie). */
+  TIPI_GRIGLIA.forEach(t => { if (!trovaAltraGriglia(db, t, db.ui.confronto[t])) db.ui.confronto[t] = null; });
   pulisciChipOrfani(db);
   /* Con i chip spenti il filtro per chip non deve nascondere righe senza che si veda perché. */
   /* Né un filtro su un chip che non è nel catalogo (backup modificato): nasconderebbe tutte le righe. */
@@ -537,6 +546,8 @@ function normalizzaUi(o) {
     .slice(0, 200).forEach(k => { ui.sezioni[k] = o.sezioni[k]; });
   if (eOggetto(o.riepilogo)) Object.keys(o.riepilogo).filter(k => /^c_[A-Za-z0-9_]{1,40}$/.test(k) && idValido(o.riepilogo[k]))
     .slice(0, 100).forEach(k => { ui.riepilogo[k] = o.riepilogo[k]; });
+  /* Griglia di confronto scelta in Correzione (1.28.0): null = nessun confronto. */
+  if (eOggetto(o.confronto)) ['scritto', 'orale'].forEach(t => { if (idValido(o.confronto[t])) ui.confronto[t] = o.confronto[t]; });
   return ui;
 }
 
@@ -1039,6 +1050,113 @@ function testoGrigliaOrale(g) {
   return righe.join('\n');
 }
 
+/* ---------- Griglie di prova (1.28.0) ----------
+   La griglia predefinita (db.griglia per lo scritto, db.grigliaOrale per l'orale) è quella ufficiale: dà voto, riepilogo,
+   note e PDF. Accanto si tengono altre griglie con un nome scelto dal docente (db.grigliaAltre): servono solo a CONFRONTARE
+   in Correzione, senza cambiare né i punteggi né il voto ufficiale. Il nome della predefinita sta in db.grigliaNomi. */
+const TIPI_GRIGLIA = ['scritto', 'orale'];
+const MAX_ALTRE_GRIGLIE = 5, MAX_NOME_GRIGLIA = 40;
+
+function nomiGrigliePredefiniti() { return { scritto: 'Griglia 1', orale: 'Griglia 1' }; }
+function nomeGrigliaPulito(s) { return pulisci(comeTesto(s)).slice(0, MAX_NOME_GRIGLIA); }
+
+function normalizzaNomiGriglie(o) {
+  const n = nomiGrigliePredefiniti();
+  if (eOggetto(o)) TIPI_GRIGLIA.forEach(t => { const x = nomeGrigliaPulito(o[t]); if (x) n[t] = x; });
+  return n;
+}
+
+/* { scritto: [{ id, nome, contenuto: fasce }], orale: [{ id, nome, contenuto: griglia }] }: scarta quanto non è valido. */
+function normalizzaAltreGriglie(o) {
+  const out = { scritto: [], orale: [] };
+  if (!eOggetto(o)) return out;
+  TIPI_GRIGLIA.forEach(t => {
+    const visti = new Set();
+    (Array.isArray(o[t]) ? o[t] : []).filter(eOggetto).forEach(x => {
+      if (!idValido(x.id) || visti.has(x.id) || out[t].length >= MAX_ALTRE_GRIGLIE) return;
+      const contenuto = t === 'scritto' ? normalizzaGriglia(x.contenuto) : normalizzaGrigliaOrale(x.contenuto);
+      if (t === 'scritto' ? !contenuto.length : !contenuto) return;
+      visti.add(x.id);
+      out[t].push({ id: x.id, nome: nomeGrigliaPulito(x.nome) || 'Griglia ' + (out[t].length + 2), contenuto });
+    });
+  });
+  return out;
+}
+
+function trovaAltraGriglia(db, tipo, id) {
+  return id ? db.grigliaAltre[tipo].find(g => g.id === id) || null : null;
+}
+
+/* «Griglia 1», «Griglia 2»…: il primo numero non ancora usato. */
+function nomeNuovaGriglia(db, tipo) {
+  const usati = new Set([db.grigliaNomi[tipo]].concat(db.grigliaAltre[tipo].map(g => g.nome)));
+  let n = 1;
+  while (usati.has('Griglia ' + n)) n++;
+  return 'Griglia ' + n;
+}
+
+function aggiungiAltraGriglia(db, tipo, nome, contenuto) {
+  if (db.grigliaAltre[tipo].length >= MAX_ALTRE_GRIGLIE) return null;
+  const g = { id: 'g_' + uid(), nome: nomeGrigliaPulito(nome) || nomeNuovaGriglia(db, tipo), contenuto };
+  db.grigliaAltre[tipo].push(g);
+  return g;
+}
+
+function rimuoviAltraGriglia(db, tipo, id) {
+  const i = db.grigliaAltre[tipo].findIndex(g => g.id === id);
+  if (i < 0) return false;
+  db.grigliaAltre[tipo].splice(i, 1);
+  if (db.ui.confronto[tipo] === id) db.ui.confronto[tipo] = null;
+  return true;
+}
+
+function grigliaUfficialeVuota(db, tipo) { return tipo === 'scritto' ? !db.griglia.length : !grigliaOraleOk(db); }
+
+/* La griglia scelta diventa la predefinita; la vecchia predefinita prende il suo posto tra le altre (se non era vuota). */
+function rendiPredefinita(db, tipo, id) {
+  const g = trovaAltraGriglia(db, tipo, id);
+  if (!g) return false;
+  const vecchia = tipo === 'scritto' ? db.griglia : db.grigliaOrale, nomeVecchia = db.grigliaNomi[tipo];
+  const vuota = grigliaUfficialeVuota(db, tipo);
+  if (tipo === 'scritto') db.griglia = g.contenuto; else db.grigliaOrale = g.contenuto;
+  db.grigliaNomi[tipo] = g.nome;
+  if (vuota) rimuoviAltraGriglia(db, tipo, id);
+  else { g.contenuto = vecchia; g.nome = nomeVecchia; }
+  return true;
+}
+
+/* Griglia di confronto scelta in Correzione, o null (si usa la predefinita). */
+function grigliaDiConfronto(db, tipo) { return trovaAltraGriglia(db, tipo, db.ui.confronto[tipo]); }
+
+/* Orale: con le stesse scelte, come sarebbe con un'altra griglia. Per ogni indicatore della griglia di confronto si cerca
+   quello ufficiale con lo stesso nome (se nessun nome coincide ma il numero è uguale, quello nella stessa posizione). */
+function chiaveIndicatore(nome) { return pulisci(nome).toLowerCase(); }
+
+function corrispondenzaIndicatori(gOff, gAlt) {
+  const nomi = gOff.indicatori.map(i => chiaveIndicatore(i.nome));
+  const perNome = gAlt.indicatori.map(i => nomi.indexOf(chiaveIndicatore(i.nome)));
+  if (perNome.every(k => k < 0) && gAlt.indicatori.length === gOff.indicatori.length) return gAlt.indicatori.map((_, j) => j);
+  return perNome;
+}
+
+/* Livello dell'indicatore di confronto più vicino alla stessa percentuale del massimo (a parità, il più basso). */
+function puntoCorrispondente(indOff, indAlt, p) {
+  const bersaglio = p / massimoIndicatore(indOff) * massimoIndicatore(indAlt);
+  let meglio = null;
+  indAlt.voci.forEach(v => {
+    const d = Math.abs(v.punti - bersaglio);
+    if (meglio === null || d < meglio.d - 1e-9 || (Math.abs(d - meglio.d) <= 1e-9 && v.punti < meglio.p)) meglio = { d, p: v.punti };
+  });
+  return meglio.p;
+}
+
+/* Punti per ogni indicatore di gAlt (null se l'indicatore non ha corrispondente o non è stato valutato). */
+function mappaPuntiOrale(gOff, gAlt, puntiOff) {
+  const corr = corrispondenzaIndicatori(gOff, gAlt);
+  return gAlt.indicatori.map((ind, j) => corr[j] >= 0 && puntiOff[corr[j]] != null
+    ? puntoCorrispondente(gOff.indicatori[corr[j]], ind, puntiOff[corr[j]]) : null);
+}
+
 /* { rifiuto, p:[…] } oppure null se non c'è nulla di valido. */
 function normalizzaOraleRiga(o) {
   if (!eOggetto(o)) return null;
@@ -1055,19 +1173,24 @@ function puntoOrale(ind, p) {
 }
 
 /* Stesso formato di statoStudente, così riepilogo, medie ed esportazioni funzionano anche per l'orale.
-   Voto = somma dei punti; provvisorio finché manca un indicatore (i mancanti contano il loro minimo). */
-function statoStudenteOrale(db, ver, st) {
+   Voto = somma dei punti; provvisorio finché manca un indicatore (i mancanti contano il loro minimo).
+   Con gConfronto (1.28.0) le stesse scelte sono lette con un'altra griglia (stima, solo per il confronto). */
+function statoStudenteOrale(db, ver, st, gConfronto) {
   const r = rigaDi(db, ver, st);
-  const g = grigliaOraleOk(db) ? db.grigliaOrale : null;
+  const gOff = grigliaOraleOk(db) ? db.grigliaOrale : null;
+  const g = gConfronto && gOff ? gConfronto : gOff;
   const ind = g ? g.indicatori : [];
   const o = r.orale || { rifiuto: false, p: [] };
   const n = r.assente ? 0 : ind.length;
   const base = { riga: r, orale: true, n, minimi: ind.map(minimoIndicatore) };
-  if (n && o.rifiuto && g.rifiuto) {
+  const rifiutoUfficiale = !!(gOff && gOff.rifiuto && o.rifiuto);
+  if (n && rifiutoUfficiale && g.rifiuto) {
     const v = g.rifiuto.punti;
     return Object.assign(base, { rifiuto: true, punti: ind.map(() => null), corretti: n, totale: v, completo: true, voto: v, totaleParziale: v, votoParziale: v });
   }
-  const punti = ind.map((x, i) => (n ? puntoOrale(x, o.p[i]) : null));
+  const puntiUff = gOff ? gOff.indicatori.map((x, i) => puntoOrale(x, o.p[i])) : [];
+  const scelti = rifiutoUfficiale ? [] : puntiUff;
+  const punti = !n ? ind.map(() => null) : g === gOff ? ind.map((x, i) => scelti[i] == null ? null : scelti[i]) : mappaPuntiOrale(gOff, g, scelti);
   const fatti = punti.filter(p => p !== null);
   const totale = arrotonda2(fatti.reduce((a, b) => a + b, 0));
   const mancanti = arrotonda2(punti.reduce((a, p, i) => a + (p === null ? base.minimi[i] : 0), 0));
@@ -2290,6 +2413,7 @@ const stato = {
   noteAperte: new Set(),     // campi nota aperti e ancora vuoti ("idVerifica|idStudente")
   noteChiuse: new Set(),     // note con testo chiuse a mano ("idVerifica|idStudente")
   gruppiChiusi: new Set(),   // gruppi compressi nella Correzione ("idVerifica|idGruppo")
+  grSel: { scritto: '', orale: '' },   // griglia scelta nelle Impostazioni: '' = predefinita, id = altra, 'nuova' (1.28.0)
   oraleSel: null,       // studente aperto nella Correzione di un orale
   oraleNote: new Set(),      // note per il registro aperte per intero (id studente)
   oraleScheda: null,         // indicatore aperto dello studente selezionato (indice), uno solo alla volta
@@ -2473,7 +2597,7 @@ function render() {
 /* ---------- Menu laterale (1.20.0) ---------- */
 function apriMenu(apri) {
   const ver = verificaCorrente();
-  $('#menu-griglia').hidden = !(db.ui.tab === 'correzione' && ver && !eOrale(ver) && db.griglia.length);
+  $('#menu-griglia').hidden = !(db.ui.tab === 'correzione' && ver && !eOrale(ver) && grigliaConsultata().fasce.length);
   $('#schede').hidden = !apri;
   $('#velo-menu').hidden = !apri;
   $('#btn-menu').setAttribute('aria-expanded', String(apri));
@@ -2488,22 +2612,29 @@ function fasciaPerPunto(griglia, v) {
   }) || null;
 }
 
+/* Griglia dello scritto che si sta consultando (1.28.0): la predefinita, o quella scelta per il confronto. */
+function grigliaConsultata() {
+  const alt = grigliaDiConfronto(db, 'scritto');
+  return alt ? { nome: alt.nome, fasce: alt.contenuto, alt: true } : { nome: db.grigliaNomi.scritto, fasce: db.griglia, alt: false };
+}
+
 /* La griglia si consulta solo nella Correzione di uno scritto con una griglia caricata. */
 function grigliaConsultabile() {
   const ver = verificaCorrente();
-  return db.ui.tab === 'correzione' && !!ver && !eOrale(ver) && db.griglia.length > 0;
+  return db.ui.tab === 'correzione' && !!ver && !eOrale(ver) && grigliaConsultata().fasce.length > 0;
 }
 
 function mostraStriscia(key, v) {
   const d = datiRiga(key);
   if (!d || v === null || !grigliaConsultabile()) { nascondiStriscia(); return; }
-  const f = fasciaPerPunto(db.griglia, v);
+  const gc = grigliaConsultata();
+  const f = fasciaPerPunto(gc.fasce, v);
   const el = $('#striscia');
   el.className = 'striscia s' + v;
   el.style.top = '';
   el.innerHTML = '<button type="button" class="apri" title="Apri la griglia intera"><span class="pt">' + v + '</span>' +
     '<span class="testo"><span class="chi">' + esc(d.st.cognome + ' ' + d.st.nome) + ' · Es. ' + (d.k + 1) +
-    (f && f.punti !== String(v) ? ' · fascia ' + esc(f.punti) : '') + '</span>' +
+    (f && f.punti !== String(v) ? ' · fascia ' + esc(f.punti) : '') + (gc.alt ? ' · ' + esc(gc.nome) : '') + '</span>' +
     (f ? f.voci.map(esc).join(' · ') : 'La griglia non ha una fascia per questo punteggio.') + '</span></button>' +
     '<button type="button" class="chiudi" aria-label="Chiudi">✕</button>';
   el.hidden = false;
@@ -2536,7 +2667,8 @@ function controllaStriscia() {
 }
 
 function apriGrigliaIntera() {
-  apriModale('<h2>Griglia di valutazione</h2><table class="fasce">' + db.griglia.map(f => {
+  const gc = grigliaConsultata();
+  apriModale('<h2>Griglia di valutazione' + (db.grigliaAltre.scritto.length ? ' · ' + esc(gc.nome) : '') + '</h2><table class="fasce">' + gc.fasce.map(f => {
     const n = parseInt(f.punti, 10);
     return '<tr><td><span class="pt s' + n + '">' + esc(f.punti) + '</span></td><td><ul>' + f.voci.map(v => '<li>' + esc(v) + '</li>').join('') + '</ul></td></tr>';
   }).join('') + '</table><div class="azioni"><button type="button" class="btn primario" data-m="chiudi">Chiudi</button></div>',
@@ -2548,10 +2680,11 @@ const ATTESA_PRESSIONE = 450;
 const pressione = { timer: null, id: null, x: 0, y: 0, aperta: false, ingoia: null };
 
 function mostraSpia(v, y) {
-  const f = fasciaPerPunto(db.griglia, v);
+  const gc = grigliaConsultata();
+  const f = fasciaPerPunto(gc.fasce, v);
   const el = $('#spia');
   el.className = 'spia s' + v + (y < window.innerHeight / 2 ? ' in-basso' : '');
-  el.innerHTML = '<h3><span class="pt">' + v + '</span>' + (f ? (f.punti !== String(v) ? 'Fascia ' + esc(f.punti) : 'Punteggio ' + v) : 'Nessuna fascia per questo punteggio') + '</h3>' +
+  el.innerHTML = '<h3><span class="pt">' + v + '</span>' + (f ? (f.punti !== String(v) ? 'Fascia ' + esc(f.punti) : 'Punteggio ' + v) : 'Nessuna fascia per questo punteggio') + (gc.alt ? ' · ' + esc(gc.nome) : '') + '</h3>' +
     (f ? '<ul>' + f.voci.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '');
   el.hidden = false;
 }
@@ -3070,8 +3203,27 @@ function htmlFiltroEsercizi(ver, f) {
   return html + '</div>';
 }
 
+/* Scelta della griglia di confronto (1.28.0): compare solo se esistono altre griglie oltre alla predefinita. */
+function htmlSelettoreConfronto(tipo) {
+  const altre = db.grigliaAltre[tipo];
+  if (!altre.length) return '';
+  const scelta = db.ui.confronto[tipo] || '';
+  return '<select data-confronto="' + tipo + '" class="sel-confronto' + (scelta ? ' attivo' : '') + '" aria-label="Griglia di confronto">' +
+    opzioni([['', 'Griglia: ' + db.grigliaNomi[tipo]]].concat(altre.map(g => [g.id, 'Confronto: ' + g.nome])), scelta) + '</select>';
+}
+
+function cambiaConfronto(tipo, id) {
+  db.ui.confronto[tipo] = trovaAltraGriglia(db, tipo, id) ? id : null;
+  salva();
+  const sel = document.querySelector('.sel-confronto');
+  if (sel) sel.classList.toggle('attivo', !!db.ui.confronto[tipo]);
+  if (tipo === 'orale') { aggiornaElencoOrale(); return; }
+  nascondiStriscia();
+  render();
+}
+
 function htmlStrumenti() {
-  return '<div class="strumenti">' +
+  return '<div class="strumenti">' + htmlSelettoreConfronto('scritto') +
     '<select data-imp="gruppo" aria-label="Raggruppa">' +
       opzioni(GRUPPI.filter(([v]) => v !== 'tipologia' || chipAttivi(db) || db.ui.gruppo === 'tipologia').map(([v, t]) => [v, 'Gruppi: ' + t]), db.ui.gruppo) + '</select>' +
     '<select data-imp="ordine" aria-label="Ordina">' + opzioni(ORDINI.map(([v, t]) => [v, 'Ordina: ' + t]), db.ui.ordine) + '</select>' +
@@ -3494,6 +3646,7 @@ function azioneCorrezione(az, el) {
 }
 
 function gestisciChangeCorrezione(e) {
+  if (e.target.dataset.confronto) { cambiaConfronto(e.target.dataset.confronto, e.target.value); return; }
   if (e.target.dataset.nota) { salvaNota(); return; }
   if (e.target.dataset.filtroTipo) { cambiaFiltro('tipi', e.target.dataset.filtroTipo, !e.target.checked); return; }
   if (e.target.dataset.filtroEs) { cambiaFiltro('esercizi', parseInt(e.target.dataset.filtroEs, 10), !e.target.checked); return; }
@@ -3690,7 +3843,7 @@ function renderCorrezioneOrale(el, ver) {
   const avviso = grigliaOraleOk(db) ? '' : '<div class="avviso riga-flex"><span class="spazio">Prima carica la griglia dell\'orale nelle Impostazioni.</span>' +
     '<button class="btn piccolo" data-az="vai-impostazioni">Carica griglia</button></div>';
   el.innerHTML = htmlSceltaVerifica(ver) + avviso +
-    '<div class="strumenti"><select data-imp="ordine" aria-label="Ordina">' + opzioni([['cognome', 'Ordina: Cognome'], ['prec', 'Ordina: Media più bassa']], db.ui.ordine === 'prec' ? 'prec' : 'cognome') +
+    '<div class="strumenti">' + htmlSelettoreConfronto('orale') + '<select data-imp="ordine" aria-label="Ordina">' + opzioni([['cognome', 'Ordina: Cognome'], ['prec', 'Ordina: Media più bassa']], db.ui.ordine === 'prec' ? 'prec' : 'cognome') +
     '</select><button class="btn piccolo" data-az="orale-modifica">＋ Studenti</button><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
     '>Nascondi già interrogati</label><span class="spazio"></span>' +
     '<div class="avanzamento"><span id="av-testo"></span><div class="barra"><i id="av-barra"></i></div></div></div>' +
@@ -3767,8 +3920,20 @@ function htmlNotaRegistro(ver, st) {
     '<textarea readonly tabindex="-1" aria-hidden="true">' + esc(nota) + '</textarea></div>';
 }
 
+/* Voto dello studente con la griglia di confronto scelta (stima dalle stesse scelte), o null se non c'è confronto. */
+function confrontoOrale(ver, st, s) {
+  const alt = grigliaDiConfronto(db, 'orale');
+  if (!alt || !grigliaOraleOk(db)) return null;
+  const c = statoStudenteOrale(db, ver, st, alt.contenuto);
+  const diff = c.votoParziale != null && s.votoParziale != null ? arrotonda2(c.votoParziale - s.votoParziale) : null;
+  return { nome: alt.nome, s: c, diff, griglia: alt.contenuto };
+}
+
+function testoDiff(d) { return d === null ? '' : d === 0 ? 'uguale' : (d > 0 ? '+' : '−') + formatta2(Math.abs(d)); }
+
 function htmlStudenteOrale(ver, st, altre) {
   const s = statoStudente(db, ver, st);
+  const conf = confrontoOrale(ver, st, s);
   const aperto = stato.oraleSel === st.id;
   const mm = testoMediaStudente(db, ver, st, altre);
   const f = fasciaVoto(s.votoParziale);
@@ -3776,8 +3941,9 @@ function htmlStudenteOrale(ver, st, altre) {
     : '<span class="orale-voto' + (f ? ' s' + f : '') + (s.completo ? '' : ' provv') + '">' + esc(s.rifiuto ? 'rifiuto ' + formatta2(s.votoParziale) : testoVotoOrale(s)) + '</span>';
   return '<div class="orale-st' + (aperto ? ' aperto' : '') + '" data-st="' + esc(st.id) + '">' +
     '<div class="orale-riga"><button type="button" class="orale-testa" data-az="orale-apri"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
-    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') + '</span></span>' + voto + '</button>' + htmlNotaRegistro(ver, st) + '</div>' +
-    (aperto ? htmlPannelloOrale(ver, st, s, altre, mm) : '') + '</div>';
+    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') +
+    (conf && conf.s.votoParziale != null ? '<span class="conf-riga"> · ' + esc(conf.nome) + ' ' + esc(testoVotoOrale(conf.s)) + ' (' + esc(testoDiff(conf.diff)) + ')</span>' : '') + '</span></span>' + voto + '</button>' + htmlNotaRegistro(ver, st) + '</div>' +
+    (aperto ? htmlPannelloOrale(ver, st, s, altre, mm, conf) : '') + '</div>';
 }
 
 /* Voti dello studente nelle altre verifiche della classe: "Altri voti: 06/12 6,50 · 10/12 orale 7,25". */
@@ -3790,7 +3956,7 @@ function testoAltriVoti(st, altre) {
   return parti.length ? 'Altri voti: ' + parti.join(' · ') : '';
 }
 
-function htmlPannelloOrale(ver, st, s, altre, mm) {
+function htmlPannelloOrale(ver, st, s, altre, mm, conf) {
   if (!grigliaOraleOk(db)) return '<div class="orale-pannello"><p class="muted">Carica prima la griglia dell\'orale nelle Impostazioni.</p></div>';
   const g = db.grigliaOrale;
   const altri = testoAltriVoti(st, altre);
@@ -3802,9 +3968,21 @@ function htmlPannelloOrale(ver, st, s, altre, mm) {
   if (!s.rifiuto) h += htmlSchedeOrale(g, s);
   h += '<div class="orale-totale">' + (s.votoParziale == null ? 'Nessun indicatore scelto.' :
     'Totale <b>' + formattaPunti(s.totaleParziale) + '</b> · Voto <b>' + esc(testoVotoOrale(s)) + '</b>' + (mm ? ' · ' + esc(mm.testo) : '')) + '</div>' +
+    (conf ? htmlConfrontoOrale(conf, s) : '') +
     '<div class="riga-flex" style="margin-top:10px"><button class="btn piccolo pericolo" data-az="orale-azzera">Azzera</button><span class="spazio"></span>' +
     '<button class="btn primario" data-az="orale-chiudi">Fatto</button></div></div>';
   return h;
+}
+
+/* Riquadro di confronto (1.28.0): le stesse scelte lette con l'altra griglia; non cambia nulla di ciò che è salvato. */
+function htmlConfrontoOrale(conf, s) {
+  const c = conf.s;
+  if (c.votoParziale == null) return '<div class="orale-confronto"><b>' + esc(conf.nome) + '</b>: nessun indicatore corrispondente alle scelte.</div>';
+  const dettaglio = c.rifiuto ? esc(conf.griglia.rifiuto.testo) : conf.griglia.indicatori.map((ind, i) =>
+    esc(ind.nome) + ' ' + (c.punti[i] === null ? '–' : formattaPunti(c.punti[i]))).join(' · ');
+  return '<div class="orale-confronto"><b>' + esc(conf.nome) + '</b> (stima dalle stesse scelte): ' + dettaglio +
+    '<br>Totale <b>' + formattaPunti(c.totaleParziale) + '</b> · Voto <b>' + esc(testoVotoOrale(c)) + '</b>' +
+    (conf.diff === null ? '' : ' · ' + esc(testoDiff(conf.diff)) + ' rispetto a ' + esc(db.grigliaNomi.orale)) + '</div>';
 }
 
 /* Una scheda per indicatore con il punteggio dato (1.27.0); toccandone una si apre sotto il suo elenco,
@@ -4647,30 +4825,115 @@ function eliminaChipImpostazioni(chipId) {
   render();
 }
 
+/* Gestione delle griglie con nome (1.28.0): la predefinita («★») e le altre di prova; si modifica quella scelta nell'elenco. */
+function selezioneGriglia(tipo) {
+  const x = stato.grSel[tipo];
+  return x === 'nuova' || trovaAltraGriglia(db, tipo, x) ? x : '';
+}
+
+function htmlGestioneGriglie(tipo) {
+  const sel = selezioneGriglia(tipo), altre = db.grigliaAltre[tipo];
+  const voci = [['', '★ ' + db.grigliaNomi[tipo] + ' (predefinita)']].concat(altre.map(g => [g.id, g.nome]));
+  if (altre.length < MAX_ALTRE_GRIGLIE) voci.push(['nuova', '＋ Nuova griglia']);
+  const alt = trovaAltraGriglia(db, tipo, sel);
+  const nome = sel === '' ? db.grigliaNomi[tipo] : sel === 'nuova' ? nomeNuovaGriglia(db, tipo) : alt.nome;
+  return '<div class="riga-flex"><select data-gr-sel="' + tipo + '" aria-label="Griglia da modificare">' + opzioni(voci, sel) + '</select>' +
+    (alt ? '<button class="btn piccolo" data-az="griglia-predefinita" data-tipo="' + tipo + '">★ Rendi predefinita</button>' : '') + '</div>' +
+    '<label class="campo">Nome della griglia<input type="text" id="imp-nome-' + tipo + '" maxlength="' + MAX_NOME_GRIGLIA + '" value="' + esc(nome) + '"></label>' +
+    '<p class="piccolo muted">La predefinita (★) dà voto, riepilogo e PDF. Le altre servono per confrontare in Correzione, tenendo gli stessi punteggi.</p>';
+}
+
+function testoGrigliaScelta(tipo) {
+  const sel = selezioneGriglia(tipo), alt = trovaAltraGriglia(db, tipo, sel);
+  if (sel === 'nuova') return '';
+  if (tipo === 'scritto') return testoGriglia(alt ? alt.contenuto : db.griglia);
+  return testoGrigliaOrale(alt ? alt.contenuto : db.grigliaOrale);
+}
+
 function htmlCardGriglia() {
-  const n = db.griglia.length;
-  return '<div class="card" id="card-griglia"><h2>Griglia di valutazione (scritto)</h2>' +
+  const sel = selezioneGriglia('scritto'), alt = trovaAltraGriglia(db, 'scritto', sel);
+  const fasce = sel === 'nuova' ? [] : alt ? alt.contenuto : db.griglia;
+  const n = fasce.length;
+  return '<div class="card" id="card-griglia"><h2>Griglia di valutazione (scritto)</h2>' + htmlGestioneGriglie('scritto') +
     '<p class="piccolo muted">Incolla le colonne <b>Punti ⇥ Descrittore</b> (cella dei punti vuota = stessa fascia), ' +
     'oppure testo con i punti da soli su una riga e sotto i descrittori. Resta solo su questo dispositivo e nei tuoi backup.</p>' +
-    '<textarea id="imp-griglia" placeholder="6&#9;primo descrittore&#10;&#9;secondo descrittore">' + esc(testoGriglia(db.griglia)) + '</textarea>' +
+    '<textarea id="imp-griglia" placeholder="6&#9;primo descrittore&#10;&#9;secondo descrittore">' + esc(testoGrigliaScelta('scritto')) + '</textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa-griglia">Importa griglia</button>' +
-    (n ? '<button class="btn pericolo" data-az="rimuovi-griglia">Rimuovi</button>' : '') + '</div>' +
+    (n || sel === 'nuova' ? '<button class="btn pericolo" data-az="rimuovi-griglia">Rimuovi</button>' : '') + '</div>' +
     '<div id="griglia-stato" class="rapporto">' + (n ? '<p class="ok">✅ Griglia caricata: fasce ' +
-      db.griglia.map(f => esc(f.punti) + ' (' + f.voci.length + ')').join(' · ') + '</p>' : '<p class="muted">Nessuna griglia caricata.</p>') + '</div></div>';
+      fasce.map(f => esc(f.punti) + ' (' + f.voci.length + ')').join(' · ') + '</p>' : '<p class="muted">Nessuna griglia caricata.</p>') + '</div></div>';
 }
 
 function htmlCardGrigliaOrale() {
-  const g = db.grigliaOrale;
+  const sel = selezioneGriglia('orale'), alt = trovaAltraGriglia(db, 'orale', sel);
+  const g = sel === 'nuova' ? null : alt ? alt.contenuto : db.grigliaOrale;
   const stato = g ? '<p class="ok">✅ Griglia caricata: ' + g.indicatori.map(i => esc(i.nome) + ' (' + i.voci.length + ' livelli, max ' + formattaPunti(massimoIndicatore(i)) + ')').join(' · ') +
     (g.rifiuto ? ' · rifiuto ' + formattaPunti(g.rifiuto.punti) : '') + ' · massimo ' + formattaPunti(totaleMassimoOrale(g)) + '</p>' : '<p class="muted">Nessuna griglia caricata.</p>';
-  return htmlSezione('imp:orale', 'Griglia di valutazione (orale)',
+  return htmlSezione('imp:orale', 'Griglia di valutazione (orale)', htmlGestioneGriglie('orale') +
     '<p class="piccolo muted">Una riga per voce, celle separate da <b>|</b> (o da tabulazione). ' +
     '<b>RIFIUTO | 1 | testo</b> (facoltativa) · <b># NOME INDICATORE | cosa valuta</b> inizia un indicatore · <b>4 | descrittore</b> (punti | testo, anche 3,75). ' +
-    'Il voto è la somma dei punti scelti: i massimi degli indicatori non possono superare 10. Resta solo su questo dispositivo e nei tuoi backup.</p>' +
-    '<textarea id="imp-griglia-orale" placeholder="RIFIUTO | 1 | Rifiuto di essere interrogato&#10;# INDICATORE | cosa valuta&#10;4 | primo descrittore&#10;3 | secondo descrittore">' + esc(testoGrigliaOrale(g)) + '</textarea>' +
+    'Il voto è la somma dei punti scelti: i massimi degli indicatori non possono superare 10. Resta solo su questo dispositivo e nei tuoi backup. ' +
+    'Per il confronto gli indicatori delle griglie devono avere lo stesso nome.</p>' +
+    '<textarea id="imp-griglia-orale" placeholder="RIFIUTO | 1 | Rifiuto di essere interrogato&#10;# INDICATORE | cosa valuta&#10;4 | primo descrittore&#10;3 | secondo descrittore">' + esc(testoGrigliaScelta('orale')) + '</textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa-griglia-orale">Importa griglia</button>' +
-    (g ? '<button class="btn pericolo" data-az="rimuovi-griglia-orale">Rimuovi</button>' : '') + '</div>' +
+    (g || sel === 'nuova' ? '<button class="btn pericolo" data-az="rimuovi-griglia-orale">Rimuovi</button>' : '') + '</div>' +
     '<div id="griglia-orale-stato" class="rapporto">' + stato + '</div>', { id: 'card-griglia-orale' });
+}
+
+function haDatiOrale() { return db.verifiche.some(v => eOrale(v) && Object.values(v.righe).some(x => x.orale)); }
+
+/* Nome scritto nel campo; se vuoto, il nome attuale o uno nuovo. */
+function nomeDaCampo(tipo, predefinito) { return nomeGrigliaPulito($('#imp-nome-' + tipo).value) || predefinito; }
+
+/* Salva la griglia già controllata nella voce scelta nell'elenco (predefinita, altra o nuova). */
+function salvaGrigliaScelta(tipo, contenuto) {
+  const sel = selezioneGriglia(tipo), alt = trovaAltraGriglia(db, tipo, sel);
+  if (sel === 'nuova') {
+    const g = aggiungiAltraGriglia(db, tipo, nomeDaCampo(tipo, nomeNuovaGriglia(db, tipo)), contenuto);
+    if (!g) { toast('Troppe griglie (massimo ' + MAX_ALTRE_GRIGLIE + ' oltre alla predefinita)'); return null; }
+    stato.grSel[tipo] = g.id;
+    return g.nome;
+  }
+  if (alt) { alt.contenuto = contenuto; alt.nome = nomeDaCampo(tipo, alt.nome); return alt.nome; }
+  if (tipo === 'scritto') db.griglia = contenuto; else db.grigliaOrale = contenuto;
+  db.grigliaNomi[tipo] = nomeDaCampo(tipo, db.grigliaNomi[tipo]);
+  return db.grigliaNomi[tipo];
+}
+
+function cambiaSelezioneGriglia(tipo, valore) {
+  stato.grSel[tipo] = valore;
+  render();
+}
+
+/* Predefinita: scambio con la griglia scelta. Le valutazioni orali già inserite si leggono con la nuova. */
+function rendiGrigliaPredefinita(tipo) {
+  const alt = trovaAltraGriglia(db, tipo, selezioneGriglia(tipo));
+  if (!alt) return;
+  if (!confirm('Rendere «' + alt.nome + '» la griglia predefinita? Voto, riepilogo e PDF useranno questa; «' + db.grigliaNomi[tipo] + '» resterà tra le altre.' +
+    (tipo === 'orale' && haDatiOrale() ? ' I punti già inseriti nelle verifiche orali restano quelli e saranno letti con la nuova griglia: i voti possono cambiare.' : ''))) return;
+  rendiPredefinita(db, tipo, alt.id);
+  stato.grSel[tipo] = '';
+  salva();
+  render();
+  toast('Griglia predefinita: ' + db.grigliaNomi[tipo]);
+}
+
+/* Rimuove la griglia scelta; togliendo la predefinita, se ce ne sono altre, la prima diventa predefinita. */
+function rimuoviGrigliaScelta(tipo) {
+  const sel = selezioneGriglia(tipo), alt = trovaAltraGriglia(db, tipo, sel);
+  if (sel === 'nuova') { stato.grSel[tipo] = ''; render(); return; }
+  const nome = alt ? alt.nome : db.grigliaNomi[tipo];
+  const altre = db.grigliaAltre[tipo];
+  const haDati = tipo === 'orale' && !alt && haDatiOrale();
+  if (!confirm('Rimuovere la griglia «' + nome + '» da questo dispositivo?' + (!alt && altre.length ? ' «' + altre[0].nome + '» diventerà la predefinita.' : '') +
+    (haDati ? ' Le verifiche orali non mostreranno i voti finché non ne carichi una.' : ''))) return;
+  if (alt) { rimuoviAltraGriglia(db, tipo, alt.id); stato.grSel[tipo] = ''; }
+  else {
+    if (tipo === 'scritto') db.griglia = []; else db.grigliaOrale = null;
+    if (altre.length) rendiPredefinita(db, tipo, altre[0].id);
+  }
+  salva();
+  render();
 }
 
 function importaGrigliaOrale() {
@@ -4679,24 +4942,19 @@ function importaGrigliaOrale() {
     $('#griglia-orale-stato').innerHTML = '<p class="att">⚠️ ' + esc(r.errore || 'Righe non riconosciute: ' + r.scartate.join(', ')) + '. Griglia non modificata.</p>';
     return;
   }
+  const ufficiale = selezioneGriglia('orale') === '';
   const vecchia = db.grigliaOrale;
-  const haDati = db.verifiche.some(v => eOrale(v) && Object.values(v.righe).some(x => x.orale));
   const cambiata = !vecchia || vecchia.indicatori.length !== r.griglia.indicatori.length ||
     vecchia.indicatori.some((x, i) => x.nome !== r.griglia.indicatori[i].nome);
-  if (haDati && cambiata && !confirm('Gli indicatori sono diversi da quelli attuali: le valutazioni già inserite nelle verifiche orali potrebbero non corrispondere. Continuare?')) return;
-  db.grigliaOrale = r.griglia;
+  if (ufficiale && haDatiOrale() && cambiata && !confirm('Gli indicatori sono diversi da quelli attuali: le valutazioni già inserite nelle verifiche orali potrebbero non corrispondere. Continuare?')) return;
+  const nome = salvaGrigliaScelta('orale', r.griglia);
+  if (nome === null) return;
   salva();
   render();
-  toast('Griglia dell\'orale importata: ' + r.griglia.indicatori.length + ' indicatori');
+  toast('Griglia «' + nome + '» importata: ' + r.griglia.indicatori.length + ' indicatori');
 }
 
-function rimuoviGrigliaOrale() {
-  const haDati = db.verifiche.some(v => eOrale(v) && Object.values(v.righe).some(x => x.orale));
-  if (!confirm('Rimuovere la griglia dell\'orale da questo dispositivo?' + (haDati ? ' Le verifiche orali non mostreranno i voti finché non ne carichi una.' : ''))) return;
-  db.grigliaOrale = null;
-  salva();
-  render();
-}
+function rimuoviGrigliaOrale() { rimuoviGrigliaScelta('orale'); }
 
 function htmlCardCartellinaImp() {
   const c = db.cartellina;
@@ -4744,18 +5002,14 @@ function importaGriglia() {
     $('#griglia-stato').innerHTML = '<p class="att">⚠️ ' + esc(r.errore || 'Righe non riconosciute: ' + r.scartate.join(', ')) + '. Griglia non modificata.</p>';
     return;
   }
-  db.griglia = r.fasce;
+  const nome = salvaGrigliaScelta('scritto', r.fasce);
+  if (nome === null) return;
   salva();
   render();
-  toast('Griglia importata: ' + r.fasce.length + ' fasce');
+  toast('Griglia «' + nome + '» importata: ' + r.fasce.length + ' fasce');
 }
 
-function rimuoviGriglia() {
-  if (!confirm('Rimuovere la griglia di valutazione da questo dispositivo?')) return;
-  db.griglia = [];
-  salva();
-  render();
-}
+function rimuoviGriglia() { rimuoviGrigliaScelta('scritto'); }
 
 function htmlCardBackup() {
   const ult = db.ultimoBackup ? new Date(db.ultimoBackup).toLocaleString('it-IT') : 'mai';
@@ -4791,6 +5045,7 @@ function gestisciClickImpostazioni(e) {
     case 'rimuovi-griglia': rimuoviGriglia(); break;
     case 'importa-griglia-orale': importaGrigliaOrale(); break;
     case 'rimuovi-griglia-orale': rimuoviGrigliaOrale(); break;
+    case 'griglia-predefinita': rendiGrigliaPredefinita(b.dataset.tipo); break;
     case 'cart-immagine': $('#file-intestazione').click(); break;
     case 'cart-rimuovi-immagine': db.cartellina.immagine = ''; salva(); render(); break;
     case 'elimina-st': eliminaStudente(st.dataset.st); break;
@@ -4806,6 +5061,7 @@ function gestisciClickImpostazioni(e) {
 }
 
 function gestisciChangeImpostazioni(e) {
+  if (e.target.dataset.grSel) { cambiaSelezioneGriglia(e.target.dataset.grSel, e.target.value); return; }
   if (e.target.dataset.opz === 'chip') { impostaModalitaChip(e.target.checked); return; }
   if (e.target.dataset.campoChip === 'tipologie') {
     const id = e.target.closest('[data-chipid]').dataset.chipid;

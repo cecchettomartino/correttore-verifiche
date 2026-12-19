@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.27.0**
+Versione corrente: **1.28.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -18,6 +18,7 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Verifiche (classe, data, argomento, n. esercizi per tipo) | tu (Verifiche → Nuova) | |
 | Tipo e assenza di ogni studente nella verifica | automatico (Normale o DSA) + modificabile in 👥 Studenti | vale solo per quella verifica |
 | Griglia di valutazione (descrittori) | tu, incollandola in Impostazioni | non è nel codice: resta sul dispositivo e nei backup |
+| Griglie con nome e griglie di confronto (scritto e orale, 1.28.0) | tu, in Impostazioni → elenco «Griglia da modificare» | la predefinita (★) dà voto, riepilogo e PDF; fino a 5 altre per confrontare in Correzione; i nomi li scegli tu |
 | Punteggi 1–10 | tu, in Correzione | |
 | Chip sugli errori (facoltativi, 1.13.0) | tu, creandoli al volo in Correzione o in Impostazioni | etichette **senza punti**, per ricordare chi ha fatto quale errore; si vedono solo con i chip accesi, ma i dati restano salvati anche a chip spenti |
 | Tipologia di ogni esercizio (facoltativa, 1.14.0) | tu, in *Modifica verifica* o nella finestra del chip | testo libero (es. «derivate», «problema»), una per esercizio di ogni verifica; serve solo a scegliere quali chip mostrare |
@@ -62,6 +63,8 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
 ## 3. Come funziona
 
 **Menu ☰ (1.20.0)**: in alto a destra; da lì si passa tra Verifiche, Correzione, Riepilogo, Esporta e Impostazioni.
+**Confrontare griglie (1.28.0)**: in Impostazioni, nelle sezioni delle griglie dello scritto e dell'orale, scegli «＋ Nuova griglia», dalle un nome e incolla il testo; la griglia con la ★ è la predefinita (si cambia con «★ Rendi predefinita»). In Correzione, se esistono altre griglie, compare il menu «Griglia: …»: scegliendo «Confronto: nome» lo scritto mostra fasce e descrittori dell'altra griglia (striscia, pressione lunga e griglia intera), l'orale mostra accanto al voto ufficiale quello che avresti dato con l'altra griglia, con la differenza. Punteggi, voto, riepilogo e PDF restano quelli della predefinita. Nell'orale la stima legge le stesse scelte: gli indicatori si abbinano per nome (o per posizione se il numero è uguale e nessun nome coincide) e si prende il livello che vale la stessa percentuale del massimo (a metà strada, il più basso); un indicatore senza corrispondente resta senza punti.
+
 **Consultare la griglia in Correzione**: tieni premuto un punteggio per leggerne la fascia (rilasciando non viene assegnato nulla); dopo un tocco normale la striscia mostra la riga del punteggio dato, e toccandola si apre la griglia intera.
 
 1. **Impostazioni** → incolla l'elenco studenti → *Importa*. Controlla i tipi di verifica.
@@ -121,6 +124,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.28.0** — 19/12/2026 — **Griglie con nome e confronto.** Per scritto e orale si possono tenere fino a 5 griglie di prova oltre alla predefinita, con il nome che scegli tu (la predefinita si chiama «Griglia 1» finché non la rinomini). In Correzione un menu permette di cambiare griglia mantenendo i punteggi: lo scritto mostra i descrittori dell'altra griglia, l'orale mostra il voto che verrebbe con l'altra griglia accanto a quello ufficiale. Il voto ufficiale, il riepilogo e i PDF usano sempre la predefinita. «★ Rendi predefinita» scambia la griglia scelta con la predefinita; sull'orale i punti già inseriti restano e si leggono con la nuova griglia. I backup precedenti si leggono senza perdite; una versione precedente aprendo un backup 1.28.0 ignora i nomi e le griglie aggiuntive.
 - **1.27.0** — 17/12/2026 — **Orale a schede.** Aprendo uno studente compaiono le schede degli indicatori con il punteggio dato; toccandone una si apre l'elenco delle voci (punteggio e descrittore), che resta aperto dopo la scelta per confrontarle. Aperto un solo studente e una sola scheda. Dati invariati.
 - **1.26.0** — 15/12/2026 — **Media per periodo.** La media ora è quella del periodo della verifica (1° Trimestre settembre–dicembre, 2° Pentamestre gennaio–agosto, o quello scelto per la cartellina). Nel Riepilogo, quando ci sono entrambi i periodi, l'altro è compatto in una colonna: toccandola si aprono le verifiche, con ▸ i punteggi dei singoli esercizi (sola lettura); si può nascondere, e «Media anno» aggiunge la media complessiva. «Tutte le verifiche della classe» aggiunge in fondo le medie per periodo. Dati invariati.
 - **1.25.5** — 15/12/2026 — Solo test: aggiunti al repository i backup finti delle vecchie versioni (rigenerati dalla cronologia) per il controllo di compatibilità. Nessun cambiamento all'app né ai dati.
