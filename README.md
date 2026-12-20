@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.28.0**
+Versione corrente: **1.28.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -124,6 +124,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.28.1** — 20/12/2026 — **Confronto orale più leggibile.** Il riquadro di confronto mostra, per ogni indicatore, la voce data con la griglia predefinita e la voce corrispondente dell'altra griglia (punti e descrittore). Con lo stesso massimo dell'indicatore si usano gli stessi punti; con massimi diversi la stessa percentuale, e il livello è segnato con «≈». Un indicatore solo rinominato si abbina all'omonimo in ordine quando restano indicatori uguali in numero.
 - **1.28.0** — 19/12/2026 — **Griglie con nome e confronto.** Per scritto e orale si possono tenere fino a 5 griglie di prova oltre alla predefinita, con il nome che scegli tu (la predefinita si chiama «Griglia 1» finché non la rinomini). In Correzione un menu permette di cambiare griglia mantenendo i punteggi: lo scritto mostra i descrittori dell'altra griglia, l'orale mostra il voto che verrebbe con l'altra griglia accanto a quello ufficiale. Il voto ufficiale, il riepilogo e i PDF usano sempre la predefinita. «★ Rendi predefinita» scambia la griglia scelta con la predefinita; sull'orale i punti già inseriti restano e si leggono con la nuova griglia. I backup precedenti si leggono senza perdite; una versione precedente aprendo un backup 1.28.0 ignora i nomi e le griglie aggiuntive.
 - **1.27.0** — 17/12/2026 — **Orale a schede.** Aprendo uno studente compaiono le schede degli indicatori con il punteggio dato; toccandone una si apre l'elenco delle voci (punteggio e descrittore), che resta aperto dopo la scelta per confrontarle. Aperto un solo studente e una sola scheda. Dati invariati.
 - **1.26.0** — 15/12/2026 — **Media per periodo.** La media ora è quella del periodo della verifica (1° Trimestre settembre–dicembre, 2° Pentamestre gennaio–agosto, o quello scelto per la cartellina). Nel Riepilogo, quando ci sono entrambi i periodi, l'altro è compatto in una colonna: toccandola si aprono le verifiche, con ▸ i punteggi dei singoli esercizi (sola lettura); si può nascondere, e «Media anno» aggiunge la media complessiva. «Tutte le verifiche della classe» aggiunge in fondo le medie per periodo. Dati invariati.

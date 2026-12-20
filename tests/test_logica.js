@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, voceCorrispondente, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -1815,11 +1815,11 @@ test('confronto orale: stesso nome, livello più vicino alla stessa percentuale;
 test('confronto orale: a metà strada vince il livello più basso; indicatore senza corrispondente resta vuoto', () => {
   const db = dbGriglie();
   db.verifiche[0].righe.s1.orale.p = [3, null];
-  const alt = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [3, 'b'], [2, 'c'], [1, 'd']]), ind('Altro', [[2, 'a'], [1, 'b']])));
+  const alt = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [3, 'b'], [2, 'c'], [1, 'd']]), ind('Altro', [[2, 'a'], [1, 'b']]), ind('Altro2', [[1, 'a']])));
   const c = L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], alt);
-  assert.deepStrictEqual(Array.from(c.punti), [3, null]);   // 3/4 → 3/4; «Altro» non c'è nella griglia ufficiale
+  assert.deepStrictEqual(Array.from(c.punti), [3, null, null]);   // 3/4 → 3/4; «Altro» e «Altro2» non ci sono nella griglia ufficiale
   assert.strictEqual(c.completo, false);
-  assert.strictEqual(c.votoParziale, 4);                    // 3 + minimo di «Altro» (1)
+  assert.strictEqual(c.votoParziale, 5);                    // 3 + minimi di «Altro» (1) e «Altro2» (1)
   const bassa = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [2, 'b']])));
   assert.deepStrictEqual(Array.from(L.mappaPuntiOrale(db.grigliaOrale, bassa, [3, null])), [2]);  // 3/4 di 4 = 3: tra 4 e 2 vince il più basso
 });
@@ -1837,5 +1837,15 @@ test('confronto orale: stesso numero di indicatori con nomi diversi → per posi
   assert.strictEqual(L.statoStudenteOrale(db, db.verifiche[0], db.studenti[0], senza).votoParziale, null);
 });
 
+
+test('confronto orale: stessi punti → stessa voce; indicatore solo rinominato abbinato; massimi diversi → percentuale', () => {
+  const off = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[4, 'a'], [3, 'b'], [2, 'c']]), ind('Lessico', [[2, 'a'], [1, 'b']])));
+  const stessi = L.normalizzaGrigliaOrale(grOra(ind('Conoscenze', [[4, 'A'], [3, 'B'], [2, 'C']]), ind('Lessico', [[2, 'A'], [1, 'B']])));
+  assert.deepStrictEqual(Array.from(L.corrispondenzaIndicatori(off, stessi)), [0, 1]);   // «Conoscenze» solo rinominato
+  assert.deepStrictEqual(Array.from(L.mappaPuntiOrale(off, stessi, [3, 1])), [3, 1]);
+  const altroMax = L.normalizzaGrigliaOrale(grOra(ind('Contenuti', [[5, 'A'], [3, 'B'], [1, 'C']]), ind('Lessico', [[2, 'A'], [1, 'B']])));
+  assert.deepStrictEqual(Array.from(L.mappaPuntiOrale(off, altroMax, [4, 2])), [5, 2]);   // 4/4 → 5/5
+  assert.strictEqual(L.voceCorrispondente(off.indicatori[0], stessi.indicatori[0], 3).testo, 'B');
+});
 
 console.log(ok + ' test superati' + (process.exitCode ? ' (con errori)' : ''));

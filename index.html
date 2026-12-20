@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.28.0
+  Correttore Verifiche — versione 1.28.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -268,6 +268,8 @@ table.tab tfoot td{font-weight:600;background:#f7f8f6}
 .modale .azioni{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .sel-confronto.attivo{border-color:var(--accent,#1a73e8);font-weight:600}
 .conf-riga{color:var(--accent,#1a73e8)}
+.conf-ind{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.conf-tot{margin-top:6px}
 .orale-confronto{margin-top:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;font-size:.92em}
 .griglia2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:640px){.griglia2{grid-template-columns:1fr}}
@@ -359,7 +361,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.28.0';
+const VERSIONE = '1.28.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1132,23 +1134,35 @@ function grigliaDiConfronto(db, tipo) { return trovaAltraGriglia(db, tipo, db.ui
    quello ufficiale con lo stesso nome (se nessun nome coincide ma il numero è uguale, quello nella stessa posizione). */
 function chiaveIndicatore(nome) { return pulisci(nome).toLowerCase(); }
 
+/* Per ogni indicatore di gAlt, l'indice di quello ufficiale (o -1). Prima per nome; poi, se gli indicatori rimasti senza
+   nome uguale sono tanti quanti quelli ufficiali rimasti, vengono abbinati in ordine (indicatore solo rinominato). */
 function corrispondenzaIndicatori(gOff, gAlt) {
-  const nomi = gOff.indicatori.map(i => chiaveIndicatore(i.nome));
-  const perNome = gAlt.indicatori.map(i => nomi.indexOf(chiaveIndicatore(i.nome)));
-  if (perNome.every(k => k < 0) && gAlt.indicatori.length === gOff.indicatori.length) return gAlt.indicatori.map((_, j) => j);
-  return perNome;
+  const nomi = gOff.indicatori.map(i => chiaveIndicatore(i.nome)), usati = new Set();
+  const corr = gAlt.indicatori.map(i => {
+    const k = nomi.findIndex((n, idx) => n === chiaveIndicatore(i.nome) && !usati.has(idx));
+    if (k >= 0) usati.add(k);
+    return k;
+  });
+  const liberiOff = gOff.indicatori.map((_, k) => k).filter(k => !usati.has(k));
+  const liberiAlt = corr.map((k, j) => k < 0 ? j : -1).filter(j => j >= 0);
+  if (liberiOff.length === liberiAlt.length) liberiAlt.forEach((j, n) => { corr[j] = liberiOff[n]; });
+  return corr;
 }
 
-/* Livello dell'indicatore di confronto più vicino alla stessa percentuale del massimo (a parità, il più basso). */
-function puntoCorrispondente(indOff, indAlt, p) {
-  const bersaglio = p / massimoIndicatore(indOff) * massimoIndicatore(indAlt);
+/* Voce dell'indicatore di confronto che corrisponde al punteggio p dato con l'indicatore ufficiale: con lo stesso massimo
+   quella con gli stessi punti (o la più vicina); con massimi diversi quella che vale la stessa percentuale del massimo.
+   A parità di distanza vince la più bassa. */
+function voceCorrispondente(indOff, indAlt, p) {
+  const bersaglio = massimoIndicatore(indOff) === massimoIndicatore(indAlt) ? p : p / massimoIndicatore(indOff) * massimoIndicatore(indAlt);
   let meglio = null;
   indAlt.voci.forEach(v => {
     const d = Math.abs(v.punti - bersaglio);
-    if (meglio === null || d < meglio.d - 1e-9 || (Math.abs(d - meglio.d) <= 1e-9 && v.punti < meglio.p)) meglio = { d, p: v.punti };
+    if (meglio === null || d < meglio.d - 1e-9 || (Math.abs(d - meglio.d) <= 1e-9 && v.punti < meglio.v.punti)) meglio = { d, v };
   });
-  return meglio.p;
+  return meglio.v;
 }
+
+function puntoCorrispondente(indOff, indAlt, p) { return voceCorrispondente(indOff, indAlt, p).punti; }
 
 /* Punti per ogni indicatore di gAlt (null se l'indicatore non ha corrispondente o non è stato valutato). */
 function mappaPuntiOrale(gOff, gAlt, puntiOff) {
@@ -3976,13 +3990,25 @@ function htmlPannelloOrale(ver, st, s, altre, mm, conf) {
 
 /* Riquadro di confronto (1.28.0): le stesse scelte lette con l'altra griglia; non cambia nulla di ciò che è salvato. */
 function htmlConfrontoOrale(conf, s) {
-  const c = conf.s;
-  if (c.votoParziale == null) return '<div class="orale-confronto"><b>' + esc(conf.nome) + '</b>: nessun indicatore corrispondente alle scelte.</div>';
-  const dettaglio = c.rifiuto ? esc(conf.griglia.rifiuto.testo) : conf.griglia.indicatori.map((ind, i) =>
-    esc(ind.nome) + ' ' + (c.punti[i] === null ? '–' : formattaPunti(c.punti[i]))).join(' · ');
-  return '<div class="orale-confronto"><b>' + esc(conf.nome) + '</b> (stima dalle stesse scelte): ' + dettaglio +
-    '<br>Totale <b>' + formattaPunti(c.totaleParziale) + '</b> · Voto <b>' + esc(testoVotoOrale(c)) + '</b>' +
-    (conf.diff === null ? '' : ' · ' + esc(testoDiff(conf.diff)) + ' rispetto a ' + esc(db.grigliaNomi.orale)) + '</div>';
+  const c = conf.s, gOff = db.grigliaOrale;
+  const testa = '<div class="orale-confronto"><b>' + esc(conf.nome) + '</b> (stima dalle stesse scelte)';
+  if (c.votoParziale == null) return testa + ': nessun indicatore corrispondente alle scelte.</div>';
+  let righe;
+  if (c.rifiuto) righe = '<div class="conf-ind">' + esc(conf.griglia.rifiuto.testo) + '</div>';
+  else {
+    const corr = corrispondenzaIndicatori(gOff, conf.griglia);
+    righe = conf.griglia.indicatori.map((ind, j) => {
+      const k = corr[j], pOff = k >= 0 ? s.punti[k] : null, p = c.punti[j];
+      if (p === null) return '<div class="conf-ind"><b>' + esc(ind.nome) + '</b>: ' + (k < 0 ? 'nessun indicatore corrispondente' : 'non valutato') + '</div>';
+      const vOff = gOff.indicatori[k].voci.find(v => v.punti === pOff), vAlt = ind.voci.find(v => v.punti === p);
+      return '<div class="conf-ind"><b>' + esc(ind.nome) + '</b>' + (gOff.indicatori[k].nome !== ind.nome ? ' <span class="muted">(' + esc(gOff.indicatori[k].nome) + ')</span>' : '') +
+        '<br>' + esc(db.grigliaNomi.orale) + ': ' + formattaPunti(pOff) + (vOff ? ' · ' + esc(vOff.testo) : '') +
+        '<br>' + esc(conf.nome) + ': <b>' + formattaPunti(p) + '</b>' + (p === pOff ? '' : ' ≈') + ' · ' + esc(vAlt.testo) + '</div>';
+    }).join('');
+  }
+  return testa + righe + '<div class="conf-tot">Totale <b>' + formattaPunti(c.totaleParziale) + '</b> · Voto <b>' + esc(testoVotoOrale(c)) + '</b>' +
+    (conf.diff === null ? '' : ' · ' + esc(testoDiff(conf.diff)) + ' rispetto a ' + esc(db.grigliaNomi.orale)) +
+    '</div><div class="piccolo muted">≈ = livello più vicino (punti o massimo diversi).</div></div>';
 }
 
 /* Una scheda per indicatore con il punteggio dato (1.27.0); toccandone una si apre sotto il suo elenco,
@@ -4873,7 +4899,7 @@ function htmlCardGrigliaOrale() {
     '<p class="piccolo muted">Una riga per voce, celle separate da <b>|</b> (o da tabulazione). ' +
     '<b>RIFIUTO | 1 | testo</b> (facoltativa) · <b># NOME INDICATORE | cosa valuta</b> inizia un indicatore · <b>4 | descrittore</b> (punti | testo, anche 3,75). ' +
     'Il voto è la somma dei punti scelti: i massimi degli indicatori non possono superare 10. Resta solo su questo dispositivo e nei tuoi backup. ' +
-    'Per il confronto gli indicatori delle griglie devono avere lo stesso nome.</p>' +
+    'Per il confronto gli indicatori delle griglie devono avere lo stesso nome (o essere solo rinominati).</p>' +
     '<textarea id="imp-griglia-orale" placeholder="RIFIUTO | 1 | Rifiuto di essere interrogato&#10;# INDICATORE | cosa valuta&#10;4 | primo descrittore&#10;3 | secondo descrittore">' + esc(testoGrigliaScelta('orale')) + '</textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa-griglia-orale">Importa griglia</button>' +
     (g || sel === 'nuova' ? '<button class="btn pericolo" data-az="rimuovi-griglia-orale">Rimuovi</button>' : '') + '</div>' +
