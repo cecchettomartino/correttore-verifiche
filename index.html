@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.28.1
+  Correttore Verifiche — versione 1.29.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -361,7 +361,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.28.1';
+const VERSIONE = '1.29.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -810,6 +810,34 @@ function pulisciChipOrfani(db) {
 }
 
 function trovaChip(db, id) { return db.chip.find(c => c.id === id) || null; }
+
+/* Chip predefiniti (1.29.0): [nome, [tipologie]]; senza tipologie valgono per tutte. Ogni nome sta nei 30 caratteri consentiti.
+   Le tipologie sono quelle da scrivere negli esercizi (suggerite dall'app): «Derivate», «Limiti», «Equazioni», «Problemi», «Studio di funzione». */
+const CHIP_PREDEFINITI = [
+  ['Errore concettuale', []], ['Errore di calcolo', []], ['Errore di segno', []],
+  ['Procedimento incompleto', []], ['Risultato senza procedimento', []], ['Non svolto', []],
+  ['Composta senza esserlo', ['Derivate']], ['Dimentica la derivata interna', ['Derivate']], ['Prodotto errato', ['Derivate']],
+  ['Quoziente errato', ['Derivate']], ['Derivata fondamentale errata', ['Derivate']],
+  ['Forma indeterminata errata', ['Limiti']], ['Limite notevole non visto', ['Limiti']],
+  ['Gerarchia infiniti errata', ['Limiti']], ['Limite dx/sx non distinto', ['Limiti']],
+  ['Condizioni di esistenza omesse', ['Equazioni']], ['Segno della disequazione', ['Equazioni']],
+  ['Divide per l\'incognita', ['Equazioni']], ['Soluzione non verificata', ['Equazioni']],
+  ['Dati letti male', ['Problemi']], ['Modello sbagliato', ['Problemi']],
+  ['Unità di misura', ['Problemi']], ['Manca la risposta finale', ['Problemi']],
+  ['Dominio errato', ['Studio di funzione']], ['Asintoti incompleti', ['Studio di funzione']],
+  ['Segno della derivata errato', ['Studio di funzione']], ['Grafico incoerente', ['Studio di funzione']]
+];
+
+/* Aggiunge i chip predefiniti che mancano (stesso nome, senza distinguere maiuscole = già presente, non si tocca).
+   Si può ripetere senza creare doppioni. Restituisce { aggiunti, presenti, pieno } (pieno = quanti non sono entrati per il limite). */
+function aggiungiChipPredefiniti(db) {
+  const r = { aggiunti: 0, presenti: 0, pieno: 0 };
+  CHIP_PREDEFINITI.forEach(([nome, tip]) => {
+    if (db.chip.some(c => c.nome.toLowerCase() === nome.toLowerCase())) { r.presenti++; return; }
+    if (creaChip(db, nome, tip)) r.aggiunti++; else r.pieno++;
+  });
+  return r;
+}
 
 /* Crea il chip (o restituisce quello con lo stesso nome, senza distinguere maiuscole); null se non valido o catalogo pieno.
    Con tipologie vale solo per quelle; un chip già esistente non viene modificato. */
@@ -4819,7 +4847,9 @@ function htmlCardChip() {
     (on ? '<p class="piccolo muted">Sotto ogni chip puoi indicare le tipologie di esercizio per cui vale (separate da virgola); vuoto = compare sempre. ' +
       'La tipologia di ogni esercizio si imposta nella verifica.' + (usate.length ? ' Tipologie già usate: ' + esc(usate.join(', ')) + '.' : '') + '</p>' : '') +
     (on ? lista + '<div class="riga-flex" style="margin-top:8px"><input type="text" id="nuovo-chip" placeholder="Nuovo chip" maxlength="' + MAX_NOME_CHIP + '" class="spazio">' +
-      '<button class="btn" data-az="aggiungi-chip">Aggiungi</button></div>' : '') + '</div>';
+      '<button class="btn" data-az="aggiungi-chip">Aggiungi</button></div>' +
+      '<div class="riga-flex" style="margin-top:8px"><button class="btn" data-az="chip-predefiniti">Aggiungi chip predefiniti</button></div>' +
+      '<p class="piccolo muted">Aggiunge ' + CHIP_PREDEFINITI.length + ' chip pronti (errori concettuali, di calcolo e per tipologia: derivate, limiti, equazioni, problemi, studio di funzione); quelli già presenti non vengono toccati.</p>' : '') + '</div>';
 }
 
 function impostaModalitaChip(attiva) {
@@ -4837,6 +4867,13 @@ function aggiungiChipImpostazioni() {
   if (!creaChip(db, nome)) { toast('Chip non creato (massimo ' + MAX_CHIP + ')'); return; }
   salva();
   render();
+}
+
+function aggiungiChipPredefinitiImpostazioni() {
+  const r = aggiungiChipPredefiniti(db);
+  if (r.aggiunti) { stato.vista = null; salva(); render(); }
+  toast(r.aggiunti ? 'Aggiunti ' + r.aggiunti + ' chip' + (r.pieno ? ' (' + r.pieno + ' non inseriti: massimo ' + MAX_CHIP + ')' : '')
+    : r.pieno ? 'Catalogo pieno (massimo ' + MAX_CHIP + ' chip)' : 'Hai già tutti i chip predefiniti');
 }
 
 function eliminaChipImpostazioni(chipId) {
@@ -5066,6 +5103,7 @@ function gestisciClickImpostazioni(e) {
   switch (b.dataset.az) {
     case 'importa': importaStudenti(); break;
     case 'aggiungi-chip': aggiungiChipImpostazioni(); break;
+    case 'chip-predefiniti': aggiungiChipPredefinitiImpostazioni(); break;
     case 'elimina-chip': eliminaChipImpostazioni(b.closest('[data-chipid]').dataset.chipid); break;
     case 'importa-griglia': importaGriglia(); break;
     case 'rimuovi-griglia': rimuoviGriglia(); break;
