@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.31.0**
+Versione corrente: **1.31.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -29,7 +29,7 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Valutazione orale di ogni studente (1.15.0) | tu, in Correzione di una verifica *Orale* | si tocca lo studente, poi la scheda di un indicatore e una voce dell'elenco (1.27.0); voto = somma dei punti (max 10); un voto per interrogazione |
 | Totale, voto, voto a quarti | **automatico** | formula predefinita: voto = 0,9 × somma ÷ pesi + 1 (senza pesi: somma dei punti ÷ n. esercizi); finché mancano esercizi è **provvisorio** (i mancanti contano 1) |
 
-Formato dell'elenco da incollare (colonne separate da tabulazione):
+Formato dell'elenco da incollare (colonne separate da virgola, punto e virgola o tabulazione):
 
 ```
 Cognome   Nome    Classe   Etichette
@@ -127,6 +127,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.31.1** — 21/12/2026 — Elenco studenti e verifiche da importare si possono incollare anche separati da **virgola** o punto e virgola (oltre che da tabulazione). In Impostazioni → Studenti, al posto delle caselle si vedono solo le etichette assegnate, con il pulsante 🏷 per cambiarle.
 - **1.31.0** — 21/12/2026 — **Pesi, formula ed etichette.** Pesi facoltativi per esercizio (Impostazioni → *Voto: pesi e formula*); formula del voto modificabile con anteprima, e ogni verifica conserva la sua; **etichette studenti** con nomi scelti da te e tipo di verifica associabile, al posto del contrassegno fisso: i dati esistenti vengono convertiti da soli. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano pesi, formula ed etichette.
 - **1.30.0** — 21/12/2026 — **Assente nell'orale programmato**: su ogni studente della seduta orale c'è un pulsante **A**; un tocco lo segna assente (di nuovo per toglierlo, oppure «Non è assente» nel pannello). L'assente resta nell'elenco con l'etichetta «assente», non ha voto, non entra nelle medie, nel «Riepilogo» (compare «ass.») né nelle esportazioni, e non conta come interrogato; i punteggi già inseriti restano salvati e ricompaiono se togli l'assenza. L'avanzamento diventa «Interrogati 4/12 · assenti 1» e l'opzione si chiama «Nascondi interrogati e assenti». Con la verifica bloccata il pulsante non cambia nulla. Basta riaprire l'app due volte; i dati restano.
 - **1.29.1** — 21/12/2026 — **Chip predefiniti ridotti a 6**, tutti validi per tutte le tipologie: Errore concettuale, Errore di calcolo, Errore di segno, Procedimento incompleto, Risultato senza procedimento, Non svolto. Tolti quelli specifici per tipologia (derivate, limiti, equazioni, problemi, studio di funzione), che si creano da sé. Chi aveva già premuto il pulsante nella 1.29.0 li ha ancora tra i suoi chip e può eliminarli in Impostazioni.

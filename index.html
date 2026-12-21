@@ -367,7 +367,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.31.0';
+const VERSIONE = '1.31.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -628,15 +628,22 @@ function eliminaEtichetta(db, id) {
   db.studenti.forEach(s => { s.etichette = s.etichette.filter(x => x !== id); });
 }
 
-/* Testo incollato (colonne separate da tabulazione): Cognome ⇥ Nome ⇥ Classe ⇥ Etichette */
+/* Celle di una riga incollata: tabulazione se c'è, altrimenti punto e virgola, altrimenti virgola (CSV, 1.31.1).
+   Le virgolette attorno a una cella si tolgono. */
+function separaRiga(linea) {
+  const sep = ['\t', ';'].find(x => linea.includes(x)) || ',';
+  return linea.split(sep).map(c => pulisci(pulisci(c).replace(/^"(.*)"$/, '$1')));
+}
+
+/* Testo incollato: Cognome, Nome, Classe, Etichette (separatori: vedi separaRiga). */
 function parseElencoStudenti(testo) {
   const studenti = [], scartate = [];
   String(testo || '').split(/\r?\n/).forEach((linea, i) => {
     if (!linea.trim()) return;
-    const c = linea.split('\t').map(pulisci);
+    const c = separaRiga(linea);
     if (!studenti.length && /^cognome$/i.test(c[0] || '')) return; // riga di intestazione
     if (c.length < 3 || !c[0] || !c[2]) { scartate.push(i + 1); return; }
-    studenti.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), colonna: c.length > 3 ? c[3] : null });
+    studenti.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), colonna: c.length <= 3 ? null : linea.includes('\t') ? c[3] : c.slice(3).filter(Boolean).join(',') });
   });
   return { studenti, scartate };
 }
@@ -1907,7 +1914,7 @@ function analizzaImportazione(db, testo) {
   let vistaIntestazione = false;
   String(testo || '').split(/\r?\n/).forEach((linea, i) => {
     if (!linea.trim()) return;
-    const c = linea.split('\t').map(pulisci);
+    const c = separaRiga(linea);
     if (!vistaIntestazione) {
       vistaIntestazione = true;
       if (/^cognome$/i.test(c[0] || '')) return;
@@ -1915,7 +1922,7 @@ function analizzaImportazione(db, testo) {
     if (c.length < 3 || !c[0] || !c[2]) { out.scartate.push(i + 1); return; }
     righe.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), celle: c.slice(3) });
   });
-  if (!righe.length) { out.errore = 'Nessuna riga valida: servono Cognome, Nome, Classe e i punteggi, separati da tabulazione'; return out; }
+  if (!righe.length) { out.errore = 'Nessuna riga valida: servono Cognome, Nome, Classe e i punteggi, separati da virgola, punto e virgola o tabulazione'; return out; }
   const classi = [...new Set(righe.map(r => r.classe))];
   if (classi.length > 1) { out.errore = 'Ci sono più classi (' + classi.join(', ') + '): importa una classe alla volta'; return out; }
   out.classe = classi[0];
@@ -3362,11 +3369,11 @@ function htmlRapportoImportazione(a) {
 function apriImportaVerifica() {
   const html = '<h2>Importa verifica già corretta</h2>' +
     '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ es1 ⇥ … ⇥ esN</b> ' +
-    '(N = ultimo esercizio; vuoto o "-" = non corretto). Una classe alla volta; gli studenti devono essere già in anagrafica. ' +
+    'separate da virgola, punto e virgola o tabulazione (N = ultimo esercizio; vuoto o "-" = non corretto). Una classe alla volta; gli studenti devono essere già in anagrafica. ' +
     'La riga di intestazione è facoltativa.</p>' +
     '<div class="griglia2"><label class="campo">Data<input type="date" id="imp-data" value="' + esc(oggiIso()) + '"></label>' +
     '<label class="campo">Argomento<input type="text" id="imp-arg" placeholder="es. Equazioni di secondo grado"></label></div>' +
-    '<label class="campo" style="margin-top:10px">Punteggi<textarea id="imp-testo" placeholder="Rossi&#9;Mario&#9;3B&#9;8&#9;7&#9;-&#9;9"></textarea></label>' +
+    '<label class="campo" style="margin-top:10px">Punteggi<textarea id="imp-testo" placeholder="Rossi, Mario, 3B, 8, 7, -, 9"></textarea></label>' +
     '<div id="imp-rapporto" class="rapporto"></div>' +
     '<div class="azioni"><button class="btn" data-az="annulla">Annulla</button>' +
     '<button class="btn" data-az="controlla">Controlla</button>' +
@@ -5123,17 +5130,16 @@ function htmlCardStudenti() {
   const classi = classiDi(db);
   const elenco = classi.map(c => {
     const lista = studentiDiClasse(db, c);
-    return htmlSezione('imp:cl:' + chiaveSezione(c), esc(c), lista.map(st => '<div class="elenco-st" data-st="' + esc(st.id) + '"><span class="nome">' + esc(st.cognome + ' ' + st.nome) + '</span>' +
-      db.etichette.map(e => '<label class="interruttore"><input type="checkbox" data-campo="etichetta" value="' + esc(e.id) + '"' +
-        (st.etichette.includes(e.id) ? ' checked' : '') + '>' + esc(e.nome) + '</label>').join('') +
+    return htmlSezione('imp:cl:' + chiaveSezione(c), esc(c), lista.map(st => '<div class="elenco-st" data-st="' + esc(st.id) + '"><span class="nome">' + esc(st.cognome + ' ' + st.nome) + htmlEtichette(st) + '</span>' +
+      (db.etichette.length ? '<button class="btn piccolo" data-az="etichette-st" aria-label="Etichette">🏷</button>' : '') +
       '<button class="btn piccolo pericolo" data-az="elimina-st">✕</button></div>').join('') +
       '<div class="riga-flex" style="margin-top:8px"><button class="btn piccolo pericolo" data-az="elimina-classe" data-classe="' + esc(c) + '">Elimina classe</button></div>',
       { sub: true, info: lista.length + (lista.length === 1 ? ' studente' : ' studenti') });
   }).join('');
   return htmlSezione('imp:studenti', 'Studenti',
     '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ Etichette</b> ' +
-    '(la quarta è facoltativa: il nome di una o più etichette, separate da virgola; "sì" o "x" se ne hai una sola). Gli studenti già presenti vengono aggiornati, non duplicati.</p>' +
-    '<textarea id="imp-elenco" placeholder="Rossi&#9;Mario&#9;3B"></textarea>' +
+    'separate da virgola, punto e virgola o tabulazione (dalla quarta in poi, facoltative: i nomi delle etichette; "sì" o "x" se ne hai una sola). Gli studenti già presenti vengono aggiornati, non duplicati.</p>' +
+    '<textarea id="imp-elenco" placeholder="Rossi, Mario, 3B"></textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa">Importa</button></div>' +
     (elenco || '<p class="muted">Nessuno studente.</p>'), { info: classi.length ? db.studenti.length + ' in ' + classi.length + (classi.length === 1 ? ' classe' : ' classi') : '' });
 }
@@ -5152,6 +5158,26 @@ function htmlCardTipi() {
 
 function htmlEtichette(st) {
   return etichetteDi(db, st).map(e => ' <span class="tag etich">' + esc(e.nome) + '</span>').join('');
+}
+
+function assegnaEtichetta(st, id, attiva) {
+  const ids = st.etichette.filter(x => x !== id).concat(attiva ? [id] : []);
+  st.etichette = db.etichette.map(e => e.id).filter(x => ids.includes(x));
+}
+
+function apriEtichetteStudente(stId) {
+  const st = trovaStudente(db, stId);
+  if (!st) return;
+  const velo = apriModale('<h2>' + esc(st.cognome + ' ' + st.nome) + '</h2>' +
+    db.etichette.map(e => '<div class="elenco-st"><label class="interruttore"><input type="checkbox" value="' + esc(e.id) + '"' +
+      (st.etichette.includes(e.id) ? ' checked' : '') + '>' + esc(e.nome) + '</label></div>').join('') +
+    '<div class="azioni"><button class="btn primario" data-az="chiudi">Fatto</button></div>',
+    (e, chiudi) => { if (e.target.closest('[data-az="chiudi"]')) chiudi(); }, render);
+  velo.addEventListener('change', e => {
+    assegnaEtichetta(st, e.target.value, e.target.checked);
+    stato.vista = null;
+    salva();
+  });
 }
 
 function htmlCardEtichette() {
@@ -5532,6 +5558,7 @@ function gestisciClickImpostazioni(e) {
     case 'cart-immagine': $('#file-intestazione').click(); break;
     case 'cart-rimuovi-immagine': db.cartellina.immagine = ''; salva(); render(); break;
     case 'elimina-st': eliminaStudente(st.dataset.st); break;
+    case 'etichette-st': apriEtichetteStudente(st.dataset.st); break;
     case 'elimina-classe': eliminaClasse(b.dataset.classe); break;
     case 'aggiungi-tipo': aggiungiTipo(); break;
     case 'elimina-tipo': eliminaTipo(tipo.dataset.tipo); break;
@@ -5579,11 +5606,7 @@ function gestisciChangeImpostazioni(e) {
   if (cart) { db.cartellina[cart] = normalizzaCartellina(Object.assign({}, db.cartellina, { [cart]: e.target.value }))[cart]; salva(); return; }
   const campo = e.target.dataset.campo;
   if (!campo) return;
-  if (campo === 'etichetta') {
-    const st = trovaStudente(db, e.target.closest('[data-st]').dataset.st);
-    const ids = st.etichette.filter(id => id !== e.target.value).concat(e.target.checked ? [e.target.value] : []);
-    st.etichette = db.etichette.map(x => x.id).filter(id => ids.includes(id));
-  } else if (campo === 'nome-etichetta') {
+  if (campo === 'nome-etichetta') {
     const id = e.target.closest('[data-etichetta]').dataset.etichetta;
     if (!rinominaEtichetta(db, id, e.target.value)) { e.target.value = trovaEtichetta(db, id).nome; toast('Nome vuoto o già usato'); return; }
     e.target.value = trovaEtichetta(db, id).nome;
@@ -5606,7 +5629,7 @@ function gestisciChangeImpostazioni(e) {
 function importaStudenti() {
   const testo = $('#imp-elenco').value;
   const { studenti, scartate } = parseElencoStudenti(testo);
-  if (!studenti.length) { toast('Nessuna riga valida: servono Cognome, Nome, Classe separati da tabulazione'); return; }
+  if (!studenti.length) { toast('Nessuna riga valida: servono Cognome, Nome, Classe separati da virgola, punto e virgola o tabulazione'); return; }
   const r = unisciStudenti(db, studenti);
   stato.vista = null;
   salva();

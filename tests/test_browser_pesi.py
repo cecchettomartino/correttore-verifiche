@@ -43,6 +43,14 @@ def main():
         pg.fill('#imp-elenco', 'Alfa\tAldo\t1Z\tRidotta\nBeta\tBice\t1Z')
         pg.click('[data-az=importa]')
         verifica(pg.evaluate("db.studenti[0].etichette.length") == 1, 'etichetta assegnata')
+        verifica(pg.locator('.elenco-st[data-st] input[type=checkbox]').count() == 0, 'niente caselle nell\'elenco')
+        pg.locator('[data-az=etichette-st]').nth(1).click()
+        pg.check('.modale input[type=checkbox]')
+        pg.click('.modale [data-az=chiudi]')
+        verifica(pg.evaluate("db.studenti[1].etichette.length") == 1, 'assegnata dal pulsante')
+        pg.locator('[data-az=etichette-st]').nth(1).click()
+        pg.uncheck('.modale input[type=checkbox]')
+        pg.click('.modale [data-az=chiudi]')
 
         # Formula: anteprima, errore, salvataggio
         pg.fill('#formula', 'somma +')
