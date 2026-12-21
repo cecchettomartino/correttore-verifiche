@@ -1848,42 +1848,35 @@ test('confronto orale: stessi punti → stessa voce; indicatore solo rinominato 
   assert.strictEqual(L.voceCorrispondente(off.indicatori[0], stessi.indicatori[0], 3).testo, 'B');
 });
 
-/* ---------- Chip predefiniti (1.29.0) ---------- */
-test('chip predefiniti: 27 voci valide, nomi nei limiti, senza doppioni, errore concettuale per tutte', () => {
+/* ---------- Chip predefiniti (1.29.0, ridotti a 6 nella 1.29.1) ---------- */
+test('chip predefiniti: 6 voci valide, nomi nei limiti, senza doppioni, tutte per tutte le tipologie', () => {
   const P = L.CHIP_PREDEFINITI;
-  assert.strictEqual(P.length, 27);
-  P.forEach(([nome, tip]) => { assert.ok(nome.length > 0 && nome.length <= L.MAX_NOME_CHIP, nome); assert.ok(tip.every(t => t.length <= L.MAX_NOME_TIPOLOGIA)); });
+  deepEq(P.map(x => x[0]), ['Errore concettuale', 'Errore di calcolo', 'Errore di segno', 'Procedimento incompleto', 'Risultato senza procedimento', 'Non svolto']);
+  P.forEach(([nome, tip]) => { assert.ok(nome.length > 0 && nome.length <= L.MAX_NOME_CHIP, nome); deepEq(tip, []); });
   assert.strictEqual(new Set(P.map(x => x[0].toLowerCase())).size, P.length);
-  deepEq(P.find(x => x[0] === 'Errore concettuale')[1], []);
-  assert.ok(P.length <= L.MAX_CHIP);
 });
 
-test('chip predefiniti: si aggiungono con la tipologia, un secondo giro non crea doppioni, i chip tuoi restano', () => {
+test('chip predefiniti: si aggiungono, un secondo giro non crea doppioni, i chip tuoi restano', () => {
   const db = L.nuovoDb();
   const mio = L.creaChip(db, 'errore di segno', ['derivate']);   // stesso nome di un predefinito, in minuscolo
   const r = L.aggiungiChipPredefiniti(db);
-  assert.strictEqual(r.aggiunti, L.CHIP_PREDEFINITI.length - 1);
+  assert.strictEqual(r.aggiunti, 5);
   assert.strictEqual(r.presenti, 1);
   deepEq(mio.tipologie, ['derivate']);   // non toccato
-  assert.strictEqual(db.chip.length, L.CHIP_PREDEFINITI.length);
-  const comp = db.chip.find(c => c.nome === 'Composta senza esserlo');
-  deepEq(comp.tipologie, ['Derivate']);
+  assert.strictEqual(db.chip.length, 6);
   assert.strictEqual(db.chip.find(c => c.nome === 'Errore concettuale').tipologie, undefined);
   const r2 = L.aggiungiChipPredefiniti(db);
   assert.strictEqual(r2.aggiunti, 0);
-  assert.strictEqual(db.chip.length, L.CHIP_PREDEFINITI.length);
-  /* pertinenza: sotto un esercizio «Derivate» compare «Composta senza esserlo» ma non quelli di «Limiti» */
-  assert.strictEqual(L.chipPertinente(comp, 'derivate'), true);
-  assert.strictEqual(L.chipPertinente(db.chip.find(c => c.nome === 'Forma indeterminata errata'), 'derivate'), false);
-  deepEq(L.tipologieUsate(db), ['derivate', 'Equazioni', 'Limiti', 'Problemi', 'Studio di funzione']);
+  assert.strictEqual(r2.presenti, 6);
+  assert.strictEqual(db.chip.length, 6);
 });
 
 test('chip predefiniti: con il catalogo quasi pieno entrano solo quelli che ci stanno', () => {
   const db = L.nuovoDb();
-  for (let i = 0; i < L.MAX_CHIP - 5; i++) L.creaChip(db, 'mio ' + i);
+  for (let i = 0; i < L.MAX_CHIP - 2; i++) L.creaChip(db, 'mio ' + i);
   const r = L.aggiungiChipPredefiniti(db);
-  assert.strictEqual(r.aggiunti, 5);
-  assert.strictEqual(r.pieno, L.CHIP_PREDEFINITI.length - 5);
+  assert.strictEqual(r.aggiunti, 2);
+  assert.strictEqual(r.pieno, 4);
   assert.strictEqual(db.chip.length, L.MAX_CHIP);
 });
 

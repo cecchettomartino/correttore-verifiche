@@ -128,16 +128,15 @@ def main():
         verifica([c for c in db()['chip'] if c['id'] == 'c_comp'][0]['tipologie'] == ['derivate', 'limiti'], 'ambito salvato')
         campo.fill(''); campo.press('Tab')
         verifica('tipologie' not in [c for c in db()['chip'] if c['id'] == 'c_comp'][0], 'ambito vuoto = per tutte')
-        # 5 bis. Chip predefiniti: si aggiungono una volta sola, con le tipologie
+        # 5 bis. Chip predefiniti: 6 per tutte le tipologie, una volta sola
         prima = len(db()['chip'])
         pg.click('[data-az=chip-predefiniti]')
         dopo = db()['chip']
-        verifica(len(dopo) == prima + 26, f'26 chip aggiunti (il 27° «Unità di misura» c\'era già, in minuscolo): {prima} -> {len(dopo)}')
+        verifica(len(dopo) == prima + 6, f'6 chip predefiniti aggiunti: {prima} -> {len(dopo)}')
         verifica([x for x in dopo if x['nome'] == 'Errore concettuale'][0].get('tipologie') is None, 'Errore concettuale vale per tutte')
-        verifica([x for x in dopo if x['nome'] == 'Composta senza esserlo'][0]['tipologie'] == ['Derivate'], 'chip delle derivate')
         pg.click('[data-az=chip-predefiniti]')
-        verifica(len(db()['chip']) == prima + 26, 'secondo tocco: nessun doppione')
-        verifica('già tutti' in pg.inner_text('#toast, .toast'), 'avviso «già tutti»')
+        verifica(len(db()['chip']) == prima + 6, 'secondo tocco: nessun doppione')
+        verifica('già tutti' in pg.inner_text('#toast'), 'avviso «già tutti»')
         pg.screenshot(path=f'{SHOT}/tip_03_impostazioni.png', full_page=True)
         pg.click('[data-opz=chip]')   # spegne i chip
         pg.click('nav [data-tab=verifiche]')

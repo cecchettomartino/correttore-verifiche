@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.29.0**
+Versione corrente: **1.29.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -124,6 +124,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.29.1** — 21/12/2026 — **Chip predefiniti ridotti a 6**, tutti validi per tutte le tipologie: Errore concettuale, Errore di calcolo, Errore di segno, Procedimento incompleto, Risultato senza procedimento, Non svolto. Tolti quelli specifici per tipologia (derivate, limiti, equazioni, problemi, studio di funzione), che si creano da sé. Chi aveva già premuto il pulsante nella 1.29.0 li ha ancora tra i suoi chip e può eliminarli in Impostazioni.
 - **1.29.0** — 21/12/2026 — **Chip predefiniti**: in *Impostazioni → Chip sugli errori* il pulsante «Aggiungi chip predefiniti» inserisce 27 chip pronti: 6 per tutte le tipologie (tra cui «Errore concettuale») e 21 specifici per Derivate, Limiti, Equazioni, Problemi e Studio di funzione. Quelli già presenti (stesso nome) non vengono toccati, quindi si può ripremere senza doppioni; si possono rinominare, limitare a un'altra tipologia o eliminare come gli altri. Per vederli sotto un esercizio, dai all'esercizio la tipologia con lo stesso nome (suggerita nell'editor della verifica). Basta riaprire l'app due volte; i dati restano.
 - **1.28.1** — 20/12/2026 — **Confronto orale più leggibile.** Il riquadro di confronto mostra, per ogni indicatore, la voce data con la griglia predefinita e la voce corrispondente dell'altra griglia (punti e descrittore). Con lo stesso massimo dell'indicatore si usano gli stessi punti; con massimi diversi la stessa percentuale, e il livello è segnato con «≈». Un indicatore solo rinominato si abbina all'omonimo in ordine quando restano indicatori uguali in numero.
 - **1.28.0** — 19/12/2026 — **Griglie con nome e confronto.** Per scritto e orale si possono tenere fino a 5 griglie di prova oltre alla predefinita, con il nome che scegli tu (la predefinita si chiama «Griglia 1» finché non la rinomini). In Correzione un menu permette di cambiare griglia mantenendo i punteggi: lo scritto mostra i descrittori dell'altra griglia, l'orale mostra il voto che verrebbe con l'altra griglia accanto a quello ufficiale. Il voto ufficiale, il riepilogo e i PDF usano sempre la predefinita. «★ Rendi predefinita» scambia la griglia scelta con la predefinita; sull'orale i punti già inseriti restano e si leggono con la nuova griglia. I backup precedenti si leggono senza perdite; una versione precedente aprendo un backup 1.28.0 ignora i nomi e le griglie aggiuntive.
