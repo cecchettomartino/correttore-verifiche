@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.30.0
+  Correttore Verifiche — versione 1.31.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -106,7 +106,11 @@ label.campo > *{color:var(--ink)}
 .vuoto{text-align:center;color:var(--muted);padding:40px 10px}
 .avviso{background:var(--warn-soft);border:1px solid #ecdcae;color:#6d5310;border-radius:12px;padding:10px 12px;margin:12px 0}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);vertical-align:middle}
-.tag.dsa{background:#ece6f5;color:#5b4a85}
+.tag.etich{background:#ece6f5;color:#5b4a85}
+.pesi-righe{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.pesi-righe label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);width:62px}
+.pesi-righe input{width:100%;text-align:center}
+.peso{font-size:12px;color:var(--muted);font-weight:400}
 .tag.ass{background:#eee;color:#777}
 .tipo-ap{font-size:11px;line-height:0;color:var(--muted);font-weight:400}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#2d3a33;color:#fff;
@@ -363,7 +367,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.30.0';
+const VERSIONE = '1.31.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -392,9 +396,7 @@ function uid() {
 function tipiPredefiniti() {
   return [
     { id: 't_norm', nome: 'Normale' },
-    { id: 't_dsa', nome: 'DSA' },
     { id: 't_rec', nome: 'Recupero' },
-    { id: 't_recdsa', nome: 'Recupero DSA' },
   ];
 }
 
@@ -404,7 +406,8 @@ function nuovoDb() {
     studenti: [],
     tipi: tipiPredefiniti(),
     tipoDefault: 't_norm',
-    tipoDefaultDsa: 't_dsa',
+    etichette: [],          // etichette studente scelte dall'utente, con eventuale tipo di verifica associato (1.31.0)
+    formula: FORMULA_PREDEFINITA,   // formula del voto per le nuove verifiche scritte (1.31.0)
     verifiche: [],
     ultimoBackup: null,
     ultimaModifica: null,   // ultima modifica ai dati su un dispositivo (1.19.0)
@@ -434,7 +437,8 @@ function migraDb(obj) {
   db.tipi = controllaId(obj.tipi.map(normalizzaTipo), 'tipo');
   db.verifiche = controllaId(obj.verifiche.map(normalizzaVerifica), 'verifica');
   db.tipoDefault = obj.tipoDefault;
-  db.tipoDefaultDsa = obj.tipoDefaultDsa;
+  db.etichette = normalizzaEtichette(obj.etichette);
+  db.formula = normalizzaFormula(obj.formula) || FORMULA_PREDEFINITA;
   db.ultimoBackup = dataValida(obj.ultimoBackup) ? obj.ultimoBackup : null;
   db.ui = normalizzaUi(obj.ui);
   db.ultimaModifica = dataValida(obj.ultimaModifica) ? obj.ultimaModifica : null;
@@ -455,7 +459,9 @@ function migraDb(obj) {
   db.verifiche.forEach(v => { if (v.filtro && v.filtro.chip && (!db.opzioni.chip || !trovaChip(db, v.filtro.chip))) delete v.filtro.chip; });
   if (!db.tipi.length) db.tipi = tipiPredefiniti();
   if (!trovaTipo(db, db.tipoDefault)) db.tipoDefault = db.tipi[0].id;
-  if (!trovaTipo(db, db.tipoDefaultDsa)) db.tipoDefaultDsa = db.tipoDefault;
+  if (obj.etichette === undefined) convertiContrassegno(db, obj);
+  db.etichette.forEach(e => { if (!trovaTipo(db, e.tipoId)) e.tipoId = ''; });
+  db.studenti.forEach(s => { s.etichette = s.etichette.filter(id => db.etichette.some(e => e.id === id)); });
   return db;
 }
 
@@ -482,7 +488,8 @@ function dataValida(s) { return typeof s === 'string' && !isNaN(new Date(s).getT
 
 function normalizzaStudente(s) {
   if (!eOggetto(s)) throw new Error('Studente non valido');
-  return { id: s.id, cognome: comeTesto(s.cognome), nome: comeTesto(s.nome), classe: comeTesto(s.classe), dsa: !!s.dsa };
+  return { id: s.id, cognome: comeTesto(s.cognome), nome: comeTesto(s.nome), classe: comeTesto(s.classe),
+    etichette: Array.isArray(s.etichette) ? [...new Set(s.etichette.filter(idValido))] : [] };
 }
 
 function normalizzaTipo(t) {
@@ -519,6 +526,10 @@ function normalizzaVerifica(v) {
   const dt = normalizzaDateTipi(v.dateTipi);
   if (dt) out.dateTipi = dt;
   if (v.bloccata === true) out.bloccata = true;
+  const pesi = normalizzaPesi(v.pesi);
+  if (pesi) out.pesi = pesi;
+  const formula = normalizzaFormula(v.formula);
+  if (formula && formula !== FORMULA_PREDEFINITA) out.formula = formula;
   return out;
 }
 
@@ -562,11 +573,62 @@ function trovaVerifica(db, id) { return db.verifiche.find(v => v.id === id) || n
 
 function pulisci(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
-function valoreDsa(s) {
-  return ['si', 'sì', 's', 'x', 'dsa', '1', 'true', 'vero', 'yes', 'y'].includes(pulisci(s).toLowerCase());
+/* ---------- Etichette studente (1.31.0) ----------
+   db.etichette = [{id, nome, tipoId}], studente.etichette = [id]. I nomi li sceglie solo l'utente: nel codice non ce ne sono.
+   tipoId (facoltativo) = tipo di verifica proposto a chi ha l'etichetta; con più etichette vale la prima dell'elenco. */
+const MAX_ETICHETTE = 12, MAX_NOME_ETICHETTA = 20;
+const SPUNTE = ['si', 'sì', 's', 'x', '1', 'true', 'vero', 'yes', 'y'];
+
+function nomeEtichettaPulito(s) { return pulisci(comeTesto(s).replace(/[,;+]/g, ' ')).slice(0, MAX_NOME_ETICHETTA).trim(); }
+
+function normalizzaEtichette(lista) {
+  const visti = new Set(), nomi = new Set(), out = [];
+  (Array.isArray(lista) ? lista : []).forEach(e => {
+    if (!eOggetto(e) || !idValido(e.id) || visti.has(e.id) || out.length >= MAX_ETICHETTE) return;
+    const nome = nomeEtichettaPulito(e.nome);
+    if (!nome || nomi.has(nome.toLowerCase())) return;
+    visti.add(e.id); nomi.add(nome.toLowerCase());
+    out.push({ id: e.id, nome, tipoId: idValido(e.tipoId) ? e.tipoId : '' });
+  });
+  return out;
 }
 
-/* Testo incollato (colonne separate da tabulazione): Cognome ⇥ Nome ⇥ Classe ⇥ DSA */
+/* Dati fino alla 1.30: un solo contrassegno sì/no per studente, con un tipo predefinito a parte.
+   Diventa un'etichetta che prende il nome da quel tipo, così ognuno ritrova le parole che usava. */
+function convertiContrassegno(db, obj) {
+  const segnati = new Set(obj.studenti.filter(s => eOggetto(s) && !!s.dsa).map(s => s.id));
+  const tipo = obj.tipoDefaultDsa !== db.tipoDefault ? trovaTipo(db, obj.tipoDefaultDsa) : null;
+  if (!segnati.size && !tipo) return;
+  const e = { id: 'et_1', nome: nomeEtichettaPulito(tipo ? tipo.nome : '') || 'Etichetta 1', tipoId: tipo ? tipo.id : '' };
+  db.etichette = [e];
+  db.studenti.forEach(s => { if (segnati.has(s.id)) s.etichette = [e.id]; });
+}
+
+function trovaEtichetta(db, id) { return db.etichette.find(e => e.id === id) || null; }
+function trovaEtichettaPerNome(db, nome) { const n = nomeEtichettaPulito(nome).toLowerCase(); return db.etichette.find(e => e.nome.toLowerCase() === n) || null; }
+function etichetteDi(db, st) { return db.etichette.filter(e => (st.etichette || []).includes(e.id)); }
+
+function creaEtichetta(db, nome) {
+  const n = nomeEtichettaPulito(nome);
+  if (!n || db.etichette.length >= MAX_ETICHETTE || trovaEtichettaPerNome(db, n)) return null;
+  const e = { id: uid(), nome: n, tipoId: '' };
+  db.etichette.push(e);
+  return e;
+}
+
+function rinominaEtichetta(db, id, nome) {
+  const e = trovaEtichetta(db, id), n = nomeEtichettaPulito(nome), altra = trovaEtichettaPerNome(db, n);
+  if (!e || !n || (altra && altra !== e)) return false;
+  e.nome = n;
+  return true;
+}
+
+function eliminaEtichetta(db, id) {
+  db.etichette = db.etichette.filter(e => e.id !== id);
+  db.studenti.forEach(s => { s.etichette = s.etichette.filter(x => x !== id); });
+}
+
+/* Testo incollato (colonne separate da tabulazione): Cognome ⇥ Nome ⇥ Classe ⇥ Etichette */
 function parseElencoStudenti(testo) {
   const studenti = [], scartate = [];
   String(testo || '').split(/\r?\n/).forEach((linea, i) => {
@@ -574,31 +636,51 @@ function parseElencoStudenti(testo) {
     const c = linea.split('\t').map(pulisci);
     if (!studenti.length && /^cognome$/i.test(c[0] || '')) return; // riga di intestazione
     if (c.length < 3 || !c[0] || !c[2]) { scartate.push(i + 1); return; }
-    studenti.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), dsa: valoreDsa(c[3]) });
+    studenti.push({ cognome: c[0], nome: c[1] || '', classe: c[2].toUpperCase(), colonna: c.length > 3 ? c[3] : null });
   });
   return { studenti, scartate };
+}
+
+/* Quarta colonna -> id delle etichette. Vuota o «no» = nessuna; «sì»/«x» vale se c'è una sola etichetta;
+   i nomi nuovi vengono creati; un'etichetta che si chiama «S» o «X» vince sulla spunta. null = non interpretabile (lo studente resta com'era). */
+function etichetteDaColonna(db, colonna, create) {
+  const testo = pulisci(colonna).toLowerCase();
+  if (!testo || testo === 'no') return [];
+  if (SPUNTE.includes(testo) && !trovaEtichettaPerNome(db, testo)) return db.etichette.length === 1 ? [db.etichette[0].id] : null;
+  const ids = [];
+  let ignota = false;
+  comeTesto(colonna).split(/[,;+]/).map(nomeEtichettaPulito).filter(Boolean).forEach(nome => {
+    let e = trovaEtichettaPerNome(db, nome);
+    if (!e) { e = creaEtichetta(db, nome); if (e) create.push(e.nome); }
+    if (e) ids.push(e.id); else ignota = true;
+  });
+  return ignota ? null : db.etichette.filter(e => ids.includes(e.id)).map(e => e.id);
 }
 
 function chiaveStudente(s) {
   return [s.cognome, s.nome, s.classe].map(x => pulisci(x).toLowerCase()).join('|');
 }
 
-/* Aggiunge i nuovi studenti; se esistono già (stesso cognome, nome, classe) aggiorna il DSA. */
+/* Aggiunge i nuovi studenti; se esistono già (stesso cognome, nome, classe) aggiorna le etichette. */
 function unisciStudenti(db, nuovi) {
-  let aggiunti = 0, aggiornati = 0;
+  let aggiunti = 0, aggiornati = 0, ignorate = 0;
+  const create = [];
   const indice = new Map(db.studenti.map(s => [chiaveStudente(s), s]));
   nuovi.forEach(n => {
+    const senzaColonna = n.colonna == null;   // riga con sole 3 colonne: le etichette già assegnate non si toccano
+    const ids = senzaColonna ? null : etichetteDaColonna(db, n.colonna, create);
+    if (ids === null && !senzaColonna) ignorate++;
     const esistente = indice.get(chiaveStudente(n));
     if (esistente) {
-      if (esistente.dsa !== n.dsa) { esistente.dsa = n.dsa; aggiornati++; }
+      if (ids !== null && ids.join() !== esistente.etichette.join()) { esistente.etichette = ids; aggiornati++; }
       return;
     }
-    const s = { id: uid(), cognome: n.cognome, nome: n.nome, classe: n.classe, dsa: !!n.dsa };
+    const s = { id: uid(), cognome: n.cognome, nome: n.nome, classe: n.classe, etichette: ids || [] };
     db.studenti.push(s);
     indice.set(chiaveStudente(s), s);
     aggiunti++;
   });
-  return { aggiunti, aggiornati };
+  return { aggiunti, aggiornati, ignorate, create };
 }
 
 function confrontaStudenti(a, b) {
@@ -614,7 +696,8 @@ function studentiDiClasse(db, classe) {
 }
 
 function tipoPredefinito(db, st) {
-  return st.dsa ? db.tipoDefaultDsa : db.tipoDefault;
+  const e = etichetteDi(db, st).find(x => trovaTipo(db, x.tipoId));
+  return e ? e.tipoId : db.tipoDefault;
 }
 
 /* ---------- Nota per studente (1.22.0): finisce nelle «Eventuali annotazioni» della griglia ---------- */
@@ -677,13 +760,14 @@ function puntoValido(p) { return Number.isInteger(p) && p >= 1 && p <= 10 ? p : 
    I chip non hanno punteggio: servono a ricordare e confrontare, il punteggio lo decide sempre il docente. */
 const MAX_CHIP = 60, MAX_NOME_CHIP = 30, MAX_CHIP_CELLA = 12;
 
-function nuovaOpzioni() { return { chip: false, noteChip: false }; }
+function nuovaOpzioni() { return { chip: false, noteChip: false, pesi: false }; }
 
 function normalizzaOpzioni(o) {
   const out = nuovaOpzioni();
   if (!eOggetto(o)) return out;
   out.chip = o.chip === true;
   out.noteChip = o.noteChip === true;
+  out.pesi = o.pesi === true;
   return out;
 }
 
@@ -1336,9 +1420,151 @@ function studentiSenzaEsercizi(db, ver) {
   });
 }
 
-function calcolaVoto(totale, n) {
+/* ---------- Pesi degli esercizi (1.31.0) ----------
+   ver.pesi = {tipoId: [peso, ...]} solo per i tipi con almeno un peso diverso da 1. */
+const MAX_PESO = 100;
+
+function pesoValido(x) {
+  const n = typeof x === 'string' ? Number(x.trim().replace(',', '.')) : x;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0.1 && n <= MAX_PESO ? arrotonda2(n) : null;
+}
+
+function normalizzaPesi(o) {
+  if (!eOggetto(o)) return null;
+  const out = {};
+  Object.keys(o).filter(idValido).forEach(t => {
+    if (!Array.isArray(o[t])) return;
+    const lista = o[t].slice(0, MAX_ESERCIZI).map(x => pesoValido(x) || 1);
+    if (lista.some(x => x !== 1)) out[t] = lista;
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+function pesiDi(ver, tipoId, n) {
+  const lista = ver.pesi && Object.prototype.hasOwnProperty.call(ver.pesi, tipoId) ? ver.pesi[tipoId] : [];
+  return Array.from({ length: n }, (_, k) => pesoValido(lista[k]) || 1);
+}
+
+/* ---------- Formula del voto (1.31.0) ----------
+   Solo numeri, variabili note, + − × ÷, parentesi, min(…;…) e max(…;…). Niente eval: si analizza il testo. */
+const FORMULA_PREDEFINITA = '0,9 * somma / pesi + 1';
+const MAX_FORMULA = 120;
+const VARIABILI_FORMULA = [
+  ['somma', 'somma dei punteggi, ognuno moltiplicato per il suo peso'],
+  ['pesi', 'somma dei pesi (senza pesi: numero di esercizi)'],
+  ['media', 'somma ÷ pesi, da 1 a 10'],
+  ['massimo', '10 × pesi'],
+  ['n', 'numero di esercizi'],
+];
+const OPERATORI_FORMULA = {
+  '+': (a, b) => a + b, '-': (a, b) => a - b, '−': (a, b) => a - b,
+  '*': (a, b) => a * b, '×': (a, b) => a * b, '·': (a, b) => a * b,
+  '/': (a, b) => a / b, '÷': (a, b) => a / b, ':': (a, b) => a / b,
+};
+
+function pezziFormula(testo) {
+  const re = /\s*(?:(\d+(?:[.,]\d+)?)|([a-z]+)|([-+*/:()×·÷−;]))/iy;
+  const t = comeTesto(testo).trim(), out = [];
+  while (re.lastIndex < t.length) {
+    const m = re.exec(t);
+    if (!m) throw new Error('carattere non ammesso');
+    out.push(m[1] ? { num: Number(m[1].replace(',', '.')), testo: m[1] } : { s: (m[2] || m[3]).toLowerCase() });
+  }
+  return out;
+}
+
+/* Restituisce una funzione (variabili) -> numero; lancia un errore se il testo non è una formula. */
+function compilaFormula(testo) {
+  if (comeTesto(testo).length > MAX_FORMULA) throw new Error('formula troppo lunga');
+  const p = pezziFormula(testo);
+  let i = 0;
+  const vedi = () => (p[i] && p[i].s) || '';
+  const attendi = s => { if (vedi() !== s) throw new Error('manca «' + s + '»'); i++; };
+  const catena = (ops, sotto) => () => {
+    let f = sotto();
+    while (ops.includes(vedi())) {
+      const op = OPERATORI_FORMULA[p[i++].s], a = f, b = sotto();
+      f = v => op(a(v), b(v));
+    }
+    return f;
+  };
+  const fattore = () => {
+    const x = p[i++];
+    if (!x) throw new Error('formula incompleta');
+    if (x.num !== undefined) return () => x.num;
+    if (x.s === '-' || x.s === '−') { const f = fattore(); return v => -f(v); }
+    if (x.s === '(') { const f = somma(); attendi(')'); return f; }
+    if (x.s === 'min' || x.s === 'max') {
+      attendi('(');
+      const argomenti = [somma()];
+      while (vedi() === ';') { i++; argomenti.push(somma()); }
+      attendi(')');
+      return v => Math[x.s](...argomenti.map(f => f(v)));
+    }
+    if (VARIABILI_FORMULA.some(q => q[0] === x.s)) return v => v[x.s];
+    throw new Error('«' + x.s + '» non è una variabile');
+  };
+  const prodotto = catena(['*', '×', '·', '/', '÷', ':'], fattore);
+  const somma = catena(['+', '-', '−'], prodotto);
+  const f = somma();
+  if (i < p.length) throw new Error('controlla operatori e parentesi');
+  return f;
+}
+
+function variabiliVoto(somma, sommaPesi, n) {
+  return { somma, pesi: sommaPesi, media: somma / sommaPesi, massimo: 10 * sommaPesi, n };
+}
+
+/* null se la formula va bene, altrimenti il motivo. Si prova con medie da 1 a 10 a passi di 0,05: il voto deve stare tra 0 e 10. */
+function erroreFormula(testo) {
+  let f;
+  try { f = compilaFormula(testo); } catch (e) { return e.message; }
+  for (const n of [1, 2, 5, 10, MAX_ESERCIZI]) {
+    for (const sommaPesi of [n, 2.5 * n, 0.5 * n]) {
+      for (let k = 20; k <= 200; k++) {
+        const p = k / 20, v = f(variabiliVoto(p * sommaPesi, sommaPesi, n));
+        if (!Number.isFinite(v) || v < -1e-9 || v > 10 + 1e-9) return 'con media ' + formattaPunti(p) + ' il voto non sarebbe tra 0 e 10';
+      }
+    }
+  }
+  return null;
+}
+
+function normalizzaFormula(testo) {
+  const t = typeof testo === 'string' ? pulisci(testo) : '';
+  return t && !erroreFormula(t) ? t : '';
+}
+
+function formulaDi(ver) { return ver.formula || FORMULA_PREDEFINITA; }
+
+/* Copia nella verifica la formula indicata: ogni verifica conserva la sua, così i voti dati non cambiano. */
+function impostaFormulaVerifica(ver, formula) {
+  if (formula && formula !== FORMULA_PREDEFINITA) ver.formula = formula;
+  else delete ver.formula;
+}
+
+const formuleCompilate = new Map();
+function calcolaVoto(somma, n, formula, sommaPesi) {
   if (!n) return null;
-  return 0.9 * totale / n + 1;
+  const testo = formula || FORMULA_PREDEFINITA;
+  if (!formuleCompilate.has(testo)) formuleCompilate.set(testo, compilaFormula(testo));
+  const v = formuleCompilate.get(testo)(variabiliVoto(somma, sommaPesi || n, n));
+  return Number.isFinite(v) ? Math.min(10, Math.max(0, v)) : null;   // es. divisione per zero: nessun voto, mai NaN nelle medie
+}
+
+/* La formula con i numeri dello studente al posto delle variabili (riga stampata sulla griglia). */
+function formulaConNumeri(formula, somma, sommaPesi, n) {
+  const val = variabiliVoto(somma, sommaPesi, n);
+  const segni = { '*': ' · ', '×': ' · ', '·': ' · ', '/': ' / ', '÷': ' / ', ':': ' / ', '+': ' + ', '-': ' - ', '−': ' - ', ';': '; ' };
+  let prima = '';
+  return pezziFormula(formula).map(x => {
+    let t;
+    if (x.num !== undefined) t = x.testo.replace('.', ',');
+    else if (val[x.s] !== undefined) t = formattaPunti(val[x.s]);
+    else t = (x.s === '-' || x.s === '−') && (!prima || '(;+-−*×·/÷:'.includes(prima)) ? '-' : segni[x.s] || x.s;
+    prima = x.s || '0';
+    return t;
+  }).join('');
 }
 
 function arrotonda2(v) { return Math.round(v * 100 + 1e-9) / 100; }
@@ -1373,13 +1599,16 @@ function statoStudente(db, ver, st) {
   const punti = [];
   for (let k = 0; k < n; k++) punti.push(puntoValido(r.punti[k]));
   const fatti = punti.filter(p => p !== null);
-  const totale = fatti.reduce((a, b) => a + b, 0);
+  const pesi = pesiDi(ver, r.tipo, n);
+  const sommaPesi = arrotonda2(pesi.reduce((a, b) => a + b, 0));
+  const totale = arrotonda2(punti.reduce((t, p, k) => t + (p === null ? 0 : p * pesi[k]), 0));
+  const mancante = arrotonda2(punti.reduce((t, p, k) => t + (p === null ? VALORE_MANCANTE * pesi[k] : 0), 0));
+  const voto = somma => calcolaVoto(somma, n, formulaDi(ver), sommaPesi);
   const completo = n > 0 && fatti.length === n;
-  const mancanti = n - fatti.length;
-  return { riga: r, n, punti, corretti: fatti.length, totale, completo,
-    voto: completo ? calcolaVoto(totale, n) : null,
-    totaleParziale: fatti.length ? totale + mancanti * VALORE_MANCANTE : null,
-    votoParziale: fatti.length ? calcolaVoto(totale + mancanti * VALORE_MANCANTE, n) : null };
+  return { riga: r, n, punti, pesi, sommaPesi, corretti: fatti.length, totale, completo,
+    voto: completo ? voto(totale) : null,
+    totaleParziale: fatti.length ? arrotonda2(totale + mancante) : null,
+    votoParziale: fatti.length ? voto(arrotonda2(totale + mancante)) : null };
 }
 
 /* Testo del voto in tempo reale: "6,10 (6)", con "provv." se mancano esercizi. */
@@ -1544,7 +1773,7 @@ function esportaLargo(db, ver) {
     const cella = [st.cognome, st.nome, st.classe, s.riga.assente ? 'assente' : nomeTipo(db, s.riga.tipo)];
     if (conDate) cella.push(s.riga.assente ? '' : formattaData(dataPerTipo(ver, s.riga.tipo)));
     for (let k = 0; k < m; k++) cella.push(k < s.n && s.punti[k] !== null ? s.punti[k] : '');
-    cella.push(s.riga.assente || !s.corretti ? '' : s.totale, formatta2(s.voto), votoQuarti(s.voto));
+    cella.push(s.riga.assente || !s.corretti ? '' : formattaPunti(s.totale), formatta2(s.voto), votoQuarti(s.voto));
     righe.push(rigaTsv(cella));
   });
   return righe.join('\n');
@@ -1712,7 +1941,7 @@ function analizzaImportazione(db, testo) {
     const fatti = punti.filter(p => p !== null);
     if (!fatti.length) { out.senzaPunteggi.push(nomeCompleto); out.trovati.push({ st, punti: [], assente: true }); return; }
     if (fatti.length < out.n) out.incompleti++;
-    else { sommaVoti += calcolaVoto(fatti.reduce((a, b) => a + b, 0), out.n); out.votiCompleti++; }
+    else { sommaVoti += calcolaVoto(fatti.reduce((a, b) => a + b, 0), out.n, db.formula); out.votiCompleti++; }
     out.trovati.push({ st, punti, assente: false });
   });
   if (!out.trovati.length) { out.errore = 'Nessuno studente riconosciuto: controlla Cognome, Nome e Classe rispetto all\'anagrafica'; return out; }
@@ -1729,6 +1958,7 @@ function creaVerificaImportata(db, analisi, dati) {
   const tipo = trovaTipo(db, 't_norm') ? 't_norm' : db.tipoDefault;
   const ver = { id: uid(), classe: analisi.classe, data: dataValida(dati.data) ? dati.data : oggiIso(), argomento: pulisci(dati.argomento),
     esercizi: { [tipo]: analisi.n }, righe: {}, filtro: nuovoFiltro() };
+  impostaFormulaVerifica(ver, db.formula);
   const perId = new Map(analisi.trovati.map(t => [t.st.id, t]));
   studentiDiClasse(db, analisi.classe).forEach(st => {
     const t = perId.get(st.id);
@@ -1905,7 +2135,7 @@ function testoGriglia(griglia) {
 }
 
 /* Una scheda per ogni studente corretto del tutto; gli altri sono elencati a parte.
-   Il tipo di verifica (es. DSA) non entra mai nella scheda consegnata allo studente. */
+   Il tipo di verifica non entra mai nella scheda consegnata allo studente. */
 function datiGriglie(db, ver) {
   const schede = [], assenti = [], incompleti = [];
   studentiDiClasse(db, ver.classe).forEach(st => {
@@ -1916,6 +2146,8 @@ function datiGriglie(db, ver) {
     const scheda = { stId: st.id, nome: pulisci(nome), classe: ver.classe, data: formattaData(dataPerTipo(ver, s.riga.tipo)),
       titolo: pulisci(ver.titoloStampa) || pulisci(ver.argomento) || 'Verifica di matematica',
       punti: s.punti.slice(), totale: s.totale, voto: s.voto };
+    if (s.pesi.some(p => p !== 1)) { scheda.pesi = s.pesi.slice(); scheda.sommaPesi = s.sommaPesi; }
+    if (ver.formula) scheda.formula = ver.formula;
     const nota = pulisci(notaDi(ver, st.id));
     if (nota) scheda.nota = nota;
     if (chipAttivi(db) && db.opzioni.noteChip) {
@@ -2090,18 +2322,20 @@ function tabellaDescrittori(p, x, y, w, griglia, corpo) {
 /* Corpo del testo della griglia che sta nello spazio disponibile (null se nessuno ci sta).
    Spazio calcolato nel caso peggiore: intestazione e titolo su due righe, riga firma.
    Testata reale nel caso peggiore: 122,5 pt (124 = margine minimo, così le griglie accettate fino alla 1.10 stanno ancora). */
-function corpoGriglia(griglia, nEs, opz) {
-  const testata = 124, punteggi = altezzaPunteggi(nEs), coda = 10 + 7 + 11 + 4 + (opz && (opz.osservazioni || opz.noteChip || opz.nota) ? 62 : 0) + 22;
+function corpoGriglia(griglia, nEs, opz, pesati) {
+  const testata = 124, punteggi = altezzaPunteggi(nEs, pesati), coda = 10 + 7 + 11 + 4 + (opz && (opz.osservazioni || opz.noteChip || opz.nota) ? 62 : 0) + 22;
   const spazio = A5.h - MARGINE - testata - punteggi - coda;
   return CORPI_GRIGLIA.find(c => altezzaDescrittori(griglia, A5.w - 2 * MARGINE, c) <= spazio) || null;
 }
 
-function grigliaStaNellaPagina(griglia, nEs, opz) { return corpoGriglia(griglia, nEs, opz) !== null; }
+function grigliaStaNellaPagina(griglia, nEs, opz, pesati) { return corpoGriglia(griglia, nEs, opz, pesati) !== null; }
 
 const COL_ES = 34, COL_TOT = 46, COL_VOTO = 84;
 
 /* Altezza del blocco punteggi: fino a 10 esercizi una sola tabella con Tot e Voto; oltre, 10 per fascia + riepilogo. */
-function altezzaPunteggi(n) { return n <= 10 ? 38 : Math.ceil(n / 10) * 35 + 38; }
+function altezzaPunteggi(n, pesati) {
+  return n <= 10 ? 38 + (pesati ? 14 : 0) : Math.ceil(n / 10) * (pesati ? 50 : 35) + 38;
+}
 
 /* Tabella a celle: larg = larghezze colonne, alti = altezze righe (la prima è l'intestazione, grigia);
    celle[r][c] = { t: testo, f: font, c: corpo } oppure null. */
@@ -2129,22 +2363,27 @@ function tabellaCelle(p, x, y, larg, alti, celle) {
 }
 
 function tabellaPunteggi(p, x, y, w, scheda, opz) {
-  const punti = scheda.punti, n = punti.length, tot = scheda.totale + ' / ' + 10 * n;
+  const punti = scheda.punti, n = punti.length, pesi = scheda.pesi;
+  const tot = formattaPunti(scheda.totale) + ' / ' + formattaPunti(10 * (pesi ? scheda.sommaPesi : n));
   const voto = { t: testoVotoStampa(scheda.voto, opz.voto), f: 'F2', c: 15 };
-  const cellePunti = (da, k) => punti.slice(da, da + k);
+  const rigaPesi = (da, k) => [{ t: 'Peso', c: 8.5 }].concat(pesi.slice(da, da + k).map(v => ({ t: formattaPunti(v), c: 8.5 })));
   if (n <= 10) {
     const cella = Math.min(60, (w - COL_ES - COL_TOT - COL_VOTO) / n);
     const larg = [COL_ES].concat(Array(n).fill(cella), [COL_TOT, w - COL_ES - n * cella - COL_TOT]);
-    return tabellaCelle(p, x, y, larg, [14, 24], [
+    const righe = [
       [{ t: 'Es', f: 'F2' }].concat(punti.map((_, i) => ({ t: String(i + 1) })), [{ t: 'Totale', f: 'F2', c: 9 }, { t: 'Voto', f: 'F2' }]),
-      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(punti.map(v => ({ t: String(v), f: 'F2', c: 11 })), [{ t: tot, f: 'F2', c: 10 }, voto])]);
+      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(punti.map(v => ({ t: String(v), f: 'F2', c: 11 })), [{ t: tot, f: 'F2', c: 10 }, voto])];
+    if (pesi) righe.splice(1, 0, rigaPesi(0, n).concat([null, null]));
+    return tabellaCelle(p, x, y, larg, pesi ? [14, 14, 24] : [14, 24], righe);
   }
   const cella = (w - COL_ES) / 10;
   for (let da = 0; da < n; da += 10) {
     const k = Math.min(10, n - da);
-    y = tabellaCelle(p, x, y, [COL_ES].concat(Array(k).fill(cella)), [15, 17], [
+    const righe = [
       [{ t: 'Es', f: 'F2' }].concat(Array.from({ length: k }, (_, i) => ({ t: String(da + i + 1) }))),
-      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(cellePunti(da, k).map(v => ({ t: String(v), f: 'F2', c: 11 })))]) + 3;
+      [{ t: 'Punti', f: 'F2', c: 8.5 }].concat(punti.slice(da, da + k).map(v => ({ t: String(v), f: 'F2', c: 11 })))];
+    if (pesi) righe.splice(1, 0, rigaPesi(da, k));
+    y = tabellaCelle(p, x, y, [COL_ES].concat(Array(k).fill(cella)), pesi ? [15, 14, 17] : [15, 17], righe) + 3;
   }
   return tabellaCelle(p, x, y, [w * 0.4, w * 0.6], [14, 24], [
     [{ t: 'Totale', f: 'F2', c: 9 }, { t: 'Voto', f: 'F2' }],
@@ -2170,11 +2409,15 @@ function righeOsservazioni(scheda, opz, w) {
 
 /* Riga del voto con il calcolo sui numeri dello studente e (facoltative) righe per le annotazioni. */
 function pieDiGriglia(p, x, y, w, scheda, opz) {
-  const max = 10 * scheda.punti.length;
+  const n = scheda.punti.length, sommaPesi = scheda.pesi ? scheda.sommaPesi : n;
+  const calcolo = scheda.formula ? formulaConNumeri(scheda.formula, scheda.totale, sommaPesi, n)
+    : '1 + 9 · ' + formattaPunti(scheda.totale) + ' / ' + formattaPunti(10 * sommaPesi);
   const resto = opz.voto === 'decimale' ? '' : ', arrotondato a quarti: ' + votoQuarti(scheda.voto);
-  const righe = ['Voto = 1 + 9 · ' + scheda.totale + ' / ' + max + ' = ' + formatta2(scheda.voto) + resto];
-  righe.forEach((r, i) => { scrivi(p, x, y + 9 + i * 11, r, 'F1', 9); });
-  y += righe.length * 11 + 4;
+  let riga = 'Voto = ' + calcolo + ' = ' + formatta2(scheda.voto) + resto, corpo = 9;
+  if (larghezza(riga, 'F1', 5) > w) riga = 'Voto = ' + formatta2(scheda.voto) + resto;   // calcolo troppo lungo per il foglio
+  while (corpo > 5 && larghezza(riga, 'F1', corpo) > w) corpo -= 0.25;
+  scrivi(p, x, y + 9, riga, 'F1', corpo);
+  y += 15;
   const note = righeOsservazioni(scheda, opz, w).righe;
   if (opz.osservazioni || note.length) {
     // 10 pt di stacco dal voto; etichetta e prima riga di testo sulla stessa linea di base
@@ -2192,7 +2435,7 @@ function disegnaGriglia(p, x0, scheda, opz) {
   const x = x0 + MARGINE, w = A5.w - 2 * MARGINE;
   let y = testataGriglia(p, x, w, scheda, opz);
   const griglia = opz.griglia || [];
-  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length, opzioniScheda(scheda, opz)) || 6);
+  if (griglia.length) y = tabellaDescrittori(p, x, y, w, griglia, corpoGriglia(griglia, scheda.punti.length, opzioniScheda(scheda, opz), !!scheda.pesi) || 6);
   y += 10;
   y = tabellaPunteggi(p, x, y, w, scheda, opz) + 7;
   pieDiGriglia(p, x, y, w, scheda, opz);
@@ -2230,7 +2473,7 @@ const A3_ORIZZ = { w: 1190.55, h: 841.89 };
 const RIGHE_CARTELLINA = 15;   // per colonna: 2 colonne = 30 studenti per foglio
 
 /* Scritta sotto il voto in cartellina (1.25.2): la data «18/12» per chi ha svolto la prova in un giorno diverso,
-   qualunque sia il tipo. Il nome del tipo non si stampa (non deve rivelare il DSA). */
+   qualunque sia il tipo. Il nome del tipo non si stampa (potrebbe rivelare informazioni sullo studente). */
 function segnoAltraData(ver, tipoId) {
   const giorno = dataPerTipo(ver, tipoId);
   return giorno === ver.data ? '' : dataBreve(giorno);
@@ -2930,7 +3173,7 @@ function apriEditorVerifica(ver, opz) {
     '<p class="piccolo muted">Lascia vuoto per usare la data della verifica; compila per un tipo che la svolge in un altro giorno (es. recupero).</p>' +
     db.tipi.map(t => '<div class="elenco-st"><span class="nome">' + esc(t.nome) + '</span><input type="date" data-dt="' + esc(t.id) + '" value="' +
       esc(v.dateTipi && Object.prototype.hasOwnProperty.call(v.dateTipi, t.id) ? v.dateTipi[t.id] : '') + '"></div>').join('') +
-    htmlTipologieEditor(v) + '</div>' +
+    htmlPesiEditor(v) + htmlFormulaEditor(ver) + htmlTipologieEditor(v) + '</div>' +
     '<div class="azioni">' + (nuova ? '' : '<button class="btn pericolo" data-az="elimina">Elimina</button><span class="spazio"></span>') +
     '<button class="btn" data-az="annulla">Annulla</button><button class="btn primario" data-az="salva">Salva</button></div>';
   const velo = apriModale(html, (e, chiudi, velo) => {
@@ -2949,7 +3192,7 @@ function apriEditorVerifica(ver, opz) {
   });
   /* Scrivendo il numero a mano le righe delle tipologie si adeguano come con i pulsanti − e ＋. */
   velo.addEventListener('change', e => {
-    if (e.target.matches('input[data-t]')) ridisegnaTipologieEditor(velo);
+    if (e.target.matches('input[data-t]')) { ridisegnaTipologieEditor(velo); ridisegnaPesiEditor(velo); }
     if (e.target.id === 'ed-prova') {
       const o = e.target.value === 'orale';
       velo.querySelector('#ed-scritta').hidden = o;
@@ -2960,6 +3203,46 @@ function apriEditorVerifica(ver, opz) {
       velo.querySelector('#ed-orale-st').innerHTML = htmlSceltaStudentiOrale({ classe: e.target.value, data: velo.querySelector('#ed-data').value }, ver || null);
     }
   });
+}
+
+/* ---------- Pesi e formula nell'editor della verifica ---------- */
+function htmlRighePesi(tipo, n, pesi) {
+  if (!n) return '';
+  let h = '';
+  for (let k = 0; k < n; k++) {
+    h += '<label>Es. ' + (k + 1) + '<input type="text" inputmode="decimal" maxlength="6" data-peso="' + k + '" data-pt="' + esc(tipo.id) + '" value="' + esc(pesi[k] === undefined ? '1' : pesi[k]) + '"></label>';
+  }
+  return '<div class="piccolo">' + esc(tipo.nome) + '</div><div class="pesi-righe">' + h + '</div>';
+}
+
+function htmlPesiEditor(v) {
+  if (!db.opzioni.pesi) return '';
+  return '<h3>Pesi degli esercizi</h3><p class="piccolo muted">1 = peso normale; 2 = vale il doppio. Ammessi anche i decimali.</p><div id="ed-pesi">' +
+    db.tipi.map(t => htmlRighePesi(t, nEsercizi(v, t.id), pesiDi(v, t.id, nEsercizi(v, t.id)).map(formattaPunti))).join('') + '</div>';
+}
+
+/* Valori scritti nell'editor: {tipoId: [testo, ...]}. */
+function leggiPesiEditor(velo) {
+  const out = {};
+  velo.querySelectorAll('input[data-peso]').forEach(inp => { (out[inp.dataset.pt] = out[inp.dataset.pt] || [])[inp.dataset.peso] = inp.value; });
+  return out;
+}
+
+function ridisegnaPesiEditor(velo) {
+  const box = velo.querySelector('#ed-pesi');
+  if (!box) return;
+  const scritti = leggiPesiEditor(velo);
+  box.innerHTML = db.tipi.map(t => {
+    const inp = velo.querySelector('input[data-t="' + CSS.escape(t.id) + '"]');
+    const n = Math.max(0, Math.min(MAX_ESERCIZI, parseInt(inp.value, 10) || 0));
+    return htmlRighePesi(t, n, scritti[t.id] || []);
+  }).join('');
+}
+
+function htmlFormulaEditor(ver) {
+  if (!ver || formulaDi(ver) === db.formula) return '';
+  return '<h3>Formula del voto</h3><p class="piccolo muted">Questa verifica usa: <b>' + esc(formulaDi(ver)) + '</b></p>' +
+    '<label class="interruttore"><input type="checkbox" id="ed-formula">Passa a quella attuale: ' + esc(db.formula) + '</label>';
 }
 
 /* ---------- Tipologie degli esercizi nell'editor (solo con i chip accesi) ---------- */
@@ -2998,6 +3281,7 @@ function cambiaStepper(velo, tipoId, delta) {
   const n = Math.max(0, Math.min(MAX_ESERCIZI, (parseInt(inp.value, 10) || 0) + delta));
   inp.value = n;
   ridisegnaTipologieEditor(velo);
+  ridisegnaPesiEditor(velo);
 }
 
 function salvaEditorVerifica(velo, ver) {
@@ -3011,6 +3295,8 @@ function salvaEditorVerifica(velo, ver) {
     });
     if (!Object.keys(esercizi).length) { toast('Imposta almeno un esercizio'); return false; }
   }
+  const scritti = orale ? {} : leggiPesiEditor(velo);
+  if (Object.values(scritti).some(l => l.some(x => !pesoValido(x)))) { toast('Peso non valido: scrivi un numero da 0,1 a ' + MAX_PESO); return false; }
   const dati = { classe: velo.querySelector('#ed-classe').value, data: velo.querySelector('#ed-data').value || oggiIso(),
     argomento: pulisci(velo.querySelector('#ed-arg').value), esercizi };
   if (orale) {
@@ -3023,6 +3309,7 @@ function salvaEditorVerifica(velo, ver) {
     const norm = normalizzaDateTipi(dt);
     if (norm) dati.dateTipi = norm;
   }
+  const nuova = !ver;
   if (ver) {
     if (ver.classe !== dati.classe && Object.keys(ver.righe).length && !confirm('Cambiando classe i punteggi già inseriti non saranno visibili. Continuare?')) return false;
     Object.assign(ver, dati);
@@ -3036,6 +3323,12 @@ function salvaEditorVerifica(velo, ver) {
     stato.ripeti = [];
     stato.focusKey = null;
   }
+  if (!orale && velo.querySelector('#ed-pesi')) {
+    const pesi = normalizzaPesi(scritti);
+    if (pesi) ver.pesi = pesi; else delete ver.pesi;
+  }
+  const passa = velo.querySelector('#ed-formula');
+  if (!orale && (nuova || (passa && passa.checked))) impostaFormulaVerifica(ver, db.formula);
   if (!orale && velo.querySelector('#ed-tip')) applicaTipologieEditor(ver, leggiTipologieEditor(velo));
   stato.vista = null;
   salva();
@@ -3406,8 +3699,9 @@ function htmlRiga(key) {
   if (!d) return '';
   const nome = esc(d.st.cognome + ' ' + d.st.nome);
   const tipEs = chipAttivi(db) ? tipologiaEsercizio(d.ver, d.k) : '';
-  const es = 'Es. ' + (d.k + 1) + (tipEs ? ' <span class="tip">' + esc(tipEs) + '</span>' : '');
-  const tag = '<span class="tag' + (d.st.dsa ? ' dsa' : '') + '">' + esc(nomeTipo(db, d.r.tipo)) + '</span>';
+  const peso = pesiDi(d.ver, d.r.tipo, d.k + 1)[d.k];
+  const es = 'Es. ' + (d.k + 1) + (peso !== 1 ? ' <span class="peso">×' + formattaPunti(peso) + '</span>' : '') + (tipEs ? ' <span class="tip">' + esc(tipEs) + '</span>' : '');
+  const tag = '<span class="tag' + (d.st.etichette.length ? ' etich' : '') + '">' + esc(nomeTipo(db, d.r.tipo)) + '</span>';
   const perStudente = db.ui.gruppo === 'studente';
   const princ = perStudente ? es : nome;
   const voto = perStudente ? '' : '<div class="sec voto-riga" data-vst="' + esc(d.st.id) + '"></div>';
@@ -3649,7 +3943,7 @@ function testoVotoStudente(ver, stId) {
   if (!st) return '';
   const s = statoStudente(db, ver, st);
   if (!s.corretti) return '';
-  return 'Tot ' + s.totaleParziale + ' · Voto ' + testoVotoParziale(s);
+  return 'Tot ' + formattaPunti(s.totaleParziale) + ' · Voto ' + testoVotoParziale(s);
 }
 
 function gestisciClickCorrezione(e) {
@@ -3855,7 +4149,7 @@ function apriPartecipanti() {
   const righe = studentiDiClasse(db, ver.classe).map(st => {
     const r = rigaDi(db, ver, st);
     return '<div class="elenco-st" data-st="' + esc(st.id) + '"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
-      (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '</span>' +
+      htmlEtichette(st) + '</span>' +
       '<select data-campo="tipo">' + opzioni(tipi, r.tipo) + '</select>' +
       '<label class="interruttore"><input type="checkbox" data-campo="assente"' + (r.assente ? ' checked' : '') + '>Assente</label></div>';
   }).join('');
@@ -3985,7 +4279,7 @@ function htmlStudenteOrale(ver, st, altre) {
     : '<span class="orale-voto' + (f ? ' s' + f : '') + (s.completo ? '' : ' provv') + '">' + esc(s.rifiuto ? 'rifiuto ' + formatta2(s.votoParziale) : testoVotoOrale(s)) + '</span>';
   return '<div class="orale-st' + (aperto ? ' aperto' : '') + '" data-st="' + esc(st.id) + '">' +
     '<div class="orale-riga"><button type="button" class="orale-testa" data-az="orale-apri"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
-    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + (ass ? ' <span class="tag ass">assente</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') +
+    htmlEtichette(st) + (ass ? ' <span class="tag ass">assente</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') +
     (conf && conf.s.votoParziale != null ? '<span class="conf-riga"> · ' + esc(conf.nome) + ' ' + esc(testoVotoOrale(conf.s)) + ' (' + esc(testoDiff(conf.diff)) + ')</span>' : '') + '</span></span>' + voto + '</button>' +
     '<button type="button" class="btn piccolo orale-ass' + (ass ? ' on' : '') + '" data-az="orale-assente" aria-pressed="' + ass + '" aria-label="' +
     (ass ? 'Togli l\'assenza di ' : 'Segna assente ') + esc(st.cognome + ' ' + st.nome) + '" title="' + (ass ? 'Assente: tocca per toglierlo' : 'Segna assente') + '">A</button>' +
@@ -4624,7 +4918,7 @@ function htmlRigaRiepilogo(x, m, ind, colonne) {
   }
   const provv = s.completo ? '' : ' class="provv"';
   const cv = classeCellaVoto(s.votoParziale, !s.completo);
-  const totale = s.totaleParziale == null ? '' : (oral ? formattaPunti(s.totaleParziale) : s.totaleParziale);
+  const totale = formattaPunti(s.totaleParziale);
   return '<tr data-st="' + esc(st.id) + '">' + nome + celle +
     '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) + '</td>' + destra + '</tr>';
 }
@@ -4699,7 +4993,7 @@ function htmlAvvisiNote(schede) {
   const elenco = (testo, lista) => lista.length ? '<div class="avviso">' + testo + ': ' + lista.map(s => esc(s.nome)).join(', ') + '</div>' : '';
   return elenco('⚠️ Annotazioni oltre le 3 righe (saranno tagliate)', schede.filter(s => righeOsservazioni(s, opz, w).tagliate)) +
     elenco('⚠️ PDF non creabile: con la nota la griglia non sta nel foglio per', schede.filter(s => s.nota && db.griglia.length &&
-      !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opz))));
+      !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opz), !!s.pesi)));
 }
 
 function htmlCardGriglie(ver) {
@@ -4780,7 +5074,7 @@ function puoCondividerePdf() {
 
 function creaFilePdf(ver) {
   const schedeTutte = datiGriglie(db, ver).schede;
-  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opzioniStampa(db))))) return null;
+  if (!db.griglia.length || schedeTutte.some(s => !grigliaStaNellaPagina(db.griglia, s.punti.length, opzioniScheda(s, opzioniStampa(db)), !!s.pesi))) return null;
   const scelto = $('#pdf-studente').value;
   const schede = schedeTutte.filter(s => !scelto || s.stId === scelto);
   if (!schede.length) return null;
@@ -4817,11 +5111,12 @@ function condividiGriglie(ver) {
 
 /* ---------- 5.5 Impostazioni ---------- */
 function renderImpostazioni(el) {
-  el.innerHTML = htmlCardStudenti() + comeSezione('imp:tipi', htmlCardTipi()) + comeSezione('imp:chip', htmlCardChip()) +
+  el.innerHTML = htmlCardStudenti() + comeSezione('imp:tipi', htmlCardTipi()) + comeSezione('imp:etichette', htmlCardEtichette()) + comeSezione('imp:voto', htmlCardVoto()) + comeSezione('imp:chip', htmlCardChip()) +
     comeSezione('imp:griglia', htmlCardGriglia()) + htmlCardGrigliaOrale() + comeSezione('imp:cartellina', htmlCardCartellinaImp()) +
     comeSezione('imp:backup', htmlCardBackup()) + comeSezione('imp:info', htmlCardInfo());
   el.onclick = gestisciClickImpostazioni;
   el.onchange = gestisciChangeImpostazioni;
+  el.oninput = e => { if (e.target.id === 'formula') mostraAnteprimaFormula(); };
 }
 
 function htmlCardStudenti() {
@@ -4829,15 +5124,16 @@ function htmlCardStudenti() {
   const elenco = classi.map(c => {
     const lista = studentiDiClasse(db, c);
     return htmlSezione('imp:cl:' + chiaveSezione(c), esc(c), lista.map(st => '<div class="elenco-st" data-st="' + esc(st.id) + '"><span class="nome">' + esc(st.cognome + ' ' + st.nome) + '</span>' +
-      '<label class="interruttore"><input type="checkbox" data-campo="dsa"' + (st.dsa ? ' checked' : '') + '>DSA</label>' +
+      db.etichette.map(e => '<label class="interruttore"><input type="checkbox" data-campo="etichetta" value="' + esc(e.id) + '"' +
+        (st.etichette.includes(e.id) ? ' checked' : '') + '>' + esc(e.nome) + '</label>').join('') +
       '<button class="btn piccolo pericolo" data-az="elimina-st">✕</button></div>').join('') +
       '<div class="riga-flex" style="margin-top:8px"><button class="btn piccolo pericolo" data-az="elimina-classe" data-classe="' + esc(c) + '">Elimina classe</button></div>',
       { sub: true, info: lista.length + (lista.length === 1 ? ' studente' : ' studenti') });
   }).join('');
   return htmlSezione('imp:studenti', 'Studenti',
-    '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ DSA</b> ' +
-    '(DSA: "sì", "x" o vuoto). Gli studenti già presenti vengono aggiornati, non duplicati.</p>' +
-    '<textarea id="imp-elenco" placeholder="Rossi&#9;Mario&#9;3B&#9;sì"></textarea>' +
+    '<p class="piccolo muted">Incolla le righe con le colonne <b>Cognome ⇥ Nome ⇥ Classe ⇥ Etichette</b> ' +
+    '(la quarta è facoltativa: il nome di una o più etichette, separate da virgola; "sì" o "x" se ne hai una sola). Gli studenti già presenti vengono aggiornati, non duplicati.</p>' +
+    '<textarea id="imp-elenco" placeholder="Rossi&#9;Mario&#9;3B"></textarea>' +
     '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="importa">Importa</button></div>' +
     (elenco || '<p class="muted">Nessuno studente.</p>'), { info: classi.length ? db.studenti.length + ' in ' + classi.length + (classi.length === 1 ? ' classe' : ' classi') : '' });
 }
@@ -4850,9 +5146,103 @@ function htmlCardTipi() {
   return '<div class="card"><h2>Tipi di verifica</h2>' + lista +
     '<div class="riga-flex" style="margin-top:8px"><input type="text" id="nuovo-tipo" placeholder="Nuovo tipo" class="spazio">' +
     '<button class="btn" data-az="aggiungi-tipo">Aggiungi</button></div>' +
-    '<div class="griglia2" style="margin-top:12px">' +
-    '<label class="campo">Tipo predefinito<select data-campo="tipo-default">' + opzioni(op, db.tipoDefault) + '</select></label>' +
-    '<label class="campo">Tipo predefinito per DSA<select data-campo="tipo-default-dsa">' + opzioni(op, db.tipoDefaultDsa) + '</select></label></div></div>';
+    '<div style="margin-top:12px">' +
+    '<label class="campo">Tipo predefinito<select data-campo="tipo-default">' + opzioni(op, db.tipoDefault) + '</select></label></div></div>';
+}
+
+function htmlEtichette(st) {
+  return etichetteDi(db, st).map(e => ' <span class="tag etich">' + esc(e.nome) + '</span>').join('');
+}
+
+function htmlCardEtichette() {
+  const tipi = [['', 'Nessun tipo associato']].concat(db.tipi.map(t => [t.id, t.nome]));
+  const lista = db.etichette.map(e => '<div class="elenco-st" data-etichetta="' + esc(e.id) + '">' +
+    '<input type="text" class="nome" data-campo="nome-etichetta" aria-label="Nome etichetta" maxlength="' + MAX_NOME_ETICHETTA + '" value="' + esc(e.nome) + '">' +
+    '<select data-campo="tipo-etichetta" aria-label="Tipo di verifica associato">' + opzioni(tipi, e.tipoId) + '</select>' +
+    '<button class="btn piccolo pericolo" data-az="elimina-etichetta">✕</button></div>').join('');
+  return '<div class="card" id="card-etichette"><h2>Etichette studenti</h2>' +
+    '<p class="piccolo muted">Contrassegni che scegli tu, da assegnare nella scheda Studenti. Se associ un tipo di verifica, chi ha l\'etichetta lo riceve in automatico ' +
+    '(con più etichette vale la prima dell\'elenco). Vale per le verifiche non ancora aperte; per le altre il tipo si cambia da 👥 Studenti. Le etichette non compaiono nelle griglie PDF.</p>' +
+    lista + '<div class="riga-flex" style="margin-top:8px"><input type="text" id="nuova-etichetta" placeholder="Nuova etichetta" maxlength="' + MAX_NOME_ETICHETTA + '" class="spazio">' +
+    '<button class="btn" data-az="aggiungi-etichetta">Aggiungi</button></div></div>';
+}
+
+function aggiungiEtichettaImpostazioni() {
+  if (!pulisci($('#nuova-etichetta').value)) return;
+  if (!creaEtichetta(db, $('#nuova-etichetta').value)) { toast('Etichetta non creata: nome già usato o troppe (massimo ' + MAX_ETICHETTE + ')'); return; }
+  salva();
+  render();
+}
+
+function eliminaEtichettaImpostazioni(id) {
+  const e = trovaEtichetta(db, id);
+  const quanti = db.studenti.filter(s => s.etichette.includes(id)).length;
+  if (!e || (quanti && !confirm('Eliminare l\'etichetta «' + e.nome + '»? È assegnata a ' + quanti + ' studenti.'))) return;
+  eliminaEtichetta(db, id);
+  stato.vista = null;
+  salva();
+  render();
+}
+
+/* ---------- Voto: pesi e formula ---------- */
+function htmlAnteprimaFormula(testo) {
+  const errore = erroreFormula(testo);
+  if (errore) return '<p class="avviso">Formula non valida: ' + esc(errore) + '</p>';
+  const medie = [1, 4, 5, 6, 7, 8, 10];
+  return '<p class="piccolo muted">Anteprima: con punteggio uguale in 4 esercizi il voto è</p><div class="tab-scroll"><table class="tab"><thead><tr>' +
+    medie.map(m => '<th>' + m + '</th>').join('') + '</tr></thead><tbody><tr>' +
+    medie.map(m => '<td>' + formatta2(calcolaVoto(4 * m, 4, testo)) + '</td>').join('') + '</tr></tbody></table></div>';
+}
+
+function htmlCardVoto() {
+  const inserisci = VARIABILI_FORMULA.map(q => q[0]).concat(['+', '−', '×', '÷', '(', ')', 'min(', 'max(', ';']);
+  return '<div class="card" id="card-voto"><h2>Voto: pesi e formula</h2>' +
+    '<label class="interruttore"><input type="checkbox" data-opz="pesi"' + (db.opzioni.pesi ? ' checked' : '') + '>Imposta i pesi degli esercizi</label>' +
+    '<p class="piccolo muted">Acceso: nella verifica compare un peso per ogni esercizio (predefinito 1). Spento: non si possono modificare; i pesi già salvati restano validi.</p>' +
+    '<label class="campo">Formula del voto (scritto)<input type="text" id="formula" maxlength="' + MAX_FORMULA + '" autocomplete="off" spellcheck="false" value="' + esc(db.formula) + '"></label>' +
+    '<div class="riga-flex" style="margin-top:6px">' + inserisci.map(x => '<button type="button" class="btn piccolo" data-az="formula-inserisci" data-testo="' + x + '">' + x + '</button>').join('') + '</div>' +
+    '<p class="piccolo muted">' + VARIABILI_FORMULA.map(q => '<b>' + q[0] + '</b>: ' + q[1]).join('<br>') + '</p>' +
+    '<div id="formula-anteprima">' + htmlAnteprimaFormula(db.formula) + '</div>' +
+    '<div class="riga-flex" style="margin-top:8px"><button class="btn primario" data-az="formula-salva">Salva formula</button>' +
+    '<button class="btn" data-az="formula-predefinita">Ripristina predefinita</button>' +
+    '<button class="btn" data-az="formula-tutte">Applica alle verifiche esistenti</button></div>' +
+    '<p class="piccolo muted">La formula salvata vale per le nuove verifiche: quelle già create tengono la loro, e i voti non cambiano.</p></div>';
+}
+
+function mostraAnteprimaFormula() {
+  $('#formula-anteprima').innerHTML = htmlAnteprimaFormula($('#formula').value);
+}
+
+function inserisciInFormula(testo) {
+  const campo = $('#formula');
+  const da = campo.selectionStart, a = campo.selectionEnd;
+  const spazio = /^[a-z]{2,}$|^n$|^[+−×÷]$/.test(testo);
+  campo.setRangeText(spazio ? ' ' + testo + ' ' : testo, da, a, 'end');
+  campo.value = campo.value.replace(/ {2,}/g, ' ');
+  mostraAnteprimaFormula();
+}
+
+/* true se la formula scritta nel campo è valida ed è stata salvata. */
+function salvaFormula(testo) {
+  const formula = normalizzaFormula(testo);
+  if (!formula) { toast('Formula non valida: ' + (erroreFormula(testo) || 'è vuota')); return false; }
+  db.formula = formula;
+  salva();
+  render();
+  toast('Formula salvata');
+  return true;
+}
+
+function applicaFormulaATutte() {
+  if (normalizzaFormula($('#formula').value) !== db.formula) { toast('Prima salva la formula'); return; }
+  const lista = db.verifiche.filter(v => !eOrale(v) && !eBloccata(v) && formulaDi(v) !== db.formula);
+  if (!lista.length) { toast('Nessuna verifica da aggiornare (quelle bloccate restano com\'erano)'); return; }
+  if (!confirm('Applicare la formula a ' + lista.length + ' verifiche? I loro voti cambieranno.')) return;
+  lista.forEach(v => impostaFormulaVerifica(v, db.formula));
+  stato.vista = null;
+  salva();
+  render();
+  toast('Formula applicata');
 }
 
 function htmlCardChip() {
@@ -5125,6 +5515,12 @@ function gestisciClickImpostazioni(e) {
   const tipo = b.closest('[data-tipo]');
   switch (b.dataset.az) {
     case 'importa': importaStudenti(); break;
+    case 'aggiungi-etichetta': aggiungiEtichettaImpostazioni(); break;
+    case 'elimina-etichetta': eliminaEtichettaImpostazioni(b.closest('[data-etichetta]').dataset.etichetta); break;
+    case 'formula-inserisci': inserisciInFormula(b.dataset.testo); break;
+    case 'formula-salva': salvaFormula($('#formula').value); break;
+    case 'formula-predefinita': salvaFormula(FORMULA_PREDEFINITA); break;
+    case 'formula-tutte': applicaFormulaATutte(); break;
     case 'aggiungi-chip': aggiungiChipImpostazioni(); break;
     case 'chip-predefiniti': aggiungiChipPredefinitiImpostazioni(); break;
     case 'elimina-chip': eliminaChipImpostazioni(b.closest('[data-chipid]').dataset.chipid); break;
@@ -5150,6 +5546,7 @@ function gestisciClickImpostazioni(e) {
 function gestisciChangeImpostazioni(e) {
   if (e.target.dataset.grSel) { cambiaSelezioneGriglia(e.target.dataset.grSel, e.target.value); return; }
   if (e.target.dataset.opz === 'chip') { impostaModalitaChip(e.target.checked); return; }
+  if (e.target.dataset.opz === 'pesi') { db.opzioni.pesi = e.target.checked; salva(); return; }
   if (e.target.dataset.campoChip === 'tipologie') {
     const id = e.target.closest('[data-chipid]').dataset.chipid;
     if (!impostaTipologieChip(db, id, e.target.value)) return;
@@ -5182,23 +5579,28 @@ function gestisciChangeImpostazioni(e) {
   if (cart) { db.cartellina[cart] = normalizzaCartellina(Object.assign({}, db.cartellina, { [cart]: e.target.value }))[cart]; salva(); return; }
   const campo = e.target.dataset.campo;
   if (!campo) return;
-  if (campo === 'dsa') {
+  if (campo === 'etichetta') {
     const st = trovaStudente(db, e.target.closest('[data-st]').dataset.st);
-    st.dsa = e.target.checked;
+    const ids = st.etichette.filter(id => id !== e.target.value).concat(e.target.checked ? [e.target.value] : []);
+    st.etichette = db.etichette.map(x => x.id).filter(id => ids.includes(id));
+  } else if (campo === 'nome-etichetta') {
+    const id = e.target.closest('[data-etichetta]').dataset.etichetta;
+    if (!rinominaEtichetta(db, id, e.target.value)) { e.target.value = trovaEtichetta(db, id).nome; toast('Nome vuoto o già usato'); return; }
+    e.target.value = trovaEtichetta(db, id).nome;
+  } else if (campo === 'tipo-etichetta') {
+    trovaEtichetta(db, e.target.closest('[data-etichetta]').dataset.etichetta).tipoId = e.target.value;
   } else if (campo === 'nome-tipo') {
     const t = trovaTipo(db, e.target.closest('[data-tipo]').dataset.tipo);
     const nome = pulisci(e.target.value);
     if (nome) t.nome = nome; else e.target.value = t.nome;
   } else if (campo === 'tipo-default') {
     db.tipoDefault = e.target.value;
-  } else if (campo === 'tipo-default-dsa') {
-    db.tipoDefaultDsa = e.target.value;
   } else {
     return;
   }
   stato.vista = null;
   salva();
-  if (campo === 'nome-tipo') render();
+  if (campo === 'nome-tipo' || campo === 'nome-etichetta') render();
 }
 
 function importaStudenti() {
@@ -5209,7 +5611,8 @@ function importaStudenti() {
   stato.vista = null;
   salva();
   render();
-  toast('Aggiunti ' + r.aggiunti + ', aggiornati ' + r.aggiornati + (scartate.length ? ', righe scartate: ' + scartate.join(', ') : ''));
+  toast('Aggiunti ' + r.aggiunti + ', aggiornati ' + r.aggiornati + (scartate.length ? ', righe scartate: ' + scartate.join(', ') : '') +
+    (r.create.length ? ', nuove etichette: ' + r.create.join(', ') : '') + (r.ignorate ? ', etichette non riconosciute in ' + r.ignorate + ' righe' : ''));
 }
 
 /* Il blocco non impedisce di eliminare studenti o classi: la conferma lo segnala. */
@@ -5259,7 +5662,8 @@ function tipoInUso(tipoId) {
 
 function eliminaTipo(tipoId) {
   if (db.tipi.length <= 1) { toast('Serve almeno un tipo'); return; }
-  if (tipoId === db.tipoDefault || tipoId === db.tipoDefaultDsa) { toast('È un tipo predefinito: cambia prima il predefinito'); return; }
+  if (tipoId === db.tipoDefault) { toast('È il tipo predefinito: cambia prima il predefinito'); return; }
+  if (db.etichette.some(e => e.tipoId === tipoId)) { toast('È associato a un\'etichetta: cambia prima l\'associazione'); return; }
   if (tipoInUso(tipoId)) { toast('Tipo usato in una verifica: non si può eliminare'); return; }
   db.tipi = db.tipi.filter(t => t.id !== tipoId);
   salva();

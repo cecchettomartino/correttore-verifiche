@@ -24,6 +24,8 @@ function persi(vecchio, nuovo, dove = 'db', out = []) {
 function convertito(vecchio) {
   const v = semplice(vecchio);
   if (v.cartellina) delete v.cartellina.materia;   // 1.12.0-1.12.1: solo la materia, ora nel titolo (test dedicato)
+  (v.studenti || []).forEach(s => { delete s.dsa; });   // 1.31.0: diventa un'etichetta (controllata sotto)
+  delete v.tipoDefaultDsa;
   return v;
 }
 
@@ -40,6 +42,10 @@ file.forEach(f => {
     const letto = semplice(L.migraDb(semplice(vecchio)));
     assert.deepStrictEqual(persi(convertito(vecchio), letto), []);
     assert.deepStrictEqual(semplice(L.migraDb(semplice(letto))), letto);
+    (vecchio.studenti || []).filter(s => s.dsa).forEach(s => {
+      const e = letto.etichette.find(x => x.tipoId === vecchio.tipoDefaultDsa);
+      assert.ok(e && letto.studenti.find(x => x.id === s.id).etichette.includes(e.id), 'contrassegno perso: ' + s.id);
+    });
   });
 });
 test('i dati finti di oggi sono tutti riconosciuti', () => assert.deepStrictEqual(persi(finti(), semplice(L.migraDb(finti()))), []));

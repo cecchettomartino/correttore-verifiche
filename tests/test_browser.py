@@ -44,6 +44,8 @@ def main():
         pg.goto(url)
         verifica('v1.' in pg.title() or 'v' in pg.inner_text('#versione'), 'versione nel titolo')
         pg.screenshot(path=f'{SHOT}/01_vuoto.png')
+        pg.evaluate("""() => { db.tipi.splice(1, 0, { id: 't_dsa', nome: 'DSA' });
+            db.etichette = [{ id: 'e1', nome: 'DSA', tipoId: 't_dsa' }]; salva(); render(); }""")
 
         # Importa studenti
         pg.click('nav [data-tab=impostazioni]')

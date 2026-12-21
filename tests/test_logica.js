@@ -22,7 +22,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, voceCorrispondente, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE, CHIP_PREDEFINITI, aggiungiChipPredefiniti, impostaAssenteOrale };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, voceCorrispondente, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE, creaEtichetta, rinominaEtichetta, eliminaEtichetta, etichetteDi, tipoPredefinito, normalizzaPesi, pesiDi, compilaFormula, erroreFormula, normalizzaFormula, formulaConNumeri, impostaFormulaVerifica, FORMULA_PREDEFINITA, tabellaPunteggi, CHIP_PREDEFINITI, aggiungiChipPredefiniti, impostaAssenteOrale };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -32,6 +32,9 @@ function test(nome, fn) {
 
 function dbProva() {
   const db = L.nuovoDb();
+  db.tipi.splice(1, 0, { id: 't_dsa', nome: 'DSA' });
+  db.tipi.push({ id: 't_recdsa', nome: 'Recupero DSA' });
+  db.etichette = [{ id: 'e1', nome: 'DSA', tipoId: 't_dsa' }];
   const { studenti } = L.parseElencoStudenti('Cognome\tNome\tClasse\tDSA\nRossi\tMario\t3b\t\nBianchi\tAnna\t3B\tsì\nVerdi\tLuca\t3B\tx\nNeri\tGiulia\t4A\t');
   L.unisciStudenti(db, studenti);
   const ver = { id: 'v1', classe: '3B', data: '2026-12-01', argomento: 'Equazioni', esercizi: { t_norm: 4, t_dsa: 3, t_rec: 2 }, righe: {} };
@@ -45,8 +48,8 @@ test('parse elenco: intestazione saltata, classe maiuscola, DSA', () => {
   const r = L.parseElencoStudenti('Cognome\tNome\tClasse\tDSA\nRossi\tMario\t3b\t\nBianchi\tAnna\t3B\tsì\nriga sbagliata\n');
   assert.strictEqual(r.studenti.length, 2);
   assert.strictEqual(r.studenti[0].classe, '3B');
-  assert.strictEqual(r.studenti[0].dsa, false);
-  assert.strictEqual(r.studenti[1].dsa, true);
+  assert.strictEqual(r.studenti[0].colonna, '');
+  assert.strictEqual(r.studenti[1].colonna, 'sì');
   assert.deepStrictEqual(Array.from(r.scartate), [4]);
 });
 
@@ -58,10 +61,129 @@ test('parse elenco: intestazione dopo righe vuote saltata', () => {
 
 test('unisci: niente duplicati, aggiorna DSA', () => {
   const { db } = dbProva();
-  const r = L.unisciStudenti(db, [{ cognome: 'rossi', nome: 'mario', classe: '3B', dsa: true }, { cognome: 'Gialli', nome: 'Ugo', classe: '3B', dsa: false }]);
+  const r = L.unisciStudenti(db, [{ cognome: 'rossi', nome: 'mario', classe: '3B', colonna: 'DSA' }, { cognome: 'Gialli', nome: 'Ugo', classe: '3B', colonna: '' }]);
   assert.strictEqual(r.aggiunti, 1);
   assert.strictEqual(r.aggiornati, 1);
   assert.strictEqual(db.studenti.length, 5);
+});
+
+/* ---------- 1.31.0: etichette, pesi, formula ---------- */
+const piatto = x => JSON.parse(JSON.stringify(x));
+test('nuovo db: nessuna etichetta, solo i tipi Normale e Recupero', () => {
+  const db = L.nuovoDb();
+  assert.deepStrictEqual(piatto(db.etichette), []);
+  assert.deepStrictEqual(piatto(db.tipi.map(t => t.nome)), ['Normale', 'Recupero']);
+  assert.deepStrictEqual(piatto(L.migraDb(piatto(db))), piatto(db));
+});
+test('dati fino alla 1.30: il contrassegno diventa un\'etichetta col nome del tipo', () => {
+  const m = L.migraDb({ studenti: [{ id: 'a', cognome: 'A', nome: '', classe: '1Z', dsa: true }, { id: 'b', cognome: 'B', nome: '', classe: '1Z', dsa: false }],
+    verifiche: [], tipi: [{ id: 't_norm', nome: 'Normale' }, { id: 't_x', nome: 'Ridotta' }], tipoDefault: 't_norm', tipoDefaultDsa: 't_x' });
+  assert.deepStrictEqual(piatto(m.etichette), [{ id: 'et_1', nome: 'Ridotta', tipoId: 't_x' }]);
+  assert.deepStrictEqual(piatto(m.studenti.map(s => s.etichette)), [['et_1'], []]);
+  assert.strictEqual(L.tipoPredefinito(m, m.studenti[0]), 't_x');
+});
+test('etichette: vale la prima con un tipo; eliminandola si torna al predefinito', () => {
+  const { db } = dbProva();
+  const b = L.creaEtichetta(db, 'Seconda');
+  b.tipoId = 't_rec';
+  const st = db.studenti.find(s => s.cognome === 'Bianchi');
+  st.etichette.push(b.id);
+  assert.strictEqual(L.tipoPredefinito(db, st), 't_dsa');
+  L.eliminaEtichetta(db, 'e1');
+  assert.strictEqual(L.tipoPredefinito(db, st), 't_rec');
+  assert.strictEqual(L.creaEtichetta(db, 'seconda'), null);
+});
+test('elenco incollato: nomi di etichette, sì con una sola, spunta ambigua non tocca', () => {
+  const { db } = dbProva();
+  const riga = (cognome, colonna) => ({ cognome, nome: 'X', classe: '3B', colonna });
+  let r = L.unisciStudenti(db, [riga('Uno', 'sì'), riga('Due', 'DSA, Altra')]);
+  assert.deepStrictEqual(piatto(r.create), ['Altra']);
+  assert.strictEqual(L.etichetteDi(db, db.studenti.find(s => s.cognome === 'Due')).length, 2);
+  r = L.unisciStudenti(db, [riga('Uno', 'x')]);
+  assert.strictEqual(r.ignorate, 1);
+  assert.deepStrictEqual(piatto(db.studenti.find(s => s.cognome === 'Uno').etichette), ['e1']);
+});
+test('pesi: voto e totale pesati, uguali = come senza', () => {
+  const { db, ver } = dbProva();
+  const st = db.studenti.find(s => s.cognome === 'Rossi');
+  L.rigaDi(db, ver, st).punti = [10, 5, 5, 5];
+  assert.ok(Math.abs(L.statoStudente(db, ver, st).voto - 6.625) < 1e-9);
+  ver.pesi = { t_norm: [3, 1, 1, 1] };
+  const s = L.statoStudente(db, ver, st);
+  assert.strictEqual(s.totale, 45);
+  assert.ok(Math.abs(s.voto - (0.9 * 45 / 6 + 1)) < 1e-9);
+  L.rigaDi(db, ver, st).punti = [null, 5];
+  assert.strictEqual(L.statoStudente(db, ver, st).totaleParziale, 10);   // mancanti = 1 × peso
+  assert.strictEqual(L.normalizzaPesi({ t_norm: [1, 1] }), null);
+  assert.deepStrictEqual(piatto(L.normalizzaPesi({ t_norm: ['1,5', -2, 'x'] })), { t_norm: [1.5, 1, 1] });
+});
+test('formula: operatori, precedenze, virgola, min e max', () => {
+  const f = t => L.compilaFormula(t)({ somma: 30, pesi: 5, media: 6, massimo: 50, n: 5 });
+  assert.strictEqual(f('2 + 3 × 4'), 14);
+  assert.strictEqual(f('(2 + 3) * 4 ÷ 2'), 10);
+  assert.strictEqual(f('somma / massimo * 10'), 6);
+  assert.strictEqual(f('max(3; media - 0,5)'), 5.5);
+  assert.strictEqual(f('-2 + media'), 4);
+});
+test('formula: rifiuta codice, variabili ignote e voti fuori scala', () => {
+  for (const t of ['', 'alert(1)', 'somma +', 'constructor', '2 2', 'somma', 'media - 2', 'media / (n - n)', 'x'.repeat(200)]) {
+    assert.notStrictEqual(L.erroreFormula(t), null, t);
+    assert.strictEqual(L.normalizzaFormula(t), '', t);
+  }
+  assert.strictEqual(L.erroreFormula(L.FORMULA_PREDEFINITA), null);
+});
+test('formula per verifica: cambiare quella nuova non tocca i voti già dati', () => {
+  const { db, ver } = dbProva();
+  const st = db.studenti.find(s => s.cognome === 'Rossi');
+  L.rigaDi(db, ver, st).punti = [6, 6, 6, 6];
+  db.formula = 'media';
+  assert.ok(Math.abs(L.statoStudente(db, ver, st).voto - 6.4) < 1e-9);
+  L.impostaFormulaVerifica(ver, db.formula);
+  assert.strictEqual(L.statoStudente(db, ver, st).voto, 6);
+  const m = L.migraDb(piatto(db));
+  assert.strictEqual(m.verifiche[0].formula, 'media');
+  assert.strictEqual(L.formulaConNumeri('media * 0,9 + 1', 24, 4, 4), '6 · 0,9 + 1');
+});
+
+test('esporta largo: totale pesato con la virgola', () => {
+  const { db, ver } = dbProva();
+  const st = db.studenti.find(s => s.cognome === 'Rossi');
+  ver.pesi = { t_norm: [1.5, 1, 1, 1] };
+  L.rigaDi(db, ver, st).punti = [5, 5, 5, 5];
+  const riga = L.esportaLargo(db, ver).split('\n').find(r => r.startsWith('Rossi'));
+  assert.ok(riga.split('\t').includes('22,5'), riga);
+});
+test('elenco con sole 3 colonne: le etichette restano; quarta colonna vuota le toglie', () => {
+  const { db } = dbProva();
+  const etichette = () => piatto(db.studenti.find(s => s.cognome === 'Bianchi').etichette);
+  const r = L.unisciStudenti(db, L.parseElencoStudenti('Bianchi\tAnna\t3B').studenti);
+  assert.deepStrictEqual(etichette(), ['e1']);
+  assert.strictEqual(r.ignorate, 0);
+  L.unisciStudenti(db, L.parseElencoStudenti('Bianchi\tAnna\t3B\t').studenti);
+  assert.deepStrictEqual(etichette(), []);
+});
+test('elenco: un\'etichetta chiamata «S» si riconosce anche con altre etichette', () => {
+  const { db } = dbProva();
+  const e = L.creaEtichetta(db, 'S');
+  const r = L.unisciStudenti(db, L.parseElencoStudenti('Rossi\tMario\t3B\ts').studenti);
+  assert.strictEqual(r.ignorate, 0);
+  assert.deepStrictEqual(piatto(db.studenti.find(s => s.cognome === 'Rossi').etichette), [e.id]);
+});
+test('formula che divide per zero: rifiutata, e comunque mai NaN nel voto', () => {
+  assert.notStrictEqual(L.erroreFormula('media * (media - 5,5) / (media - 5,5)'), null);
+  assert.strictEqual(L.calcolaVoto(11, 2, 'media * (media - 5,5) / (media - 5,5)', 2), null);
+});
+test('griglia PDF: meno iniziale «−» e formula troppo lunga per il foglio', () => {
+  assert.strictEqual(L.formulaConNumeri('−media + 11', 24, 4, 4), '-6 + 11');
+  const lunga = '(media' + '+0*somma'.repeat(13) + ')';
+  assert.strictEqual(L.erroreFormula(lunga), null);
+  const { db, ver } = dbProva();
+  const st = db.studenti.find(s => s.cognome === 'Rossi');
+  L.rigaDi(db, ver, st).punti = [6.0, 6, 6, 6];
+  ver.pesi = { t_norm: [99.99, 99.99, 99.99, 99.99] };
+  ver.formula = lunga;
+  const op = L.pagineGriglie(L.datiGriglie(db, ver).schede, L.opzioniStampa(db)).map(p => p.op.join('\n')).join('\n');
+  assert.ok(op.includes('(Voto = 6,00') && !op.includes('0 \xB7'), 'riga del voto senza il calcolo');
 });
 
 test('classi ordinate', () => {

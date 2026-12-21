@@ -12,12 +12,13 @@ const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQg
 const finti = () => ({
   schema: 1,
   studenti: [
-    { id: 's1', cognome: 'Alfa', nome: 'Finto', classe: '1Z', dsa: false },
-    { id: 's2', cognome: 'Beta', nome: 'Finto', classe: '1Z', dsa: true },
-    { id: 's3', cognome: 'Gamma', nome: 'Finto', classe: '2Z', dsa: false },
+    { id: 's1', cognome: 'Alfa', nome: 'Finto', classe: '1Z', etichette: [] },
+    { id: 's2', cognome: 'Beta', nome: 'Finto', classe: '1Z', etichette: ['e1'] },
+    { id: 's3', cognome: 'Gamma', nome: 'Finto', classe: '2Z', etichette: [] },
   ],
   tipi: [{ id: 't_norm', nome: 'Normale' }, { id: 't_dsa', nome: 'DSA' }],
-  tipoDefault: 't_norm', tipoDefaultDsa: 't_dsa',
+  tipoDefault: 't_norm',
+  etichette: [{ id: 'e1', nome: 'Etichetta finta', tipoId: 't_dsa' }], formula: 'media',
   verifiche: [
     { id: 'v1', classe: '1Z', data: '2026-10-05', argomento: 'Argomento finto', esercizi: { t_norm: 3, t_dsa: 2 },
       righe: {
@@ -26,7 +27,7 @@ const finti = () => ({
       },
       filtro: { tipi: ['t_norm'], studenti: ['s1'], esercizi: [0], soloDaCorreggere: true, chip: 'c1' },
       titoloStampa: 'Titolo finto', provaCartellina: 'Prova finta', periodo: '1° Trimestre', consegna: '2026-10-12',
-      tipologie: { 0: 'calcolo' }, dateTipi: { t_dsa: '2026-10-07' }, bloccata: true },
+      tipologie: { 0: 'calcolo' }, pesi: { t_norm: [2, 1, 1] }, formula: 'media * 0,9 + 1', dateTipi: { t_dsa: '2026-10-07' }, bloccata: true },
     { id: 'v2', classe: '1Z', data: '2026-11-09', argomento: '', esercizi: {}, prova: 'orale', interrogandi: ['s1'],
       righe: { s1: { tipo: 't_norm', assente: false, punti: [], orale: { rifiuto: false, p: [4, 3.5] }, nota: 'Nota orale finta' },
         s2: { tipo: 't_dsa', assente: false, punti: [], orale: { rifiuto: true, p: [] } } } },
@@ -35,7 +36,7 @@ const finti = () => ({
   stampa: { intestazione: 'Intestazione finta', voto: 'entrambi', firma: true, formato: 'a5', taglio: false, osservazioni: true },
   griglia: [{ punti: '9-10', voci: ['Testo finto alto'] }, { punti: '6', voci: ['Testo finto medio'] }],
   cartellina: { immagine: JPEG, dirigente: 'Persona Finta', insegnante: 'Altra Finta', as: '2026/27', titolo: 'TITOLO FINTO' },
-  opzioni: { chip: true, noteChip: true },
+  opzioni: { chip: true, noteChip: true, pesi: true },
   chip: [{ id: 'c1', nome: 'segno', tipologie: ['calcolo'] }, { id: 'c2', nome: 'metodo' }],
   grigliaOrale: { rifiuto: { punti: 2, testo: 'Rifiuto finto' }, indicatori: [
     { nome: 'Primo', descrizione: 'Descrizione finta', voci: [{ punti: 5, testo: 'alto finto' }, { punti: 2, testo: 'basso finto' }] },
