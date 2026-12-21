@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.29.1
+  Correttore Verifiche — versione 1.30.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -311,6 +311,8 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 .orale-testa{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:10px 12px;min-height:58px;text-align:left}
 .orale-testa .nome{flex:1;min-width:0;font-weight:600}
 .orale-testa .nome .sub{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.orale-riga .orale-ass{min-width:40px;min-height:40px;margin-right:8px;font-weight:700}
+.orale-riga .orale-ass.on{background:#8a5a00;color:#fff;border-color:#8a5a00}
 .orale-voto{min-width:84px;text-align:center;border-radius:10px;padding:5px 8px;background:var(--c,#eef1ee);font-weight:600;font-size:15px}
 .orale-voto.provv{font-style:italic;color:var(--muted);font-weight:500}
 .orale-voto.vuoto{background:none;color:var(--muted);font-weight:400}
@@ -361,7 +363,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.29.1';
+const VERSIONE = '1.30.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -1299,7 +1301,16 @@ function conteggioInterrogazioni(db, classe, escludi) {
 
 function avanzamentoOrale(db, ver) {
   const st = interrogandiDi(db, ver);
-  return { fatti: st.filter(s => statoStudenteOrale(db, ver, s).completo).length, totale: st.length };
+  return { fatti: st.filter(s => statoStudenteOrale(db, ver, s).completo).length, totale: st.length,
+    assenti: st.filter(s => rigaDi(db, ver, s).assente).length };
+}
+
+/* Assente in un'interrogazione programmata (1.30.0): lo studente resta nell'elenco ma non ha voto, non entra nelle medie
+   né nelle esportazioni. I punteggi già inseriti restano salvati: togliendo l'assenza ricompaiono. false se non è una prova orale. */
+function impostaAssenteOrale(db, ver, st, assente) {
+  if (!eOrale(ver)) return false;
+  rigaDi(db, ver, st).assente = !!assente;
+  return true;
 }
 
 /* Tutte le righe da correggere (studente × esercizio), escludendo gli assenti. */
@@ -3876,7 +3887,7 @@ function renderCorrezioneOrale(el, ver) {
   el.innerHTML = htmlSceltaVerifica(ver) + avviso +
     '<div class="strumenti">' + htmlSelettoreConfronto('orale') + '<select data-imp="ordine" aria-label="Ordina">' + opzioni([['cognome', 'Ordina: Cognome'], ['prec', 'Ordina: Media più bassa']], db.ui.ordine === 'prec' ? 'prec' : 'cognome') +
     '</select><button class="btn piccolo" data-az="orale-modifica">＋ Studenti</button><label class="chip' + (stato.oraleSolo ? ' attivo' : '') + '"><input type="checkbox" data-orale-solo' + (stato.oraleSolo ? ' checked' : '') +
-    '>Nascondi già interrogati</label><span class="spazio"></span>' +
+    '>Nascondi interrogati e assenti</label><span class="spazio"></span>' +
     '<div class="avanzamento"><span id="av-testo"></span><div class="barra"><i id="av-barra"></i></div></div></div>' +
     '<div id="elenco-orale">' + htmlElencoOrale(ver) + '</div>';
   el.onclick = gestisciClickOrale;
@@ -3887,7 +3898,7 @@ function renderCorrezioneOrale(el, ver) {
 function htmlElencoOrale(ver) {
   const altre = altreVerifiche(db, ver);
   let studenti = interrogandiDi(db, ver)
-    .filter(st => !stato.oraleSolo || st.id === stato.oraleSel || !statoStudente(db, ver, st).completo);
+    .filter(st => !stato.oraleSolo || st.id === stato.oraleSel || !(statoStudente(db, ver, st).completo || rigaDi(db, ver, st).assente));
   if (db.ui.ordine === 'prec') {
     const m = new Map(studenti.map(st => [st.id, mediaAltre(db, ver, st, altre)]));
     studenti = studenti.slice().sort((a, b) => confrontaMedia(m.get(a.id), m.get(b.id), 1) || confrontaStudenti(a, b));
@@ -3914,8 +3925,8 @@ function aggiornaStudenteOrale(stId) {
 function aggiornaAvanzamentoOrale(ver) {
   const a = avanzamentoOrale(db, ver);
   const t = $('#av-testo'), b = $('#av-barra');
-  if (t) t.textContent = 'Interrogati ' + a.fatti + '/' + a.totale;
-  if (b) b.style.width = (a.totale ? 100 * a.fatti / a.totale : 0) + '%';
+  if (t) t.textContent = 'Interrogati ' + a.fatti + '/' + a.totale + (a.assenti ? ' · assenti ' + a.assenti : '');
+  if (b) b.style.width = (a.totale ? 100 * Math.min(a.totale, a.fatti + a.assenti) / a.totale : 0) + '%';
 }
 
 /* "7,50 (7½)", con "provv." se manca qualche indicatore. */
@@ -3929,6 +3940,7 @@ function testoVotoOrale(s) {
 function notaRegistro(db, ver, st) {
   if (!grigliaOraleOk(db)) return '';
   const g = db.grigliaOrale, s = statoStudenteOrale(db, ver, st);
+  if (s.riga.assente) return '';
   const senzaPunto = t => t.replace(/[\s.;,]+$/, '');
   if (s.rifiuto) return senzaPunto(g.rifiuto.testo) + '.';
   const parti = [];
@@ -3968,12 +3980,16 @@ function htmlStudenteOrale(ver, st, altre) {
   const aperto = stato.oraleSel === st.id;
   const mm = testoMediaStudente(db, ver, st, altre);
   const f = fasciaVoto(s.votoParziale);
-  const voto = s.votoParziale == null ? '<span class="orale-voto vuoto">da interrogare</span>'
+  const ass = s.riga.assente === true;
+  const voto = ass ? '<span class="orale-voto vuoto">assente</span>' : s.votoParziale == null ? '<span class="orale-voto vuoto">da interrogare</span>'
     : '<span class="orale-voto' + (f ? ' s' + f : '') + (s.completo ? '' : ' provv') + '">' + esc(s.rifiuto ? 'rifiuto ' + formatta2(s.votoParziale) : testoVotoOrale(s)) + '</span>';
   return '<div class="orale-st' + (aperto ? ' aperto' : '') + '" data-st="' + esc(st.id) + '">' +
     '<div class="orale-riga"><button type="button" class="orale-testa" data-az="orale-apri"><span class="nome">' + esc(st.cognome + ' ' + st.nome) +
-    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') +
-    (conf && conf.s.votoParziale != null ? '<span class="conf-riga"> · ' + esc(conf.nome) + ' ' + esc(testoVotoOrale(conf.s)) + ' (' + esc(testoDiff(conf.diff)) + ')</span>' : '') + '</span></span>' + voto + '</button>' + htmlNotaRegistro(ver, st) + '</div>' +
+    (st.dsa ? ' <span class="tag dsa">DSA</span>' : '') + (ass ? ' <span class="tag ass">assente</span>' : '') + '<span class="sub">' + (mm ? esc(mm.testo) : '&nbsp;') +
+    (conf && conf.s.votoParziale != null ? '<span class="conf-riga"> · ' + esc(conf.nome) + ' ' + esc(testoVotoOrale(conf.s)) + ' (' + esc(testoDiff(conf.diff)) + ')</span>' : '') + '</span></span>' + voto + '</button>' +
+    '<button type="button" class="btn piccolo orale-ass' + (ass ? ' on' : '') + '" data-az="orale-assente" aria-pressed="' + ass + '" aria-label="' +
+    (ass ? 'Togli l\'assenza di ' : 'Segna assente ') + esc(st.cognome + ' ' + st.nome) + '" title="' + (ass ? 'Assente: tocca per toglierlo' : 'Segna assente') + '">A</button>' +
+    htmlNotaRegistro(ver, st) + '</div>' +
     (aperto ? htmlPannelloOrale(ver, st, s, altre, mm, conf) : '') + '</div>';
 }
 
@@ -3992,6 +4008,11 @@ function htmlPannelloOrale(ver, st, s, altre, mm, conf) {
   const g = db.grigliaOrale;
   const altri = testoAltriVoti(st, altre);
   let h = '<div class="orale-pannello">' + (altri ? '<p class="piccolo muted">' + esc(altri) + '</p>' : '');
+  if (s.riga.assente) {
+    return h + '<p>Assente: non viene interrogato in questa seduta. Non ha voto e non entra nelle medie.</p>' +
+      '<div class="riga-flex" style="margin-top:10px"><button class="btn" data-az="orale-assente">Non è assente</button><span class="spazio"></span>' +
+      '<button class="btn primario" data-az="orale-chiudi">Fatto</button></div></div>';
+  }
   if (g.rifiuto) {
     h += '<label class="interruttore orale-rif"><input type="checkbox" data-orale-rif' + (s.rifiuto ? ' checked' : '') + '>' +
       esc(g.rifiuto.testo) + ' (voto ' + formattaPunti(g.rifiuto.punti) + ')</label>';
@@ -4075,6 +4096,7 @@ function gestisciClickOrale(e) {
       break;
     }
     case 'orale-azzera': azzeraStudenteOrale(stId); break;
+    case 'orale-assente': alternaAssenteOrale(stId); break;
     case 'orale-modifica': apriEditorVerifica(verificaCorrente()); break;
     case 'vai-impostazioni': vaiA('impostazioni'); break;
     case 'vai-verifiche': vaiA('verifiche'); break;
@@ -4126,6 +4148,18 @@ function scegliOrale(stId, i, p) {
   salva();
   aggiornaStudenteOrale(stId);
   aggiornaAvanzamentoOrale(ver);
+}
+
+function alternaAssenteOrale(stId) {
+  const ver = verificaCorrente(), st = stId && trovaStudente(db, stId);
+  if (!ver || !st || !eOrale(ver) || fermaSeBloccata(ver)) return;
+  const ora = !rigaDi(db, ver, st).assente;
+  if (!impostaAssenteOrale(db, ver, st, ora)) return;
+  if (ora && stato.oraleSel === stId) stato.oraleSel = null;
+  salva();
+  if (stato.oraleSolo) aggiornaElencoOrale(); else aggiornaStudenteOrale(stId);
+  aggiornaAvanzamentoOrale(ver);
+  toast(st.cognome + ' ' + st.nome + (ora ? ': assente' : ': di nuovo presente'));
 }
 
 function azzeraStudenteOrale(stId) {

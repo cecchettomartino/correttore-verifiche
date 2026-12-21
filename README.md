@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.29.1**
+Versione corrente: **1.30.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -124,6 +124,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.30.0** — 21/12/2026 — **Assente nell'orale programmato**: su ogni studente della seduta orale c'è un pulsante **A**; un tocco lo segna assente (di nuovo per toglierlo, oppure «Non è assente» nel pannello). L'assente resta nell'elenco con l'etichetta «assente», non ha voto, non entra nelle medie, nel «Riepilogo» (compare «ass.») né nelle esportazioni, e non conta come interrogato; i punteggi già inseriti restano salvati e ricompaiono se togli l'assenza. L'avanzamento diventa «Interrogati 4/12 · assenti 1» e l'opzione si chiama «Nascondi interrogati e assenti». Con la verifica bloccata il pulsante non cambia nulla. Basta riaprire l'app due volte; i dati restano.
 - **1.29.1** — 21/12/2026 — **Chip predefiniti ridotti a 6**, tutti validi per tutte le tipologie: Errore concettuale, Errore di calcolo, Errore di segno, Procedimento incompleto, Risultato senza procedimento, Non svolto. Tolti quelli specifici per tipologia (derivate, limiti, equazioni, problemi, studio di funzione), che si creano da sé. Chi aveva già premuto il pulsante nella 1.29.0 li ha ancora tra i suoi chip e può eliminarli in Impostazioni.
 - **1.29.0** — 21/12/2026 — **Chip predefiniti**: in *Impostazioni → Chip sugli errori* il pulsante «Aggiungi chip predefiniti» inserisce 27 chip pronti: 6 per tutte le tipologie (tra cui «Errore concettuale») e 21 specifici per Derivate, Limiti, Equazioni, Problemi e Studio di funzione. Quelli già presenti (stesso nome) non vengono toccati, quindi si può ripremere senza doppioni; si possono rinominare, limitare a un'altra tipologia o eliminare come gli altri. Per vederli sotto un esercizio, dai all'esercizio la tipologia con lo stesso nome (suggerita nell'editor della verifica). Basta riaprire l'app due volte; i dati restano.
 - **1.28.1** — 20/12/2026 — **Confronto orale più leggibile.** Il riquadro di confronto mostra, per ogni indicatore, la voce data con la griglia predefinita e la voce corrispondente dell'altra griglia (punti e descrittore). Con lo stesso massimo dell'indicatore si usano gli stessi punti; con massimi diversi la stessa percentuale, e il livello è segnato con «≈». Un indicatore solo rinominato si abbina all'omonimo in ordine quando restano indicatori uguali in numero.
