@@ -1,11 +1,11 @@
 /*
-  Correttore Verifiche — service worker v1.31.2
+  Correttore Verifiche — service worker v1.31.1
   Mette in cache i file dell'app per farla funzionare offline.
   Strategia: risponde subito dalla cache e intanto scarica la versione
   aggiornata (visibile alla riapertura successiva).
   Non tocca i dati dell'utente, che stanno in localStorage.
 */
-const CACHE = 'correttore-v1.31.2';
+const CACHE = 'correttore-v1.31.1';
 /* Appoggio temporaneo del file ricevuto da «Condividi»: il nome non inizia per 'correttore-', così non viene
    eliminato agli aggiornamenti. Stessi nomi in index.html, che legge e cancella. */
 const CACHE_CONDIVISO = 'condivisione-correttore';
@@ -47,7 +47,6 @@ self.addEventListener('fetch', evento => {
     evento.respondWith(riceviCondivisione(req));
     return;
   }
-  if (url.pathname.startsWith(new URL('./beta/', self.location).pathname)) return; // la beta ha il suo service worker
   if (req.method !== 'GET') return;
   evento.respondWith(
     caches.open(CACHE).then(cache =>

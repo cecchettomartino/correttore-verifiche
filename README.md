@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.31.2** · beta: **2.0.0-beta.1** (cartella `beta/`)
+Versione corrente: **1.31.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -127,7 +127,6 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
-- **2.0.0-beta.1 / 1.31.2** — 23/12/2026 — Versione di prova in `beta/`, raggiungibile da ☰ → Prova la beta. Ha un proprio archivio (IndexedDB) e una propria cache: copia i dati della versione attuale e non li modifica. Comandi: Importa dall'attuale, Riporta nell'attuale (file da ripristinare), Copie di sicurezza (le ultime 3, fatte prima di importare, ripristinare o cancellare). Nella 1.31.2 cambia solo il pulsante.
 - **1.31.1** — 21/12/2026 — Elenco studenti e verifiche da importare si possono incollare anche separati da **virgola** o punto e virgola (oltre che da tabulazione). In Impostazioni → Studenti, al posto delle caselle si vedono solo le etichette assegnate, con il pulsante 🏷 per cambiarle.
 - **1.31.0** — 21/12/2026 — **Pesi, formula ed etichette.** Pesi facoltativi per esercizio (Impostazioni → *Voto: pesi e formula*); formula del voto modificabile con anteprima, e ogni verifica conserva la sua; **etichette studenti** con nomi scelti da te e tipo di verifica associabile, al posto del contrassegno fisso: i dati esistenti vengono convertiti da soli. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano pesi, formula ed etichette.
 - **1.30.0** — 21/12/2026 — **Assente nell'orale programmato**: su ogni studente della seduta orale c'è un pulsante **A**; un tocco lo segna assente (di nuovo per toglierlo, oppure «Non è assente» nel pannello). L'assente resta nell'elenco con l'etichetta «assente», non ha voto, non entra nelle medie, nel «Riepilogo» (compare «ass.») né nelle esportazioni, e non conta come interrogato; i punteggi già inseriti restano salvati e ricompaiono se togli l'assenza. L'avanzamento diventa «Interrogati 4/12 · assenti 1» e l'opzione si chiama «Nascondi interrogati e assenti». Con la verifica bloccata il pulsante non cambia nulla. Basta riaprire l'app due volte; i dati restano.
