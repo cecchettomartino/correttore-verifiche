@@ -357,6 +357,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
   <button data-tab="esporta"><span class="ico">📤</span>Esporta</button>
   <button data-tab="impostazioni"><span class="ico">⚙️</span>Impostazioni</button>
   <button type="button" id="menu-griglia" hidden><span class="ico">📖</span>Griglia di valutazione</button>
+  <button type="button" id="menu-beta"><span class="ico">🧪</span>Prova la beta</button>
 </nav>
 <div class="striscia" id="striscia" hidden></div>
 <div class="spia" id="spia" hidden></div>
@@ -367,7 +368,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.31.1';
+const VERSIONE = '1.31.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -5868,6 +5869,7 @@ function avvia() {
   $('#btn-passa').addEventListener('click', () => {
     if (db.ui.tab === 'correzione') passaAlRiepilogo(); else passaAllaCorrezione(db.ui.verificaId);
   });
+  $('#menu-beta').addEventListener('click', () => { salvaNota(); location.href = 'beta/'; });
   $('#velo-menu').addEventListener('click', () => apriMenu(false));
   $('#menu-griglia').addEventListener('click', () => { apriMenu(false); apriGrigliaIntera(); });
   $('#striscia').addEventListener('click', e => {
