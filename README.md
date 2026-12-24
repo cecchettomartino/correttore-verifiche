@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.32.1**
+Versione corrente: **1.32.2**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -129,6 +129,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.32.2** — 24/12/2026 — A tutto schermo va solo l'elenco della classe; la finestra con gli esercizi di uno studente resta centrata.
 - **1.32.1** — 24/12/2026 — Sul tablet in verticale la finestra di inserimento rapido è a tutto schermo e l'elenco della classe si stringe per stare senza scorrere; si passa al precedente o successivo anche strisciando col dito.
 - **1.32.0** — 24/12/2026 — **Inserimento rapido.** In Correzione (scritto) toccando la parte di riga fuori dai punteggi si apre una finestra: con i gruppi per studente mostra quell'esercizio per tutta la classe, negli altri casi tutti gli esercizi di quello studente, con i pulsanti 1–10, ‹ › per scorrere e Annulla. Dati invariati.
 - **1.31.1** — 21/12/2026 — Elenco studenti e verifiche da importare si possono incollare anche separati da **virgola** o punto e virgola (oltre che da tabulazione). In Impostazioni → Studenti, al posto delle caselle si vedono solo le etichette assegnate, con il pulsante 🏷 per cambiarle.

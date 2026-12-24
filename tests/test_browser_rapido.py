@@ -88,6 +88,15 @@ def main():
         verifica(pg.evaluate("() => Object.values(db.verifiche[0].righe).every(r => !r.punti.some(x => x))"), 'strisciando non si assegna')
         pg.tap('.velo [data-m=chiudi]')
 
+        pg.tap('#btn-menu'); pg.tap('nav [data-tab=correzione]')
+        pg.select_option('[data-imp=gruppo]', 'esercizio')
+        pg.tap('.riga[data-key="s1|0"] .info')
+        m = pg.locator('.velo .modale').bounding_box()
+        verifica(m['width'] < 800 and m['height'] < 600 and m['y'] > 100, 'studente: finestra centrata e piccola')
+        pg.screenshot(path=f'{SHOT}/r5_studente_tablet.png')
+        pg.tap('.velo [data-m=chiudi]')
+        pg.select_option('[data-imp=gruppo]', 'studente')
+
         # Telefono
         pg.set_viewport_size({'width': 360, 'height': 740})
         pg.tap('.riga[data-key="s1|0"] .info')

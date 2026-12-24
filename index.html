@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.32.1
+  Correttore Verifiche — versione 1.32.2
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -214,20 +214,20 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
 .riga-rap .pulsanti{gap:3px}
 .riga-rap .pulsanti button{height:44px;font-size:16px}
 @media (max-width:640px){.riga-rap .info{width:auto}}
-/* Tablet in verticale: finestra a tutto schermo, le righe si stringono per far stare l'intera classe (1.32.1) */
+/* Tablet in verticale: l'elenco della classe va a tutto schermo e le righe si stringono per far stare l'intera classe (1.32.1) */
 @media (orientation:portrait) and (min-width:600px) and (min-height:900px){
-  .velo.centrata{padding:0}
-  .velo.centrata .modale{max-width:none;height:100%;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden;
+  .velo.classe{padding:0}
+  .velo.classe .modale{max-width:none;height:100%;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden;
     padding-bottom:env(safe-area-inset-bottom)}
-  .rap-righe{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0}
-  .riga.riga-rap{flex:1 0 30px;max-height:64px;margin:0;padding-top:1px;padding-bottom:1px}
-  .rap-testa{padding:6px 0}
-  .rap-piedi{padding:6px 0 8px}
-  .riga-rap .info{width:190px;display:flex;align-items:center;gap:6px}
-  .riga-rap .info .princ{min-width:0}
-  .riga-rap .pulsanti{align-self:stretch;gap:6px}
-  .riga-rap .pulsanti button{height:auto;min-height:26px;font-size:18px}
-  .tipo-unico .riga-rap .tag{display:none}
+  .velo.classe .rap-righe{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0}
+  .velo.classe .riga.riga-rap{flex:1 0 30px;max-height:64px;margin:0;padding-top:1px;padding-bottom:1px}
+  .velo.classe .rap-testa{padding:6px 0}
+  .velo.classe .rap-piedi{padding:6px 0 8px}
+  .velo.classe .riga-rap .info{width:190px;display:flex;align-items:center;gap:6px}
+  .velo.classe .riga-rap .info .princ{min-width:0}
+  .velo.classe .riga-rap .pulsanti{align-self:stretch;gap:6px}
+  .velo.classe .riga-rap .pulsanti button{height:auto;min-height:26px;font-size:18px}
+  .velo.classe .tipo-unico .riga-rap .tag{display:none}
 }
 
 /* Chip sugli errori (visibili solo con i chip attivi) */
@@ -399,7 +399,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.32.1';
+const VERSIONE = '1.32.2';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -4275,6 +4275,7 @@ function disegnaRapido(velo, ver, r) {
   const modale = velo.querySelector('.modale');
   modale.innerHTML = htmlRapido(ver, r);
   modale.scrollTop = 0;
+  velo.classList.toggle('classe', r.modo === 'esercizio');
   modale.classList.toggle('tipo-unico', new Set(chiaviRapide(ver, r).map(k => datiRiga(k).r.tipo)).size < 2);
   aggiornaRapido(velo, ver, r);
   const voci = vociScorrimento(ver, r), i = voci.indexOf(r.modo === 'studente' ? r.stId : r.k);
