@@ -97,6 +97,16 @@ def main():
         pg.tap('.velo [data-m=chiudi]')
         pg.select_option('[data-imp=gruppo]', 'studente')
 
+        pg.select_option('[data-imp=gruppo]', 'esercizio')
+        pg.tap('.riga[data-key="s1|0"] .info')
+        pg.tap('.velo [data-krap="s1|1"] .info')
+        verifica(pg.inner_text('.velo h2') == 'Esercizio 2' and pg.locator('.velo [data-krap]').count() == 30, "dall'esercizio alla classe")
+        pg.tap('.velo [data-krap="s3|1"] .info')
+        verifica(pg.inner_text('.velo h2') == 'Verdi Luca' and pg.locator('.velo [data-krap]').count() == 2, 'dallo studente della lista ai suoi esercizi')
+        verifica(pg.locator('.velo.classe').count() == 0, 'di nuovo centrata')
+        pg.tap('.velo [data-m=chiudi]')
+        pg.select_option('[data-imp=gruppo]', 'studente')
+
         # Telefono
         pg.set_viewport_size({'width': 360, 'height': 740})
         pg.tap('.riga[data-key="s1|0"] .info')
