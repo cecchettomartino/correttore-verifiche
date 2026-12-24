@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.31.0
+  Correttore Verifiche — versione 1.32.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -198,6 +198,23 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
   .riga .info{width:auto;display:flex;gap:8px;align-items:baseline}
 }
 
+/* Inserimento rapido (1.32.0): finestra aperta toccando il nome o l'esercizio di una riga */
+#elenco .riga .info{cursor:pointer}
+#elenco .riga .info .princ{text-decoration:underline dotted var(--accent);text-underline-offset:4px}
+.velo.centrata{align-items:center;padding:12px}
+.velo.centrata .modale{border-radius:18px;max-height:86vh;padding:0 10px}
+.rap-testa,.rap-piedi{position:sticky;background:#fff;z-index:2;display:flex;align-items:center;gap:6px}
+.rap-testa{top:0;padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.rap-testa .tit{flex:1;min-width:0;text-align:center}
+.modale .rap-testa h2{margin:0;font-size:17px}
+.rap-testa .btn{min-width:44px;padding:6px}
+.rap-piedi{bottom:0;justify-content:space-between;padding:8px 0 10px;border-top:1px solid var(--line)}
+.riga-rap{scroll-margin:70px}
+.riga-rap .info{width:140px}
+.riga-rap .pulsanti{gap:3px}
+.riga-rap .pulsanti button{height:44px;font-size:16px}
+@media (max-width:640px){.riga-rap .info{width:auto}}
+
 /* Chip sugli errori (visibili solo con i chip attivi) */
 .riga.con-chip{flex-wrap:wrap}
 .chips-riga{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 4px 2px}
@@ -367,7 +384,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.31.1';
+const VERSIONE = '1.32.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -3701,6 +3718,14 @@ function datiRiga(key) {
   return { ver, st, r, k, punto: puntoValido(r.punti[k]) };
 }
 
+function htmlPulsantiPunti(punto) {
+  let btn = '';
+  for (let v = 1; v <= 10; v++) {
+    btn += '<button class="s' + v + (punto === v ? ' on' : '') + '" data-v="' + v + '">' + v + '</button>';
+  }
+  return btn;
+}
+
 function htmlRiga(key) {
   const d = datiRiga(key);
   if (!d) return '';
@@ -3713,10 +3738,7 @@ function htmlRiga(key) {
   const princ = perStudente ? es : nome;
   const voto = perStudente ? '' : '<div class="sec voto-riga" data-vst="' + esc(d.st.id) + '"></div>';
   const sec = perStudente ? tag : es + ' · ' + tag;
-  let btn = '';
-  for (let v = 1; v <= 10; v++) {
-    btn += '<button class="s' + v + (d.punto === v ? ' on' : '') + '" data-v="' + v + '">' + v + '</button>';
-  }
+  const btn = htmlPulsantiPunti(d.punto);
   const chipHtml = chipAttivi(db) ? htmlChipRiga(d) : '';
   const cls = 'riga' + (d.punto ? ' s' + d.punto : '') + (stato.focusKey === key ? ' focus' : '') + (chipHtml ? ' con-chip' : '');
   return '<div class="' + cls + '" data-key="' + esc(key) + '"><div class="info"><div class="princ">' + princ + '</div>' +
@@ -3962,6 +3984,8 @@ function gestisciClickCorrezione(e) {
   if (b) { azioneCorrezione(b.dataset.az, b); return; }
   const testaGruppo = e.target.closest('.gruppo-testa');
   if (testaGruppo) { alternaGruppo(testaGruppo.dataset.g); return; }
+  const info = e.target.closest('.riga .info');
+  if (info) { apriRapido(info.closest('.riga').dataset.key); return; }
   const riga = e.target.closest('.riga');
   if (riga) impostaFocus(riga.dataset.key, false);
 }
@@ -4074,9 +4098,10 @@ function ricostruisciVista() {
   if (stato.focusKey) impostaFocus(stato.focusKey, true);
 }
 
-function premiPunteggio(key, v) {
+/* Scrive il punteggio (lo stesso numero lo cancella) e aggiorna l'elenco. false se non si può. */
+function registraPunteggio(key, v) {
   const d = datiRiga(key);
-  if (!d || fermaSeBloccata(d.ver)) return;
+  if (!d || fermaSeBloccata(d.ver)) return false;
   const nuovo = d.punto === v ? null : v;
   stato.annulla.push({ verId: d.ver.id, stId: d.st.id, k: d.k, prima: d.punto, dopo: nuovo });
   if (stato.annulla.length > 200) stato.annulla.shift();
@@ -4085,6 +4110,12 @@ function premiPunteggio(key, v) {
   if (vistaDipendeDaiPunteggi()) stato.vistaVecchia = true;
   aggiornaRigaDom(key);
   aggiornaContatori();
+  return true;
+}
+
+function premiPunteggio(key, v) {
+  if (!registraPunteggio(key, v)) return;
+  const nuovo = datiRiga(key).punto;
   if (nuovo !== null && db.ui.avanza) impostaFocus(chiaveSuccessiva(key), true);
   else impostaFocus(key, false);
   mostraStriscia(key, nuovo);
@@ -4148,6 +4179,125 @@ function applicaOperazione(op, valore) {
   aggiornaRigaDom(key);
   impostaFocus(key, true);
   return true;
+}
+
+/* ---------- Inserimento rapido (1.32.0) ----------
+   Raggruppando per studente la finestra mostra un esercizio per tutta la classe;
+   negli altri raggruppamenti mostra tutti gli esercizi di uno studente. */
+function studentiRapidi(ver, k) {
+  const nascosti = filtroDi(ver).tipi;
+  return studentiDiClasse(db, ver.classe).filter(st => {
+    const r = rigaDi(db, ver, st);
+    return !r.assente && !nascosti.includes(r.tipo) && nEsercizi(ver, r.tipo) > k;
+  }).sort(confrontaStudenti);
+}
+
+function chiaviRapide(ver, r) {
+  if (r.modo === 'esercizio') return studentiRapidi(ver, r.k).map(st => st.id + '|' + r.k);
+  const n = nEsercizi(ver, rigaDi(db, ver, trovaStudente(db, r.stId)).tipo);
+  return Array.from({ length: n }, (_, k) => r.stId + '|' + k);
+}
+
+/* Valori tra cui si scorre con ‹ e ›: gli studenti, oppure i numeri di esercizio. */
+function vociScorrimento(ver, r) {
+  if (r.modo === 'studente') return studentiRapidi(ver, 0).map(st => st.id);
+  return Array.from({ length: maxEsercizi(ver) }, (_, k) => k).filter(k => studentiRapidi(ver, k).length);
+}
+
+function scorriRapido(ver, r, passo) {
+  const voci = vociScorrimento(ver, r);
+  const campo = r.modo === 'studente' ? 'stId' : 'k';
+  const i = voci.indexOf(r[campo]) + passo;
+  if (i < 0 || i >= voci.length) return false;
+  r[campo] = voci[i];
+  return true;
+}
+
+function htmlRigaRapida(key, modo) {
+  const d = datiRiga(key);
+  const perEsercizio = modo === 'esercizio';
+  const peso = pesiDi(d.ver, d.r.tipo, d.k + 1)[d.k];
+  const tipEs = chipAttivi(db) ? tipologiaEsercizio(d.ver, d.k) : '';
+  const princ = perEsercizio ? esc(d.st.cognome + ' ' + d.st.nome)
+    : 'Es. ' + (d.k + 1) + (peso !== 1 ? ' <span class="peso">×' + formattaPunti(peso) + '</span>' : '') +
+      (tipEs ? ' <span class="tip">' + esc(tipEs) + '</span>' : '');
+  const sec = perEsercizio ? '<div class="sec"><span class="tag' + (d.st.etichette.length ? ' etich' : '') + '">' +
+    esc(nomeTipo(db, d.r.tipo)) + '</span></div>' : '';
+  return '<div class="riga riga-rap' + (d.punto ? ' s' + d.punto : '') + '" data-krap="' + esc(key) + '">' +
+    '<div class="info"><div class="princ">' + princ + '</div>' + sec + '</div>' +
+    '<div class="pulsanti">' + htmlPulsantiPunti(d.punto) + '</div></div>';
+}
+
+function titoloRapido(r) {
+  if (r.modo === 'esercizio') return 'Esercizio ' + (r.k + 1);
+  const st = trovaStudente(db, r.stId);
+  return st.cognome + ' ' + st.nome;
+}
+
+function sommarioRapido(ver, r) {
+  if (r.modo === 'studente') return testoVotoStudente(ver, r.stId) || 'Nessun punteggio';
+  const chiavi = chiaviRapide(ver, r);
+  return 'Corretti ' + chiavi.filter(k => datiRiga(k).punto !== null).length + '/' + chiavi.length;
+}
+
+function htmlRapido(ver, r) {
+  return '<div class="rap-testa"><button type="button" class="btn" data-m="prima" aria-label="Precedente">‹</button>' +
+    '<div class="tit"><h2>' + esc(titoloRapido(r)) + '</h2><div class="piccolo muted rap-sommario"></div></div>' +
+    '<button type="button" class="btn" data-m="dopo" aria-label="Successivo">›</button></div>' +
+    chiaviRapide(ver, r).map(k => htmlRigaRapida(k, r.modo)).join('') +
+    '<div class="rap-piedi"><button type="button" class="btn" data-m="annulla">↶ Annulla</button>' +
+    '<button type="button" class="btn primario" data-m="chiudi">Chiudi</button></div>';
+}
+
+/* Aggiorna pulsanti e sommario senza ridisegnare la finestra, così non si perde lo scorrimento. */
+function aggiornaRapido(velo, ver, r) {
+  velo.querySelectorAll('[data-krap]').forEach(el => { el.outerHTML = htmlRigaRapida(el.dataset.krap, r.modo); });
+  velo.querySelector('.rap-sommario').textContent = sommarioRapido(ver, r);
+  velo.querySelector('[data-m="annulla"]').disabled = stato.annulla.length <= r.base;
+}
+
+function disegnaRapido(velo, ver, r) {
+  const modale = velo.querySelector('.modale');
+  modale.innerHTML = htmlRapido(ver, r);
+  modale.scrollTop = 0;
+  aggiornaRapido(velo, ver, r);
+  const voci = vociScorrimento(ver, r), i = voci.indexOf(r.modo === 'studente' ? r.stId : r.k);
+  velo.querySelector('[data-m="prima"]').disabled = i <= 0;
+  velo.querySelector('[data-m="dopo"]').disabled = i >= voci.length - 1;
+}
+
+/* Con «Avanza» attivo porta in vista la riga successiva della finestra. */
+function avanzaRapido(velo, key) {
+  if (!db.ui.avanza || datiRiga(key).punto === null) return;
+  const riga = velo.querySelector('[data-krap="' + CSS.escape(key) + '"]');
+  const dopo = riga && riga.nextElementSibling;
+  if (dopo && dopo.dataset.krap) dopo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function apriRapido(key) {
+  const d = datiRiga(key);
+  if (!d) return;
+  const r = { modo: db.ui.gruppo === 'studente' ? 'esercizio' : 'studente', stId: d.st.id, k: d.k, base: stato.annulla.length };
+  const ver = d.ver;
+  nascondiStriscia();
+  const gestore = (e, chiudi, velo) => {
+    const btn = e.target.closest('[data-krap] button[data-v]');
+    if (btn) {
+      const chiave = btn.closest('[data-krap]').dataset.krap;
+      if (!registraPunteggio(chiave, parseInt(btn.dataset.v, 10))) return;
+      aggiornaRapido(velo, ver, r);
+      avanzaRapido(velo, chiave);
+      return;
+    }
+    const m = e.target.closest('[data-m]');
+    if (!m) return;
+    if (m.dataset.m === 'chiudi') chiudi();
+    else if (m.dataset.m === 'annulla') { annullaUltima(); aggiornaRapido(velo, ver, r); }
+    else if (scorriRapido(ver, r, m.dataset.m === 'dopo' ? 1 : -1)) disegnaRapido(velo, ver, r);
+  };
+  const velo = apriModale('', gestore, aggiornaContatori);
+  velo.classList.add('centrata');
+  disegnaRapido(velo, ver, r);
 }
 
 function apriPartecipanti() {

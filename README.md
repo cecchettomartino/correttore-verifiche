@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.31.1**
+Versione corrente: **1.32.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -68,6 +68,8 @@ Carichi su GitHub i file nuovi (stessi nomi, sovrascrivendo). Sul tablet la nuov
 **Menu ☰ (1.20.0)**: in alto a destra; da lì si passa tra Verifiche, Correzione, Riepilogo, Esporta e Impostazioni.
 **Confrontare griglie (1.28.0)**: in Impostazioni, nelle sezioni delle griglie dello scritto e dell'orale, scegli «＋ Nuova griglia», dalle un nome e incolla il testo; la griglia con la ★ è la predefinita (si cambia con «★ Rendi predefinita»). In Correzione, se esistono altre griglie, compare il menu «Griglia: …»: scegliendo «Confronto: nome» lo scritto mostra fasce e descrittori dell'altra griglia (striscia, pressione lunga e griglia intera), l'orale mostra accanto al voto ufficiale quello che avresti dato con l'altra griglia, con la differenza. Punteggi, voto, riepilogo e PDF restano quelli della predefinita. Nell'orale la stima legge le stesse scelte: gli indicatori si abbinano per nome (o per posizione se il numero è uguale e nessun nome coincide) e si prende il livello che vale la stessa percentuale del massimo (a metà strada, il più basso); un indicatore senza corrispondente resta senza punti.
 
+**Inserimento rapido (1.32.0)**: in una verifica scritta tocca il nome (o «Es. N») a sinistra dei punteggi. Con *Gruppi: Studente* si apre quell'esercizio per tutta la classe (rispettando il filtro *Mostra*); con gli altri gruppi si aprono tutti gli esercizi di quello studente. ‹ › passano al precedente o successivo. I chip sugli errori restano solo nell'elenco.
+
 **Consultare la griglia in Correzione**: tieni premuto un punteggio per leggerne la fascia (rilasciando non viene assegnato nulla); dopo un tocco normale la striscia mostra la riga del punteggio dato, e toccandola si apre la griglia intera.
 
 1. **Impostazioni** → incolla l'elenco studenti → *Importa*. Controlla i tipi di verifica.
@@ -127,6 +129,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.32.0** — 24/12/2026 — **Inserimento rapido.** In Correzione (scritto) toccando la parte di riga fuori dai punteggi si apre una finestra: con i gruppi per studente mostra quell'esercizio per tutta la classe, negli altri casi tutti gli esercizi di quello studente, con i pulsanti 1–10, ‹ › per scorrere e Annulla. Dati invariati.
 - **1.31.1** — 21/12/2026 — Elenco studenti e verifiche da importare si possono incollare anche separati da **virgola** o punto e virgola (oltre che da tabulazione). In Impostazioni → Studenti, al posto delle caselle si vedono solo le etichette assegnate, con il pulsante 🏷 per cambiarle.
 - **1.31.0** — 21/12/2026 — **Pesi, formula ed etichette.** Pesi facoltativi per esercizio (Impostazioni → *Voto: pesi e formula*); formula del voto modificabile con anteprima, e ogni verifica conserva la sua; **etichette studenti** con nomi scelti da te e tipo di verifica associabile, al posto del contrassegno fisso: i dati esistenti vengono convertiti da soli. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano pesi, formula ed etichette.
 - **1.30.0** — 21/12/2026 — **Assente nell'orale programmato**: su ogni studente della seduta orale c'è un pulsante **A**; un tocco lo segna assente (di nuovo per toglierlo, oppure «Non è assente» nel pannello). L'assente resta nell'elenco con l'etichetta «assente», non ha voto, non entra nelle medie, nel «Riepilogo» (compare «ass.») né nelle esportazioni, e non conta come interrogato; i punteggi già inseriti restano salvati e ricompaiono se togli l'assenza. L'avanzamento diventa «Interrogati 4/12 · assenti 1» e l'opzione si chiama «Nascondi interrogati e assenti». Con la verifica bloccata il pulsante non cambia nulla. Basta riaprire l'app due volte; i dati restano.
