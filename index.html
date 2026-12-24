@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.32.0
+  Correttore Verifiche — versione 1.32.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -30,7 +30,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  -webkit-tap-highlight-color:transparent}
+  -webkit-tap-highlight-color:transparent;overscroll-behavior-x:none}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .app{max-width:1100px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
@@ -201,7 +201,7 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
 /* Inserimento rapido (1.32.0): finestra aperta toccando il nome o l'esercizio di una riga */
 #elenco .riga .info{cursor:pointer}
 #elenco .riga .info .princ{text-decoration:underline dotted var(--accent);text-underline-offset:4px}
-.velo.centrata{align-items:center;padding:12px}
+.velo.centrata{align-items:center;padding:12px;touch-action:pan-y;overscroll-behavior:contain}
 .velo.centrata .modale{border-radius:18px;max-height:86vh;padding:0 10px}
 .rap-testa,.rap-piedi{position:sticky;background:#fff;z-index:2;display:flex;align-items:center;gap:6px}
 .rap-testa{top:0;padding:10px 0 8px;border-bottom:1px solid var(--line)}
@@ -214,6 +214,21 @@ table.tab td.provv,table.tab td.provv b{color:#8a948e;font-weight:500;font-style
 .riga-rap .pulsanti{gap:3px}
 .riga-rap .pulsanti button{height:44px;font-size:16px}
 @media (max-width:640px){.riga-rap .info{width:auto}}
+/* Tablet in verticale: finestra a tutto schermo, le righe si stringono per far stare l'intera classe (1.32.1) */
+@media (orientation:portrait) and (min-width:600px) and (min-height:900px){
+  .velo.centrata{padding:0}
+  .velo.centrata .modale{max-width:none;height:100%;max-height:none;border-radius:0;display:flex;flex-direction:column;overflow:hidden;
+    padding-bottom:env(safe-area-inset-bottom)}
+  .rap-righe{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:4px 0}
+  .riga.riga-rap{flex:1 0 30px;max-height:64px;margin:0;padding-top:1px;padding-bottom:1px}
+  .rap-testa{padding:6px 0}
+  .rap-piedi{padding:6px 0 8px}
+  .riga-rap .info{width:190px;display:flex;align-items:center;gap:6px}
+  .riga-rap .info .princ{min-width:0}
+  .riga-rap .pulsanti{align-self:stretch;gap:6px}
+  .riga-rap .pulsanti button{height:auto;min-height:26px;font-size:18px}
+  .tipo-unico .riga-rap .tag{display:none}
+}
 
 /* Chip sugli errori (visibili solo con i chip attivi) */
 .riga.con-chip{flex-wrap:wrap}
@@ -384,7 +399,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.32.0';
+const VERSIONE = '1.32.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -4244,7 +4259,7 @@ function htmlRapido(ver, r) {
   return '<div class="rap-testa"><button type="button" class="btn" data-m="prima" aria-label="Precedente">‹</button>' +
     '<div class="tit"><h2>' + esc(titoloRapido(r)) + '</h2><div class="piccolo muted rap-sommario"></div></div>' +
     '<button type="button" class="btn" data-m="dopo" aria-label="Successivo">›</button></div>' +
-    chiaviRapide(ver, r).map(k => htmlRigaRapida(k, r.modo)).join('') +
+    '<div class="rap-righe">' + chiaviRapide(ver, r).map(k => htmlRigaRapida(k, r.modo)).join('') + '</div>' +
     '<div class="rap-piedi"><button type="button" class="btn" data-m="annulla">↶ Annulla</button>' +
     '<button type="button" class="btn primario" data-m="chiudi">Chiudi</button></div>';
 }
@@ -4260,6 +4275,7 @@ function disegnaRapido(velo, ver, r) {
   const modale = velo.querySelector('.modale');
   modale.innerHTML = htmlRapido(ver, r);
   modale.scrollTop = 0;
+  modale.classList.toggle('tipo-unico', new Set(chiaviRapide(ver, r).map(k => datiRiga(k).r.tipo)).size < 2);
   aggiornaRapido(velo, ver, r);
   const voci = vociScorrimento(ver, r), i = voci.indexOf(r.modo === 'studente' ? r.stId : r.k);
   velo.querySelector('[data-m="prima"]').disabled = i <= 0;
@@ -4272,6 +4288,20 @@ function avanzaRapido(velo, key) {
   const riga = velo.querySelector('[data-krap="' + CSS.escape(key) + '"]');
   const dopo = riga && riga.nextElementSibling;
   if (dopo && dopo.dataset.krap) dopo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* Strisciata orizzontale col dito: verso sinistra va al successivo (1), verso destra al precedente (-1). */
+function ascoltaStrisciata(el, azione) {
+  let da = null;
+  el.addEventListener('touchstart', e => {
+    da = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!da || pressione.aperta) return;
+    const dx = e.changedTouches[0].clientX - da.x, dy = e.changedTouches[0].clientY - da.y;
+    da = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) azione(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 function apriRapido(key) {
@@ -4297,6 +4327,7 @@ function apriRapido(key) {
   };
   const velo = apriModale('', gestore, aggiornaContatori);
   velo.classList.add('centrata');
+  ascoltaStrisciata(velo, passo => { if (scorriRapido(ver, r, passo)) disegnaRapido(velo, ver, r); });
   disegnaRapido(velo, ver, r);
 }
 
