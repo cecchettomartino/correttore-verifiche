@@ -23,6 +23,9 @@ const finti = () => ({
   etichette: [{ id: 'e1', nome: 'Etichetta finta', tipoId: 't_dsa' }], formula: 'media',
   proposte: { s1: { '1° Trimestre': 7, '2° Pentamestre': 8 } },
   verifiche: [
+    { id: 'v_test', classe: '1Z', data: '2026-11-20', argomento: 'Test finto', prova: 'test', esercizi: { t_norm: 3 },
+      test: { valeCome: 'orale', chiave: { t_norm: [{ t: 'vf', n: 2, ok: 'V', p: 1 }, { t: 'sm', n: 4, ok: 'C', p: 2 }, { t: 'vf', n: 2, ok: 'F', p: 1 }] } },
+      righe: { s1: { tipo: 't_norm', assente: false, punti: [], risposte: ['V', 'B', '-'] } } },
     { id: 'v1', classe: '1Z', data: '2026-10-05', argomento: 'Argomento finto', esercizi: { t_norm: 3, t_dsa: 2 },
       righe: {
         s1: { tipo: 't_norm', assente: false, punti: [9, 7, 10], chip: { 0: ['c1'] }, nota: 'Nota finta' },
