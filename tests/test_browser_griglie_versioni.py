@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test delle griglie con nome e del confronto in Correzione (1.28.0) in Chrome headless.
 Uso:  python3 tests/test_browser_griglie_versioni.py [cartella_app] [cartella_screenshot]

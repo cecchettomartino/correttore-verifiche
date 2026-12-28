@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test della nota per studente (1.22.0): campo in Correzione, salvataggio, PDF. Solo dati finti.
 Uso:  python3 tests/test_browser_note.py [cartella_app] [cartella_screenshot]

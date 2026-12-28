@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Passaggio diretto Correzione ↔ Riepilogo (1.24.1). Solo dati finti.
 Uso:  python3 tests/test_browser_passaggio.py [cartella_app] [cartella_screenshot]

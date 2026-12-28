@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test dell'interfaccia delle tipologie di esercizio e dell'ambito dei chip (1.14.0) in Chrome headless.
 Uso:  python3 tests/test_browser_tipologie.py [cartella_app] [cartella_screenshot]

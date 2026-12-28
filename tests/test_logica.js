@@ -1,3 +1,5 @@
+/* © 2026 Martino Cecchetto. Tutti i diritti riservati.
+   Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA. */
 /*
   Test della logica pura di index.html (senza browser).
   Uso:  node tests/test_logica.js [percorso/index.html]

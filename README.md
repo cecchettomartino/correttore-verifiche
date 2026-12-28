@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.33.0**
+Versione corrente: **1.33.1**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -130,6 +130,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.33.1** — 28/12/2026 — Firma dell'autore in basso, nei sorgenti e nel README.
 - **1.33.0** — 28/12/2026 — **Vista compatta e voto proposto.** Nel Riepilogo la voce «Tutte, compatte (solo visione)» mostra le verifiche come colonne, un periodo alla volta, con i punteggi in sola lettura. Nuova colonna **Voto proposto** (1–10, per studente e periodo) e pulsante **Proponi dalla media** (da ,50 in su; riempie solo le celle vuote, salta chi ha una verifica incompleta). La proposta è in coda all'esportazione. Sui telefoni stretti (fino a 400 px) resta fissa solo la colonna del voto proposto e la Media scorre. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano le proposte.
 - **1.32.3** — 24/12/2026 — Nella finestra di inserimento rapido, toccando il numero dell'esercizio si passa all'elenco della classe e toccando uno studente ai suoi esercizi.
 - **1.32.2** — 24/12/2026 — A tutto schermo va solo l'elenco della classe; la finestra con gli esercizi di uno studente resta centrata.
@@ -188,3 +189,8 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - **1.2.0** — 02/12/2026 — Pulsante ↷ Ripeti accanto ad Annulla. Basta riaprire l'app due volte per ricevere l'aggiornamento; i dati restano.
 - **1.1.0** — 02/12/2026 — Voto provvisorio in tempo reale (esercizi mancanti = 1): in Correzione si aggiorna a ogni tocco, nel Riepilogo i mancanti compaiono come 1 grigio. Basta riaprire l'app due volte per ricevere l'aggiornamento; i dati restano.
 - **1.0.0** — 01/12/2026 — Prima versione: anagrafica incollata, tipi liberi, verifiche multiple, correzione a pulsanti con raggruppamenti e ordinamenti, riepilogo, esportazione TSV larga/lunga, backup/ripristino, installazione offline.
+
+---
+
+© 2026 Martino Cecchetto. Tutti i diritti riservati.  
+Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.

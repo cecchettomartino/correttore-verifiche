@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Punteggi dal Riepilogo (1.24.0): pop-up da 1 a 10, aggiornamento, ordine fermo, Annulla, blocco. Solo dati finti.
 Uso:  python3 tests/test_browser_punti_riep.py [cartella_app] [cartella_screenshot]

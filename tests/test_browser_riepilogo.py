@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Riepilogo 1.23.1: tipo e assente accanto al nome, piede con dispersione e sufficienti,
 date per tipo conservate se si annulla il cambio di classe. Solo dati finti.

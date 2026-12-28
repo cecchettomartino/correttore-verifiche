@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test del menu ☰ e della griglia consultabile in Correzione (1.20.0) in Chrome headless, con tocco vero (CDP).
 Uso:  python3 tests/test_browser_griglia.py [cartella_app] [cartella_screenshot]

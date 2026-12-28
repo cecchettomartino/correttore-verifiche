@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 1.33.0: Riepilogo «Tutte, compatte» e proposta di voto. Solo dati finti.
 Uso:  python3 tests/test_browser_proposte.py [cartella_app] [cartella_screenshot]

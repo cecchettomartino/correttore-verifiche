@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test di verifica bloccata e tabella degli studenti nelle interrogazioni (1.23.0). Solo dati finti.
 Uso:  python3 tests/test_browser_blocco.py [cartella_app] [cartella_screenshot]

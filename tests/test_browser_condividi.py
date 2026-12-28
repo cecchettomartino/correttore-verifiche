@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test di «Condividi → Correttore» (1.21.0): POST dello share target, service worker, conferma di ripristino.
 Uso:  python3 tests/test_browser_condividi.py [cartella_app]

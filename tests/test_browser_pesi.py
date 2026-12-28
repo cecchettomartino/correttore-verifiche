@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 1.31.0 — etichette studenti, pesi degli esercizi e formula del voto nell'interfaccia.
 Uso:  python3 tests/test_browser_pesi.py [cartella_app]

@@ -1,3 +1,5 @@
+/* © 2026 Martino Cecchetto. Tutti i diritti riservati.
+   Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA. */
 /*
   Compatibilità dei dati: i backup (finti) creati dalle versioni precedenti devono essere letti dall'app attuale
   senza perdere nulla. Va superato PRIMA di ogni pubblicazione: se fallisce non si pubblica e lo si dice.

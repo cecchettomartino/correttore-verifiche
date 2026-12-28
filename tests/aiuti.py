@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """Aiuti comuni ai test del browser (1.15.0): le sezioni di Esporta, Impostazioni e Riepilogo partono chiuse."""
 
 def apri_tutto(pg):

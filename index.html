@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.33.0
+  © 2026 Martino Cecchetto. Tutti i diritti riservati.
+  Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
+
+  Correttore Verifiche — versione 1.33.1
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -34,6 +37,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .app{max-width:1100px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+/* Firma dell'autore: piccola, sempre in vista, i tocchi la attraversano (1.33.1) */
+.firma{position:fixed;right:6px;bottom:env(safe-area-inset-bottom);z-index:3;pointer-events:none;font-size:10px;line-height:14px;padding:0 4px;color:#7d877f;background:rgba(255,255,255,.75);border-radius:4px}
 body.con-striscia .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
 /* Intestazione */
@@ -388,6 +393,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
     <button type="button" class="btn-menu" id="btn-menu" aria-label="Menu" aria-expanded="false">☰</button>
   </header>
   <main id="contenuto"></main>
+  <div class="firma">© 2026 Martino Cecchetto</div>
 </div>
 <div class="velo-menu" id="velo-menu" hidden></div>
 <nav class="schede" id="schede" aria-label="Schede" hidden>
@@ -407,7 +413,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.33.0';
+const VERSIONE = '1.33.1';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;

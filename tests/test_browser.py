@@ -1,3 +1,5 @@
+# © 2026 Martino Cecchetto. Tutti i diritti riservati.
+# Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 """
 Test dell'interfaccia in Chrome headless, con viewport da tablet verticale.
 Uso:  python3 tests/test_browser.py [cartella_app] [cartella_screenshot]

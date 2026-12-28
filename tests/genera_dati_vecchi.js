@@ -1,3 +1,5 @@
+/* © 2026 Martino Cecchetto. Tutti i diritti riservati.
+   Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA. */
 /*
   Crea un backup FINTO nel formato di una versione dell'app, per le prove di compatibilità (tests/test_dati.js).
   Uso:  git show <commit>:index.html > /tmp/v.html && node tests/genera_dati_vecchi.js /tmp/v.html
