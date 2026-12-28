@@ -3,7 +3,7 @@
   © 2026 Martino Cecchetto. Tutti i diritti riservati.
   Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 
-  Correttore Verifiche — versione 1.35.0
+  Correttore Verifiche — versione 1.36.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -374,6 +374,12 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 .q-riga.ok .q-b.on{background:#2e7d32;border-color:#2e7d32}
 .q-riga.no .q-b.on{background:#b3261e;border-color:#b3261e}
 .q-esito{margin-left:auto;font-weight:700}
+.q-riga.ric{background:#fdf6dc}
+.q-nota{font-size:13px;color:#8a5a00}
+.q-errore{color:#b3261e;font-size:13px;margin:4px 0}
+.q-tipo{margin-top:14px}
+.q-tipo .campo{margin-top:8px}
+.q-tipo input[data-q=riga]{text-transform:uppercase;letter-spacing:1px}
 .q-riga select{width:auto}
 .q-punti{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
 .q-punti input{width:56px}
@@ -434,7 +440,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.35.0';
+const VERSIONE = '1.36.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -3500,16 +3506,17 @@ function apriEditorVerifica(ver, opz) {
       return;
     }
     if (b.dataset.az === 'int-ordine') { ordinaSceltaStudenti(b); return; }
-    if (b.dataset.az === 'q-ok' || b.dataset.az === 'q-piu' || b.dataset.az === 'q-meno') { toccaEditorTest(velo, bozza, b); return; }
+    if (['q-ok', 'q-piu', 'q-meno', 'q-copia'].includes(b.dataset.az)) { toccaEditorTest(velo, bozza, b); return; }
     if (b.dataset.az === 'annulla') chiudi();
     if (b.dataset.az === 'salva' && salvaEditorVerifica(velo, ver, bozza)) chiudi();
     if (b.dataset.az === 'elimina' && eliminaVerifica(ver)) chiudi();
   });
   /* I punti si leggono mentre si scrivono: toccando un pulsante su iPad il campo può non perdere il fuoco (niente change). */
-  velo.addEventListener('input', e => { if (e.target.dataset.q === 'punti') cambiaEditorTest(velo, bozza, e.target); });
+  velo.addEventListener('input', e => { if (['punti', 'riga', 'pvf', 'psm'].includes(e.target.dataset.q)) cambiaEditorTest(velo, bozza, e.target); });
   /* Scrivendo il numero a mano le righe delle tipologie si adeguano come con i pulsanti − e ＋. */
   velo.addEventListener('change', e => {
-    if (e.target.dataset.q) { cambiaEditorTest(velo, bozza, e.target); return; }
+    /* Le caselle di testo sono già lette da 'input': ridisegnare qui l'elenco farebbe perdere il tocco che ha tolto il fuoco. */
+    if (e.target.dataset.q) { if (e.target.tagName === 'SELECT') cambiaEditorTest(velo, bozza, e.target); return; }
     if (e.target.matches('input[data-t]')) { ridisegnaTipologieEditor(velo); ridisegnaPesiEditor(velo); }
     if (e.target.id === 'ed-prova') {
       const o = e.target.value === 'orale', t = e.target.value === 'test';
@@ -3656,55 +3663,197 @@ function salvaEditorVerifica(velo, ver, bozza) {
   return true;
 }
 
-/* ---------- Editor del test (1.35.0): domande e risposte giuste per ogni tipo di verifica ---------- */
-function bozzaTest(v) {
-  const chiave = {};
-  db.tipi.forEach(t => { chiave[t.id] = eTest(v) ? domandeDi(v, t.id).map(d => Object.assign({}, d)) : []; });
-  return { valeCome: eTest(v) ? v.test.valeCome : 'scritto', chiave };
+/* Le risposte degli studenti sono in ordine di domanda: true se la nuova chiave le sposterebbe o le farebbe perdere. */
+function chiaveSpostaRisposte(ver, chiave) {
+  return Object.values(ver.righe).some(r => {
+    if (!r.risposte || !trovaTipo(db, r.tipo)) return false;
+    const prima = domandeDi(ver, r.tipo), dopo = chiave[r.tipo] || [];
+    return prima.length > 0 && (prima.length !== dopo.length || prima.some((d, k) => d.t !== dopo[k].t ||
+      (opzioniDomanda(d).includes(r.risposte[k]) && !opzioniDomanda(dopo[k]).includes(r.risposte[k]))));
+  });
 }
 
-function htmlDomandeTipo(tipo, lista) {
-  const righe = lista.map((d, k) => {
+/* ---------- Editor del test (1.35.0): domande e risposte giuste per ogni tipo di verifica ---------- */
+/* Chiave in una riga (1.36.0): "VVF ACB" → una domanda per lettera. V e F = vero/falso, A–E = scelta multipla,
+   '?' = risposta ancora da segnare. Le domande già presenti dello stesso tipo tengono punti e opzioni, anche se si
+   inserisce o si toglie una lettera in mezzo (abbinaVecchie). */
+function abbinaVecchie(lettere, vecchie) {
+  const forma = x => x === '?' ? '?' : x === 'V' || x === 'F' ? 'vf' : 'sm';
+  const n = lettere.length, m = vecchie.length, c = [];
+  const cambio = (i, j) => (vecchie[j].ok || '?') === lettere[i] ? 0 : lettere[i] === '?' || forma(lettere[i]) === vecchie[j].t ? 1 : 2;
+  for (let i = n; i >= 0; i--) {
+    c[i] = [];
+    for (let j = m; j >= 0; j--) c[i][j] = i === n ? m - j : j === m ? n - i : Math.min(cambio(i, j) + c[i + 1][j + 1], 1 + c[i + 1][j], 1 + c[i][j + 1]);
+  }
+  const out = [];
+  for (let i = 0, j = 0; i < n;) {
+    if (j < m && c[i][j] === cambio(i, j) + c[i + 1][j + 1]) { out.push(vecchie[j]); i++; j++; }
+    else if (j < m && c[i][j] === 1 + c[i][j + 1]) j++;
+    else { out.push(undefined); i++; }
+  }
+  return out;
+}
+
+function leggiRigaChiave(testo, vecchie, def) {
+  const lettere = String(testo || '').toUpperCase().replace(/[\s,;.\/|-]/g, '').split('');
+  if (lettere.length > MAX_ESERCIZI) return { errore: 'Al massimo ' + MAX_ESERCIZI + ' domande (qui sono ' + lettere.length + ').' };
+  const lista = [], prima = abbinaVecchie(lettere, vecchie);
+  for (let k = 0; k < lettere.length; k++) {
+    const x = lettere[k], v = prima[k];
+    if (!/^[VFABCDE?]$/.test(x)) return { errore: 'Carattere non valido: «' + x + '» (domanda ' + (k + 1) + '). Usa V, F, A, B, C, D, E.' };
+    const t = x === 'V' || x === 'F' ? 'vf' : x === '?' && v ? v.t : 'sm';
+    const uguale = !!v && v.t === t;
+    const serve = t === 'sm' && x !== '?' ? 'ABCDE'.indexOf(x) + 1 : 2;
+    const opz = uguale ? v.n : def.opz;
+    const d = normalizzaDomanda({ t, n: t === 'vf' ? 2 : Math.max(serve, opz), ok: x === '?' ? '' : x });
+    d.p = uguale ? v.p : t === 'vf' ? def.pvf : def.psm;   // anche 0 = non valido: lo ferma il salvataggio
+    if (uguale && v.ric && v.ok === d.ok) d.ric = true;
+    if (t === 'sm' && serve > opz) d.ric = true;   // es. E dove le risposte sono A–D
+    lista.push(d);
+  }
+  return { lista };
+}
+
+function rigaChiave(lista) { return lista.map(d => d.ok || '?').join('').replace(/(.{5})/g, '$1 ').trim(); }
+
+/* Stessa chiave per un altro tipo (es. DSA): le scelte multiple passano al massimo a 4 risposte e si segnano da
+   ricontrollare; se la giusta non c'è più, va scelta di nuovo. */
+function copiaChiave(lista) {
+  return lista.map(d => {
+    if (d.t === 'vf') return Object.assign({}, d);
+    const out = Object.assign({}, d, { n: Math.min(d.n, 4), ric: true });
+    if (!opzioniDomanda(out).includes(out.ok)) out.ok = '';
+    return out;
+  });
+}
+
+function bozzaTest(v) {
+  const chiave = {}, opz = {};
+  db.tipi.forEach(t => {
+    chiave[t.id] = eTest(v) ? domandeDi(v, t.id).map(d => Object.assign({}, d)) : [];
+    const sm = chiave[t.id].find(d => d.t === 'sm');
+    opz[t.id] = sm ? sm.n : MAX_OPZIONI;
+  });
+  const tutte = [].concat(...db.tipi.map(t => chiave[t.id])), vf = tutte.find(d => d.t === 'vf'), sm = tutte.find(d => d.t === 'sm');
+  return { valeCome: eTest(v) ? v.test.valeCome : 'scritto', chiave, opz, pvf: vf ? vf.p : 1, psm: sm ? sm.p : 2, errori: {}, base: {} };
+}
+
+function htmlRigheDomande(lista) {
+  return lista.map((d, k) => {
     const q = ' data-k="' + k + '"';   // il tipo sta su .q-tipo: con data-t qui l'editor dello scritto li prenderebbe per i suoi campi
-    return '<div class="q-riga"><b>' + (k + 1) + '</b>' +
+    return '<div class="q-riga' + (d.ric ? ' ric' : '') + '"><b>' + (k + 1) + '</b>' +
       '<select data-q="forma"' + q + ' aria-label="Forma della domanda ' + (k + 1) + '">' + opzioni([['vf', 'V/F'], ['2', 'A–B'], ['3', 'A–C'], ['4', 'A–D'], ['5', 'A–E']], d.t === 'vf' ? 'vf' : String(d.n)) + '</select>' +
       '<span class="q-opz">' + opzioniDomanda(d).map(o => '<button type="button" class="q-b' + (d.ok === o ? ' on' : '') + '" data-az="q-ok"' + q + ' data-v="' + o + '" aria-pressed="' + (d.ok === o) + '">' + o + '</button>').join('') + '</span>' +
-      '<label class="q-punti">punti<input type="text" inputmode="decimal" data-q="punti"' + q + ' value="' + esc(String(d.p).replace('.', ',')) + '"></label></div>';
+      '<label class="q-punti">punti<input type="text" inputmode="decimal" data-q="punti"' + q + ' value="' + esc(String(d.p).replace('.', ',')) + '"></label>' +
+      (d.ric ? '<span class="q-nota">ricontrolla</span>' : '') + '</div>';
   }).join('');
-  return '<div class="q-tipo" data-tipo="' + esc(tipo.id) + '"><div class="elenco-st"><span class="nome">' + esc(tipo.nome) + ' · ' + lista.length + ' domande</span>' +
-    '<button type="button" class="btn piccolo" data-az="q-meno" data-t="' + esc(tipo.id) + '" aria-label="Togli una domanda">−</button>' +
-    '<button type="button" class="btn piccolo" data-az="q-piu" data-t="' + esc(tipo.id) + '" aria-label="Aggiungi una domanda">＋</button></div>' + righe + '</div>';
+}
+
+function htmlDomandeTipo(tipo, bozza) {
+  const lista = bozza.chiave[tipo.id], t = ' data-t="' + esc(tipo.id) + '"';
+  const origine = trovaTipo(db, db.tipoDefault);
+  return '<div class="q-tipo" data-tipo="' + esc(tipo.id) + '"><div class="elenco-st"><span class="nome">' + esc(tipo.nome) + ' · <span class="q-quante">' + lista.length + '</span> domande</span>' +
+    '<button type="button" class="btn piccolo" data-az="q-meno"' + t + ' aria-label="Togli una domanda">−</button>' +
+    '<button type="button" class="btn piccolo" data-az="q-piu"' + t + ' aria-label="Aggiungi una domanda">＋</button></div>' +
+    (origine && origine.id !== tipo.id ? '<button type="button" class="btn piccolo" data-az="q-copia"' + t + '>Copia da ' + esc(origine.nome) + '</button>' : '') +
+    '<label class="campo">Chiave in una riga<input type="text" data-q="riga" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="es. VVF ACB FV" value="' + esc(rigaChiave(lista)) + '"></label>' +
+    '<p class="q-errore" hidden></p>' +
+    '<label class="campo">Risposte delle scelte multiple<select data-q="opz">' + opzioni([['2', 'A–B'], ['3', 'A–C'], ['4', 'A–D'], ['5', 'A–E']], String(bozza.opz[tipo.id])) + '</select></label>' +
+    '<div class="q-lista">' + htmlRigheDomande(lista) + '</div></div>';
 }
 
 function htmlEditorTest(bozza) {
+  const punti = (k, nome) => '<label class="campo">' + nome + '<input type="text" inputmode="decimal" data-q="' + k + '" value="' + esc(String(bozza[k]).replace('.', ',')) + '"></label>';
   return '<label class="campo" style="margin-top:10px">Vale come<select data-q="vale">' + opzioni([['scritto', 'Scritto'], ['orale', 'Orale']], bozza.valeCome) + '</select></label>' +
-    '<h3>Domande e risposte giuste</h3><p class="piccolo muted">Aggiungi le domande con ＋ e tocca la risposta giusta. Voto = punti presi / punti totali × 10 (minimo 1). Un tipo senza domande non fa il test.</p>' +
-    db.tipi.map(t => htmlDomandeTipo(t, bozza.chiave[t.id])).join('');
+    '<h3>Domande e risposte giuste</h3><p class="piccolo muted">Scrivi la chiave in una riga, nell\'ordine del test: <b>V</b> e <b>F</b> per i vero/falso, <b>A–E</b> per le scelte multiple. Voto = punti presi / punti totali × 10 (minimo 1). Un tipo senza domande non fa il test.</p>' +
+    '<div class="griglia2">' + punti('pvf', 'Punti vero/falso') + punti('psm', 'Punti scelta multipla') + '</div>' +
+    db.tipi.map(t => htmlDomandeTipo(t, bozza)).join('');
 }
 
 function ridisegnaDomande(velo, bozza, tipoId) {
   const el = velo.querySelector('.q-tipo[data-tipo="' + CSS.escape(tipoId) + '"]');
   const tmp = document.createElement('div');
-  tmp.innerHTML = htmlDomandeTipo(trovaTipo(db, tipoId), bozza.chiave[tipoId]);
+  tmp.innerHTML = htmlDomandeTipo(trovaTipo(db, tipoId), bozza);
+  if (bozza.errori[tipoId]) {   // la riga con l'errore resta com'è scritta
+    tmp.querySelector('[data-q="riga"]').value = el.querySelector('[data-q="riga"]').value;
+    mostraErroreRiga(tmp, bozza.errori[tipoId]);
+  }
   el.replaceWith(tmp.firstChild);
+}
+
+function mostraErroreRiga(box, testo) {
+  const errore = box.querySelector('.q-errore');
+  errore.hidden = !testo;
+  errore.textContent = testo || '';
+}
+
+/* Mentre si scrive si aggiorna solo l'elenco sotto: il campo non si tocca.
+   Il confronto è con le domande di quando si è iniziato a scrivere: cancellare e riscrivere non fa perdere i punti. */
+function scriviRigaChiave(bozza, el) {
+  const box = el.closest('.q-tipo'), tipoId = box.dataset.tipo;
+  const base = bozza.base[tipoId] || (bozza.base[tipoId] = bozza.chiave[tipoId]);
+  const r = leggiRigaChiave(el.value, base, { opz: bozza.opz[tipoId], pvf: bozza.pvf, psm: bozza.psm });
+  mostraErroreRiga(box, r.errore);
+  if (r.errore) { bozza.errori[tipoId] = r.errore; return; }
+  delete bozza.errori[tipoId];
+  bozza.chiave[tipoId] = r.lista;
+  box.querySelector('.q-lista').innerHTML = htmlRigheDomande(r.lista);
+  box.querySelector('.q-quante').textContent = r.lista.length;
 }
 
 function toccaEditorTest(velo, bozza, b) {
   const tipoId = b.closest('.q-tipo').dataset.tipo, lista = bozza.chiave[tipoId];
-  if (b.dataset.az === 'q-piu') {
+  const errata = b.dataset.az === 'q-copia' ? db.tipoDefault : tipoId;
+  if (bozza.errori[errata]) { toast('Prima correggi la riga di ' + nomeTipo(db, errata)); return; }
+  bozza.base = {};
+  if (b.dataset.az === 'q-copia') {
+    const da = bozza.chiave[db.tipoDefault] || [];
+    if (!da.length) { toast('Prima scrivi le domande di ' + nomeTipo(db, db.tipoDefault)); return; }
+    if (lista.length && !confirm('Sostituire le domande di ' + nomeTipo(db, tipoId) + '?')) return;
+    delete bozza.errori[tipoId];
+    bozza.chiave[tipoId] = copiaChiave(da);
+    bozza.opz[tipoId] = Math.min(4, bozza.opz[db.tipoDefault]);
+  } else if (b.dataset.az === 'q-piu') {
     if (lista.length >= MAX_ESERCIZI) { toast('Al massimo ' + MAX_ESERCIZI + ' domande'); return; }
-    const prima = lista[lista.length - 1];
-    lista.push(normalizzaDomanda(prima ? { t: prima.t, n: prima.n, p: prima.p } : {}));   // stessa forma della precedente
+    const prima = lista[lista.length - 1];   // stessa forma della precedente
+    lista.push(normalizzaDomanda(prima ? { t: prima.t, n: prima.n, p: prima.p } : {}));
+    lista[lista.length - 1].p = prima ? prima.p : bozza.pvf;
   } else if (b.dataset.az === 'q-meno') lista.pop();
-  else lista[b.dataset.k].ok = b.dataset.v;
+  else { lista[b.dataset.k].ok = b.dataset.v; delete lista[b.dataset.k].ric; }
   ridisegnaDomande(velo, bozza, tipoId);
 }
 
 function cambiaEditorTest(velo, bozza, el) {
-  if (el.dataset.q === 'vale') { bozza.valeCome = el.value; return; }
-  const tipoId = el.closest('.q-tipo').dataset.tipo, d = bozza.chiave[tipoId][el.dataset.k];
-  if (el.dataset.q === 'punti') { d.p = pesoValido(el.value) || 0; return; }   // 0 = non valido, fermato al salvataggio
-  d.t = el.value === 'vf' ? 'vf' : 'sm';
+  const q = el.dataset.q;
+  if (q === 'vale') { bozza.valeCome = el.value; return; }
+  if (q !== 'riga') bozza.base = {};
+  if (q === 'pvf' || q === 'psm') {
+    const p = pesoValido(el.value) || 0, forma = q === 'pvf' ? 'vf' : 'sm';   // 0 = non valido, fermato al salvataggio
+    bozza[q] = p;
+    db.tipi.forEach(t => {
+      bozza.chiave[t.id].forEach(d => { if (d.t === forma) d.p = p; });
+      const box = velo.querySelector('.q-tipo[data-tipo="' + CSS.escape(t.id) + '"] .q-lista');
+      if (box) box.innerHTML = htmlRigheDomande(bozza.chiave[t.id]);
+    });
+    return;
+  }
+  if (q === 'riga') { scriviRigaChiave(bozza, el); return; }
+  const tipoId = el.closest('.q-tipo').dataset.tipo;
+  if (q === 'opz') {
+    bozza.opz[tipoId] = Number(el.value);
+    bozza.chiave[tipoId].forEach(d => {
+      if (d.t !== 'sm') return;
+      d.n = Number(el.value);
+      if (d.ok && !opzioniDomanda(d).includes(d.ok)) { d.ok = ''; d.ric = true; }
+    });
+    ridisegnaDomande(velo, bozza, tipoId);
+    return;
+  }
+  const d = bozza.chiave[tipoId][el.dataset.k];
+  if (q === 'punti') { d.p = pesoValido(el.value) || 0; return; }
+  const forma = el.value === 'vf' ? 'vf' : 'sm';
+  if (d.t !== forma) d.p = forma === 'vf' ? bozza.pvf : bozza.psm;
+  d.t = forma;
   d.n = d.t === 'vf' ? 2 : Number(el.value);
   if (!opzioniDomanda(d).includes(d.ok)) d.ok = '';
   ridisegnaDomande(velo, bozza, tipoId);
@@ -3715,6 +3864,7 @@ function salvaEditorTest(velo, ver, bozza) {
   /* le domande di un tipo non più in elenco restano come sono */
   if (ver) Object.keys(ver.test.chiave).filter(id => !trovaTipo(db, id)).forEach(id => { chiave[id] = ver.test.chiave[id]; esercizi[id] = ver.esercizi[id]; });
   for (const t of db.tipi) {
+    if (bozza.errori[t.id]) { toast(t.nome + ': ' + bozza.errori[t.id]); return false; }
     const lista = bozza.chiave[t.id];
     if (!lista.length) continue;
     const senza = lista.findIndex(d => !d.ok);
@@ -3728,6 +3878,7 @@ function salvaEditorTest(velo, ver, bozza) {
     argomento: pulisci(velo.querySelector('#ed-arg').value), esercizi, test: { valeCome: bozza.valeCome, chiave } };
   if (ver) {
     if (ver.classe !== dati.classe && Object.keys(ver.righe).length && !confirm('Cambiando classe le risposte già inserite non saranno visibili. Continuare?')) return false;
+    if (chiaveSpostaRisposte(ver, chiave) && !confirm('Ci sono risposte già inserite e le domande sono cambiate (numero, tipo o opzioni). Le risposte restano abbinate al numero della domanda: poi vanno ricontrollate. Continuare?')) return false;
     Object.assign(ver, dati);
   } else {
     ver = Object.assign({ id: uid(), righe: {}, filtro: nuovoFiltro(), prova: 'test' }, dati);
