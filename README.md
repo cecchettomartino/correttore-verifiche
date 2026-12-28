@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.32.3**
+Versione corrente: **1.33.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -27,6 +27,7 @@ Tutto è salvato nella memoria locale di Chrome del tablet (localStorage), mai s
 | Tipologia di ogni esercizio (facoltativa, 1.14.0) | tu, in *Modifica verifica* o nella finestra del chip | testo libero (es. «derivate», «problema»), una per esercizio di ogni verifica; serve solo a scegliere quali chip mostrare |
 | Griglia dell'orale (indicatori e descrittori con punti, rifiuto) | tu, incollandola in Impostazioni → *Griglia di valutazione (orale)* (1.15.0) | formato: `RIFIUTO \| 1 \| testo`, `# NOME \| cosa valuta`, `4 \| descrittore`; resta sul dispositivo e nei backup, mai nel codice |
 | Valutazione orale di ogni studente (1.15.0) | tu, in Correzione di una verifica *Orale* | si tocca lo studente, poi la scheda di un indicatore e una voce dell'elenco (1.27.0); voto = somma dei punti (max 10); un voto per interrogazione |
+| Voto proposto per lo scrutinio (1.33.0) | tu, nel Riepilogo, a mano o dalla media | un intero per studente e periodo |
 | Totale, voto, voto a quarti | **automatico** | formula predefinita: voto = 0,9 × somma ÷ pesi + 1 (senza pesi: somma dei punti ÷ n. esercizi); finché mancano esercizi è **provvisorio** (i mancanti contano 1) |
 
 Formato dell'elenco da incollare (colonne separate da virgola, punto e virgola o tabulazione):
@@ -129,6 +130,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.33.0** — 28/12/2026 — **Vista compatta e voto proposto.** Nel Riepilogo la voce «Tutte, compatte (solo visione)» mostra le verifiche come colonne, un periodo alla volta, con i punteggi in sola lettura. Nuova colonna **Voto proposto** (1–10, per studente e periodo) e pulsante **Proponi dalla media** (da ,50 in su; riempie solo le celle vuote, salta chi ha una verifica incompleta). La proposta è in coda all'esportazione. Sui telefoni stretti (fino a 400 px) resta fissa solo la colonna del voto proposto e la Media scorre. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano le proposte.
 - **1.32.3** — 24/12/2026 — Nella finestra di inserimento rapido, toccando il numero dell'esercizio si passa all'elenco della classe e toccando uno studente ai suoi esercizi.
 - **1.32.2** — 24/12/2026 — A tutto schermo va solo l'elenco della classe; la finestra con gli esercizi di uno studente resta centrata.
 - **1.32.1** — 24/12/2026 — Sul tablet in verticale la finestra di inserimento rapido è a tutto schermo e l'elenco della classe si stringe per stare senza scorrere; si passa al precedente o successivo anche strisciando col dito.

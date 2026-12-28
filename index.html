@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Correttore Verifiche — versione 1.32.3
+  Correttore Verifiche — versione 1.33.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -275,6 +275,14 @@ table.tab th.nome{background:#f0f3ef}
 table.tab td.nome{white-space:normal;min-width:90px} /* i nomi lunghi vanno a capo: su schermo stretto non coprono gli esercizi (1.24.0) */
 table.tab td.media,table.tab th.media{position:sticky;right:0;z-index:2;background:#fff;box-shadow:-1px 0 0 var(--line)}
 table.tab th.media{background:#f0f3ef}
+table.tab td.media,table.tab th.media{right:58px}
+table.tab td.prop,table.tab th.prop{position:sticky;right:0;z-index:2;width:58px;min-width:58px;max-width:58px;box-sizing:border-box;box-shadow:-1px 0 0 var(--line)}
+table.tab td.prop{cursor:pointer;background:#fff}
+table.tab td.prop.cella-p{background:var(--c)}
+table.tab th.prop{background:#f0f3ef}
+table.tab tfoot td.prop{background:#f7f8f6}
+/* telefoni stretti: a destra resta fissa solo la proposta, altrimenti nome e colonne fisse coprono i voti */
+@media (max-width:400px){table.tab td.media,table.tab th.media{position:static;box-shadow:none}}
 table.tab tfoot td.nome{background:#f7f8f6}
 table.tab td.cella-p{background:var(--c)}
 table.tab .sub{display:block;font-size:11px;font-weight:400;line-height:1.1;color:var(--muted)}
@@ -399,7 +407,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.32.3';
+const VERSIONE = '1.33.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
@@ -452,6 +460,7 @@ function nuovoDb() {
     opzioni: nuovaOpzioni(),
     chip: [],
     grigliaOrale: null,
+    proposte: {},           // proposte di voto per lo scrutinio: { idStudente: { periodo: 1–10 } } (1.33.0)
     ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true, sezioni: {}, riepilogo: {}, confronto: { scritto: null, orale: null } },
   };
 }
@@ -483,6 +492,7 @@ function migraDb(obj) {
   db.grigliaOrale = normalizzaGrigliaOrale(obj.grigliaOrale);
   db.grigliaNomi = normalizzaNomiGriglie(obj.grigliaNomi);
   db.grigliaAltre = normalizzaAltreGriglie(obj.grigliaAltre);
+  db.proposte = normalizzaProposte(obj.proposte, db.studenti);
   /* La griglia di confronto scelta deve esistere ancora (e la ui è già normalizzata sopra, prima delle griglie). */
   TIPI_GRIGLIA.forEach(t => { if (!trovaAltraGriglia(db, t, db.ui.confronto[t])) db.ui.confronto[t] = null; });
   pulisciChipOrfani(db);
@@ -1911,6 +1921,9 @@ function esportaRiepilogo(db, ver) {
   testa.push('Media', 'Media (quarti)');
   const periodi = dueperiodi(db, ver.classe) ? PERIODI : [];   // 1.26.0: in coda, le colonne di prima restano dove sono
   periodi.forEach(p => testa.push('Media ' + p, 'Media ' + p + ' (quarti)'));
+  /* 1.33.0: in coda le proposte di voto, solo se ce n'è almeno una nella classe */
+  const proposti = PERIODI.filter(p => studentiDiClasse(db, ver.classe).some(st => propostaDi(db, st.id, p) != null));
+  proposti.forEach(p => testa.push('Proposta ' + p));
   const righe = [rigaTsv(testa)];
   studentiDiClasse(db, ver.classe).forEach(st => {
     const voti = tutte.map(v => { const s = statoInAltra(db, v, st); return s && s.completo ? s.voto : null; });
@@ -1922,9 +1935,71 @@ function esportaRiepilogo(db, ver) {
       const m = scelti.length ? scelti.reduce((a, b) => a + b, 0) / scelti.length : null;
       perPeriodo.push(formatta2(m), votoQuarti(m));
     });
-    righe.push(rigaTsv([st.cognome, st.nome, st.classe].concat(voti.map(formatta2), [formatta2(media), votoQuarti(media)], perPeriodo)));
+    righe.push(rigaTsv([st.cognome, st.nome, st.classe].concat(voti.map(formatta2), [formatta2(media), votoQuarti(media)], perPeriodo, proposti.map(p => String(propostaDi(db, st.id, p) || '')))));
   });
   return righe.join('\n');
+}
+
+/* ---------- Proposta di voto per lo scrutinio (1.33.0) ----------
+   Un voto intero per studente e per periodo, scritto a mano o ricavato dalla media del periodo. */
+function normalizzaProposte(o, studenti) {
+  const out = {};
+  if (!eOggetto(o)) return out;
+  studenti.forEach(st => {
+    if (!Object.prototype.hasOwnProperty.call(o, st.id) || !eOggetto(o[st.id])) return;
+    PERIODI.forEach(p => {
+      const v = o[st.id][p];
+      if (Number.isInteger(v) && v >= 1 && v <= 10) (out[st.id] = out[st.id] || {})[p] = v;
+    });
+  });
+  return out;
+}
+
+/* Periodo sotto cui si salva la proposta: per le verifiche senza data vale quello di oggi. */
+function chiaveProposta(periodo) { return periodo || periodoAutomatico(oggiIso()); }
+function propostaDi(db, stId, periodo) { return (db.proposte[stId] || {})[chiaveProposta(periodo)] || null; }
+
+function impostaProposta(db, stId, periodo, voto) {
+  const k = chiaveProposta(periodo), p = db.proposte[stId] || {};
+  if (voto == null) delete p[k]; else p[k] = voto;
+  if (Object.keys(p).length) db.proposte[stId] = p; else delete db.proposte[stId];
+}
+
+/* Si arrotonda la media come si legge (due decimali): da ,50 in su, sotto in giù. */
+function arrotondaProposta(media) {
+  return media == null ? null : Math.min(10, Math.max(1, Math.floor(arrotonda2(media) + 0.5 + 1e-9)));
+}
+
+function proveDelPeriodo(db, classe, periodo) { return stessoPeriodo(periodo, altreVerifiche(db, { classe })); }
+
+/* Media del periodo con i due avvisi: `incompleta` = una prova iniziata e non finita (i mancanti contano 1);
+   `senza` = uno scritto già corretto ad altri, in cui lo studente non è assente e non ha punteggi. */
+function mediaPerProposta(db, classe, periodo, st) {
+  const prove = proveDelPeriodo(db, classe, periodo);
+  const q = mediaDiClasse(db, classe, st, prove);
+  let incompleta = false, senza = false;
+  prove.forEach(v => {
+    const a = statoInAltra(db, v, st);
+    if (a && a.riga.assente) return;
+    if (a && a.corretti > 0) { if (!a.completo) incompleta = true; return; }
+    if (!eOrale(v) && Object.values(v.righe).some(r => !r.assente && r.punti.some(x => puntoValido(x) !== null))) senza = true;
+  });
+  return { media: q.media, incompleta, senza };
+}
+
+/* Riempie solo le proposte vuote; chi ha una prova incompleta si salta. Restituisce cosa è successo. */
+function proponiDallaMedia(db, classe, periodo) {
+  const esito = { inseriti: [], saltati: [], senza: [] };
+  studentiDiClasse(db, classe).forEach(st => {
+    if (propostaDi(db, st.id, periodo) != null) return;
+    const q = mediaPerProposta(db, classe, periodo, st);
+    if (q.media == null) return;
+    if (q.incompleta) { esito.saltati.push(st); return; }
+    impostaProposta(db, st.id, periodo, arrotondaProposta(q.media));
+    esito.inseriti.push(st);
+    if (q.senza) esito.senza.push(st);
+  });
+  return esito;
 }
 
 /* ---------- Importazione di una verifica già corretta (1.6.0) ----------
@@ -2665,6 +2740,7 @@ function nomeBackup() {
 function impronta(db) {
   const d = migraDb(JSON.parse(JSON.stringify(db)));
   delete d.ui; delete d.ultimoBackup; delete d.ultimaModifica; delete d.scambio;
+  if (!Object.keys(d.proposte).length) delete d.proposte;   // senza proposte l'impronta resta quella delle versioni precedenti
   d.verifiche.forEach(v => {
     delete v.filtro;
     Object.keys(v.righe).forEach(id => {
@@ -4674,7 +4750,8 @@ function righeRiepilogo(ver) {
   return studentiDiClasse(db, ver.classe).map(st => ({ st, s: statoStudente(db, ver, st),
     altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, nelPeriodo),
     per: altro ? mediaDiClasse(db, ver.classe, st, nellAltro) : null,
-    anno: altro ? mediaComplessiva(db, ver, st, altre) : null, mp: mediaAltre(db, ver, st, altre) }));
+    anno: altro ? mediaComplessiva(db, ver, st, altre) : null, mp: mediaAltre(db, ver, st, altre),
+    prop: propostaDi(db, st.id, periodoProposta(ver)) }));
 }
 
 function valoreColonna(x, col) {
@@ -4683,6 +4760,7 @@ function valoreColonna(x, col) {
   if (col === 'tot') return x.s.totaleParziale == null ? -1 : x.s.totaleParziale;
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   if (col === 'media') return x.m.media == null ? -1 : x.m.media;
+  if (col === 'prop') return x.prop == null ? -1 : x.prop;
   if (col === 'per' || col === 'anno') return !x[col] || x[col].media == null ? -1 : x[col].media;
   if (col.startsWith('x')) {
     const a = x.altri[parseInt(col.slice(1), 10)];
@@ -4725,7 +4803,7 @@ function passaAlRiepilogo() {
   segnaPosto('correzione', ver.id);
   const chiave = chiaveSezione(ver.classe);
   if (!db.ui.riepilogo) db.ui.riepilogo = {};
-  db.ui.riepilogo['c_' + chiave] = ver.id;
+  if (!eCompatta(ver.classe)) db.ui.riepilogo['c_' + chiave] = ver.id;
   db.ui.sezioni['riep:' + chiave] = true;
   nascondiStriscia();
   vaiA('riepilogo');
@@ -4754,7 +4832,7 @@ function ordinaRiepilogo(righe, ord) {
   const { col, dir } = ord;
   return righe.sort((a, b) => {
     if (a.s.riga.assente !== b.s.riga.assente) return a.s.riga.assente ? 1 : -1;
-    if (col === 'media' || col === 'voto' || col === 'per' || col === 'anno' || /^x\d+$/.test(col)) {
+    if (col === 'media' || col === 'voto' || col === 'per' || col === 'anno' || col === 'prop' || /^x\d+$/.test(col)) {
       /* colonne di voti: chi non ha il valore resta in fondo, in qualunque direzione */
       const va = valoreColonna(a, col), vb = valoreColonna(b, col);
       return confrontaMedia(va < 0 ? null : va, vb < 0 ? null : vb, dir) || confrontaStudenti(a.st, b.st);
@@ -4818,12 +4896,13 @@ function renderRiepilogo(el) {
   const corr = verificaCorrente();
   el.innerHTML = classi.map(c => {
     const lista = verifichePerClasse(c), ver = verificaRiepilogo(c);
+    const compatta = !!ver && eCompatta(c);
     const corpo = !ver ? '<p class="muted piccolo">Nessuna verifica per questa classe.</p>' :
       '<label class="campo riepilogo-ver">Verifica<select data-riep="' + esc(c) + '" aria-label="Verifica da mostrare">' +
-      opzioni(lista.map(v => [v.id, nomeVerifica(v)]), ver.id) + '</select></label>' +
-      '<div class="riga-flex" style="margin:6px 0"><button class="btn" data-az="al-correggi" data-ver="' + esc(ver.id) + '">✏️ Correggi</button>' +
+      opzioni([[COMPATTA, 'Tutte, compatte (solo visione)']].concat(lista.map(v => [v.id, nomeVerifica(v)])), compatta ? COMPATTA : ver.id) + '</select></label>' +
+      (compatta ? htmlTabellaCompatta(c) : '<div class="riga-flex" style="margin:6px 0"><button class="btn" data-az="al-correggi" data-ver="' + esc(ver.id) + '">✏️ Correggi</button>' +
       (verifichePerClasse(c).length > 1 ? '<button class="btn primario" data-az="correggi-difficolta" data-ver="' + esc(ver.id) + '">▶ Correggi partendo dai più in difficoltà</button>' : '') + '</div>' +
-      htmlTabellaRiepilogo(ver, c);
+      htmlTabellaRiepilogo(ver, c));
     return htmlSezione('riep:' + chiaveSezione(c), esc(c), corpo,
       { aperta: !!corr && corr.classe === c, info: lista.length + (lista.length === 1 ? ' verifica' : ' verifiche') });
   }).join('');
@@ -4837,6 +4916,12 @@ function renderRiepilogo(el) {
     if (cella) { apriPuntoRiepilogo(cella.closest('table').dataset.ver, cella.dataset.p); return; }
     const mostra = e.target.closest('[data-mostra]');
     if (mostra) { alternaVista(mostra.dataset.mostra); return; }
+    const periodo = e.target.closest('button[data-periodo]');
+    if (periodo) { scegliPeriodo(periodo.closest('[data-classe]').dataset.classe, periodo.dataset.periodo); return; }
+    const prop = e.target.closest('td[data-prop]');
+    if (prop) { const t = prop.closest('table'); apriProposta(t.dataset.classe, t.dataset.periodo, prop.dataset.prop); return; }
+    const auto = e.target.closest('[data-az="proponi"]');
+    if (auto) { proponiClasse(auto.dataset.classe, auto.dataset.per); return; }
     const h = e.target.closest('th[data-col]');
     if (!h) return;
     const classe = h.closest('table').dataset.classe;
@@ -4847,7 +4932,7 @@ function renderRiepilogo(el) {
   };
   el.onchange = e => {
     const sel = e.target.closest('select[data-riep]');
-    if (!sel || !trovaVerifica(db, sel.value)) return;
+    if (!sel || (sel.value !== COMPATTA && !trovaVerifica(db, sel.value))) return;
     if (!db.ui.riepilogo) db.ui.riepilogo = {};
     db.ui.riepilogo['c_' + chiaveSezione(sel.dataset.riep)] = sel.value;
     stato.riepOrd.delete(sel.dataset.riep);
@@ -4855,6 +4940,128 @@ function renderRiepilogo(el) {
     salva();
     render();
   };
+}
+
+/* ---------- Vista compatta e proposta di voto (1.33.0) ----------
+   «Tutte, compatte»: nessuna verifica in primo piano, punteggi in sola lettura, un periodo alla volta. */
+const COMPATTA = 'tutte';
+function eCompatta(classe) { return !!db.ui.riepilogo && db.ui.riepilogo['c_' + chiaveSezione(classe)] === COMPATTA; }
+
+function periodiDiClasse(classe) { return PERIODI.filter(p => db.verifiche.some(v => v.classe === classe && periodoMedia(v) === p)); }
+
+/* Periodo mostrato: quello scelto, altrimenti l'ultimo che ha verifiche; '' se nessuna ha una data. */
+function periodoCompatto(classe) {
+  const lista = periodiDiClasse(classe);
+  if (lista.length < 2) return lista[0] || '';
+  const scelta = db.ui.sezioni['perp:' + chiaveSezione(classe)];
+  return scelta === undefined ? lista[1] : PERIODI[scelta ? 1 : 0];
+}
+
+/* Periodo della proposta con una verifica in primo piano: senza data vale quello della vista compatta, mai la media dell'anno. */
+function periodoProposta(ver) { return periodoMedia(ver) || periodoCompatto(ver.classe); }
+
+function scegliPeriodo(classe, periodo) {
+  db.ui.sezioni['perp:' + chiaveSezione(classe)] = periodo === PERIODI[1];
+  stato.riepOrd.delete(classe);
+  stato.riepFermo.delete(classe);
+  salva();
+  render();
+}
+
+function colonnaProposta(periodo, ord) {
+  return { cls: 'prop', th: thOrd(ord, 'prop', 'Voto<span class="sub">proposto</span>', 'prop', 'Proposta di voto per lo scrutinio'),
+    cella: x => {
+      const v = x.prop, attr = ' data-prop="' + esc(x.st.id) + '"';
+      if (v == null) return '<td class="prop muted"' + attr + '>＋</td>';
+      const media = mediaDiClasse(db, x.st.classe, x.st, proveDelPeriodo(db, x.st.classe, periodo)).media;
+      const diversa = media != null && arrotondaProposta(media) !== v;
+      return '<td class="cella-p s' + v + ' prop"' + attr + (diversa ? ' title="diversa dalla media arrotondata"' : '') +
+        '><b>' + v + '</b>' + (diversa ? '<span class="sub">≠ media</span>' : '') + '</td>';
+    },
+    piede: righe => ({ punti: true, orale: true, cls: 'prop', voti: righe.map(x => x.prop) }) };
+}
+
+function htmlComandoProponi(classe, periodo) {
+  return '<div class="riga-flex comandi-periodo"><button type="button" class="btn piccolo" data-az="proponi" data-classe="' + esc(classe) +
+    '" data-per="' + esc(periodo) + '">Proponi dalla media' + (periodo ? ' · ' + esc(periodoBreve(periodo)) : '') + '</button></div>';
+}
+
+function htmlTabellaCompatta(classe) {
+  const periodo = periodoCompatto(classe), prove = proveDelPeriodo(db, classe, periodo), ord = ordRiep(classe);
+  const righe = ordineFermo(classe, ordinaRiepilogo(studentiDiClasse(db, classe).map(st => ({ st,
+    s: { riga: { assente: false } }, altri: prove.map(v => statoInAltra(db, v, st)),
+    m: mediaDiClasse(db, classe, st, prove), prop: propostaDi(db, st.id, periodo) })), ord));
+  const colonne = [];
+  prove.forEach((v, i) => colonne.push(...colonneVerifica(v, i, ord)));
+  colonne.push(colonnaMedia('m', 'media', thOrd(ord, 'media', 'Media', 'media')), colonnaProposta(periodo, ord));
+  const classeCol = c => c.cls ? ' class="' + c.cls + '"' : '';
+  const piede = '<tr><td class="nome">Media classe</td>' + colonne.map(c => {
+    const q = c.piede(righe), v = mediaDi(q.voti);
+    if (v == null) return '<td' + classeCol(q) + '>·</td>';
+    if (q.punti) return '<td' + classeCol(q) + '>' + formatta2(v) + '</td>';
+    return '<td' + classeCellaVoto(v, q.provv, q.cls) + '>' + htmlVoto(v) + '</td>';
+  }).join('') + '</tr>';
+  const due = periodiDiClasse(classe).length > 1;
+  const scelta = !due ? '' : '<div class="riga-flex comandi-periodo" data-classe="' + esc(classe) + '">' + PERIODI.map(p =>
+    '<button type="button" class="btn piccolo' + (p === periodo ? ' attivo' : '') + '" aria-pressed="' + (p === periodo) +
+    '" data-periodo="' + esc(p) + '">' + esc(periodoBreve(p)) + '</button>').join('') + '</div>';
+  return '<p class="piccolo muted">Solo visione: con ▸ si aprono i punteggi di una verifica, senza modificarli. Tocca la colonna <b>Voto proposto</b> per scriverlo o cambiarlo.</p>' +
+    scelta + htmlComandoProponi(classe, periodo) +
+    '<div class="tab-scroll"><table class="tab" data-classe="' + esc(classe) + '" data-periodo="' + esc(periodo) + '" data-ver=""><thead><tr>' +
+    thOrd(ord, 'nome', 'Studente', 'nome') + colonne.map(c => c.th).join('') + '</tr></thead><tbody>' +
+    righe.map(x => '<tr data-st="' + esc(x.st.id) + '"><td class="nome">' + esc(x.st.cognome + ' ' + x.st.nome) + '</td>' +
+      colonne.map(c => c.cella(x)).join('') + '</tr>').join('') +
+    '</tbody><tfoot>' + piede + '</tfoot></table></div>';
+}
+
+function apriProposta(classe, periodo, stId) {
+  const st = trovaStudente(db, stId);
+  if (!st) return;
+  const prima = propostaDi(db, stId, periodo), q = mediaPerProposta(db, classe, periodo, st);
+  let btn = '';
+  for (let v = 1; v <= 10; v++) btn += '<button class="s' + v + (prima === v ? ' on' : '') + '" data-v="' + v + '">' + v + '</button>';
+  const info = q.media == null ? 'Nessun voto nel periodo' : 'Media ' + formatta2(q.media) + ' → ' + arrotondaProposta(q.media) +
+    (q.incompleta ? ' (provvisoria)' : '') + (q.senza ? ' · manca una verifica' : '');
+  apriModale('<h2>' + esc(st.cognome + ' ' + st.nome) + '</h2><p class="piccolo muted">Voto proposto ' + esc(periodoBreve(chiaveProposta(periodo))) + ' · ' + esc(info) + '</p>' +
+    '<div class="pulsanti punti-riep">' + btn + '</div>' +
+    '<div class="azioni"><button class="btn" data-az="vuoto">Cancella</button><button class="btn" data-az="chiudi">Chiudi</button></div>',
+    (e, chiudi) => {
+      if (e.target.closest('[data-az="chiudi"]')) { chiudi(); return; }
+      const b = e.target.closest('button[data-v]');
+      if (!b && !e.target.closest('[data-az="vuoto"]')) return;
+      chiudi();
+      impostaProposta(db, stId, periodo, b ? Number(b.dataset.v) : null);
+      salva();
+      aggiornaRiepilogo();
+    });
+}
+
+function proponiClasse(classe, periodo) {
+  const esito = proponiDallaMedia(db, classe, periodo), n = esito.inseriti.length;
+  salva();
+  aggiornaRiepilogo();
+  const testo = n === 0 ? 'Nessuna proposta da inserire' : n === 1 ? 'Inserita 1 proposta' : 'Inserite ' + n + ' proposte';
+  /* si tolgono solo le proposte rimaste come inserite: un voto cambiato a mano nel frattempo resta */
+  const messi = new Map(esito.inseriti.map(st => [st.id, propostaDi(db, st.id, periodo)]));
+  const annulla = () => {
+    messi.forEach((v, id) => { if (propostaDi(db, id, periodo) === v) impostaProposta(db, id, periodo, null); });
+    salva();
+    aggiornaRiepilogo();
+  };
+  if (!esito.saltati.length && !esito.senza.length) {
+    if (n) mostraBarraAnnulla(testo, { annulla }); else toast(testo);
+    return;
+  }
+  const nomi = lista => esc(lista.map(st => st.cognome + ' ' + st.nome).join(', '));
+  apriModale('<h2>' + testo + '</h2>' +
+    (esito.saltati.length ? '<p><b>Saltati</b> (una verifica è incompleta): ' + nomi(esito.saltati) + '</p>' : '') +
+    (esito.senza.length ? '<p><b>Da controllare</b> (manca il voto di una verifica): ' + nomi(esito.senza) + '</p>' : '') +
+    '<div class="azioni">' + (n ? '<button class="btn" data-az="annulla-proposte">Annulla inserimento</button>' : '') +
+    '<button class="btn primario" data-az="chiudi">Ok</button></div>',
+    (e, chiudi) => {
+      if (e.target.closest('[data-az="annulla-proposte"]')) { chiudi(); annulla(); }
+      else if (e.target.closest('[data-az="chiudi"]')) chiudi();
+    });
 }
 
 /* ---------- Punteggi dal Riepilogo (1.24.0) ----------
@@ -4927,6 +5134,7 @@ function mostraBarraAnnulla(testo, op) {
   el.innerHTML = '<span>' + esc(testo) + '</span><button class="btn piccolo">↶ Annulla</button>';
   el.querySelector('button').onclick = () => {
     nascondiBarraAnnulla();
+    if (op.annulla) { op.annulla(); return; }
     const ver = trovaVerifica(db, op.verId), st = trovaStudente(db, op.stId);
     /* solo se è ancora l'ultima modifica: non si sovrascrive ciò che è cambiato dopo */
     const inPila = stato.annulla.includes(op);
@@ -4954,6 +5162,7 @@ function htmlTabellaRiepilogo(ver, classe) {
   }
   th += thOrd(ord, 'tot', 'Tot') + thOrd(ord, 'voto', 'Voto');
   const colonne = colonneRiepilogo(ver, classe, altre, ord);
+  colonne.push(colonnaProposta(periodoProposta(ver), ord));
   th += colonne.map(c => c.th).join('');
   const corpo = righe.map(x => htmlRigaRiepilogo(x, m, ind, colonne)).join('');
   /* Piede: media di classe per ogni colonna di voto (solo studenti con voto definitivo per la verifica mostrata) */
@@ -4984,8 +5193,8 @@ function htmlTabellaRiepilogo(ver, classe) {
   return '<p class="piccolo muted">Tocca l\'intestazione di una colonna per ordinare' + (oral ? '. ' : ', un punteggio per cambiarlo. ') + spiega +
     (altre.length ? 'A destra i voti delle altre verifiche della classe (con ▸ si aprono i punteggi) e la <b>media</b> ' + media + ', compresa questa; è in grigio finché non è completa.' :
       'Quando la classe avrà altre verifiche (anche importate) compariranno qui di fianco, con la media complessiva.') + '</p>' +
-    (due ? htmlComandiPeriodo(classe, periodo) : '') +
-    '<div class="tab-scroll"><table class="tab" data-classe="' + esc(classe) + '" data-ver="' + esc(ver.id) + '"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
+    (due ? htmlComandiPeriodo(classe, periodo) : '') + htmlComandoProponi(classe, periodoProposta(ver)) +
+    '<div class="tab-scroll"><table class="tab" data-classe="' + esc(classe) + '" data-periodo="' + esc(periodoProposta(ver)) + '" data-ver="' + esc(ver.id) + '"><thead><tr>' + th + '</tr></thead><tbody>' + corpo +
     '</tbody><tfoot>' + piede + '</tfoot></table></div>';
 }
 
@@ -5846,6 +6055,7 @@ function eliminaStudente(stId) {
   const blocco = avvisoBloccate(db.verifiche.filter(v => v.righe[stId] && (v.righe[stId].punti.length || v.righe[stId].orale || v.righe[stId].nota || v.righe[stId].assente)));
   if (!confirm('Eliminare ' + st.cognome + ' ' + st.nome + '?' + extra + blocco)) return;
   db.studenti = db.studenti.filter(s => s.id !== stId);
+  delete db.proposte[stId];
   db.verifiche.forEach(v => { delete v.righe[stId]; });
   stato.vista = null;
   salva();
@@ -5855,6 +6065,7 @@ function eliminaStudente(stId) {
 function eliminaClasse(classe) {
   const nVer = db.verifiche.filter(v => v.classe === classe).length;
   if (!confirm('Eliminare la classe ' + classe + ' con i suoi studenti' + (nVer ? ' e ' + nVer + ' verifiche' : '') + '?' + avvisoBloccate(db.verifiche.filter(v => v.classe === classe)))) return;
+  studentiDiClasse(db, classe).forEach(st => { delete db.proposte[st.id]; });
   db.studenti = db.studenti.filter(s => s.classe !== classe);
   db.verifiche = db.verifiche.filter(v => v.classe !== classe);
   if (db.ui.verificaId && !verificaCorrente()) db.ui.verificaId = null;

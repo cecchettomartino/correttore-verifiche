@@ -31,7 +31,7 @@ def main():
         testa = lambda: [' '.join(t.split()) for t in tab.locator('thead th').all_inner_texts()]
         allineate = lambda: all(r.evaluate('r => Array.from(r.cells).reduce((a, c) => a + c.colSpan, 0)') == len(testa()) for r in tab.locator('tr').all())
         alfa = tab.locator('tbody tr[data-st="s1"]')
-        verifica(testa()[-2:] == ['▸ 1° Trim.', 'Media 2° Pent.'], 'primo periodo compatto: %s' % testa())
+        verifica(testa()[-3:-1] == ['▸ 1° Trim.', 'Media 2° Pent.'], 'primo periodo compatto: %s' % testa())
         verifica(alfa.locator('td.media b').inner_text() == '6+' or '6,4' in alfa.locator('td.media').inner_text(), 'media del solo 2° periodo')
         verifica(allineate(), 'celle allineate (chiuso)')
         chiusa = len(testa())
@@ -55,10 +55,10 @@ def main():
         verifica('Anno' in testa() and not any('1° Trim' in t for t in testa()), 'scelte ricordate dopo il ricaricamento')
         pg.click('[data-mostra="perh:1Z"]')
         tab.locator('th.per [data-mostra="per:1Z"]').click()
-        verifica(testa()[-2].startswith('▸ 1°'), 'si richiude: %s' % testa())
+        verifica(testa()[-3].startswith('▸ 1°'), 'si richiude: %s' % testa())
         # verifica del 1° periodo mostrata: si compatta il 2°
         pg.select_option('select[data-riep="1Z"]', 'v2')
-        verifica(testa()[-2:] == ['▸ 2° Pent.', 'Media 1° Trim.'], 'simmetrico: %s' % testa())
+        verifica(testa()[-3:-1] == ['▸ 2° Pent.', 'Media 1° Trim.'], 'simmetrico: %s' % testa())
         pg.click('[data-az="al-correggi"]')
         verifica(pg.locator('.gruppo-testa .media', has_text='media 1° Trim.').count() > 0, 'etichetta del periodo in Correzione')
         orale_e_senza_data(b, s, errori)

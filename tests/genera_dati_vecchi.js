@@ -19,6 +19,7 @@ const finti = () => ({
   tipi: [{ id: 't_norm', nome: 'Normale' }, { id: 't_dsa', nome: 'DSA' }],
   tipoDefault: 't_norm',
   etichette: [{ id: 'e1', nome: 'Etichetta finta', tipoId: 't_dsa' }], formula: 'media',
+  proposte: { s1: { '1° Trimestre': 7, '2° Pentamestre': 8 } },
   verifiche: [
     { id: 'v1', classe: '1Z', data: '2026-10-05', argomento: 'Argomento finto', esercizi: { t_norm: 3, t_dsa: 2 },
       righe: {
