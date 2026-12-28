@@ -32,7 +32,7 @@ const finti = () => ({
       titoloStampa: 'Titolo finto', provaCartellina: 'Prova finta', periodo: '1° Trimestre', consegna: '2026-10-12',
       tipologie: { 0: 'calcolo' }, pesi: { t_norm: [2, 1, 1] }, formula: 'media * 0,9 + 1', dateTipi: { t_dsa: '2026-10-07' }, bloccata: true },
     { id: 'v2', classe: '1Z', data: '2026-11-09', argomento: '', esercizi: {}, prova: 'orale', interrogandi: ['s1'],
-      righe: { s1: { tipo: 't_norm', assente: false, punti: [], orale: { rifiuto: false, p: [4, 3.5] }, nota: 'Nota orale finta' },
+      righe: { s1: { tipo: 't_norm', assente: false, punti: [], orale: { rifiuto: false, p: [4, 3.5], data: '2026-10-08' }, nota: 'Nota orale finta' },
         s2: { tipo: 't_dsa', assente: false, punti: [], orale: { rifiuto: true, p: [] } } } },
   ],
   ultimoBackup: '2026-11-10T08:00:00.000Z', ultimaModifica: '2026-11-10T07:00:00.000Z', scambio: 'abc123',
@@ -50,7 +50,7 @@ const finti = () => ({
     orale: [{ id: 'g_o1', nome: 'Griglia B', contenuto: { rifiuto: null, indicatori: [
       { nome: 'Primo', descrizione: '', voci: [{ punti: 6, testo: 'alto finto B' }, { punti: 3, testo: 'basso finto B' }] },
       { nome: 'Secondo', descrizione: '', voci: [{ punti: 4, testo: 'alto finto B' }, { punti: 1, testo: 'basso finto B' }] } ] } }] },
-  ui: { tab: 'riepilogo', verificaId: 'v1', gruppo: 'studente', ordine: 'cognome', dir: -1, avanza: false,
+  ui: { promOre: 3, tab: 'riepilogo', verificaId: 'v1', gruppo: 'studente', ordine: 'cognome', dir: -1, avanza: false,
     sezioni: { 'ver:1Z': true }, riepilogo: { c_1Z: 'v1' }, confronto: { scritto: 'g_s1', orale: 'g_o1' } },
 });
 

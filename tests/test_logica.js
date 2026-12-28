@@ -24,7 +24,7 @@ const atobBrowser = s => {
 };
 const ctx = { console, Intl, Date, Math, JSON, atob: atobBrowser };
 vm.createContext(ctx);
-vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, separaRiga, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, voceCorrispondente, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE, creaEtichetta, rinominaEtichetta, eliminaEtichetta, etichetteDi, tipoPredefinito, normalizzaPesi, pesiDi, compilaFormula, erroreFormula, normalizzaFormula, formulaConNumeri, impostaFormulaVerifica, FORMULA_PREDEFINITA, tabellaPunteggi, CHIP_PREDEFINITI, aggiungiChipPredefiniti, impostaAssenteOrale };', ctx);
+vm.runInContext(script + '\n;this.__esporta = { VERSIONE, fasciaVoto, testoVotoParziale, rigaVisibile, alternaFiltro, filtroAttivo, completiVisibili, tipiDellaVerifica, nuovoDb, migraDb, parseElencoStudenti, unisciStudenti, classiDi, studentiDiClasse, rigaDi, righeCorrezione, statoStudente, calcolaVoto, formatta2, votoQuarti, costruisciVista, esportaLargo, esportaLungo, avanzamento, studentiSenzaEsercizi, serveBackup, esc, nEsercizi, idValido, altreVerifiche, statoInAltra, mediaComplessiva, esportaRiepilogo, analizzaImportazione, creaVerificaImportata, parsePunteggioImport, dataBreve, mediaDi, classeCellaVoto, testoMediaStudente, datiGriglie, testoVotoStampa, nomeFilePdf, normalizzaStampa, nuovaStampa, winAnsi, larghezza, aCapo, limitaRighe, pagineGriglie, documentoPdf, parseGriglia, testoGriglia, normalizzaGriglia, ordinePerTaglio, testoBackup, nomeBackup, grigliaStaNellaPagina, altezzaDescrittori, normalizzaCartellina, nuovaCartellina, periodoAutomatico, normalizzaPeriodo, periodoDellaVerifica, infoJpeg, immaginePerPdf, datiCartellina, pagineCartellina, normalizzaVerifica, PERIODI, nuovaOpzioni, normalizzaOpzioni, chipAttivi, normalizzaCatalogoChip, normalizzaChipRiga, pulisciChipOrfani, trovaChip, creaChip, rinominaChip, usoChip, eliminaChip, chipDellaCella, cellaHaChip, alternaChipCella, chipPiuUsati, confrontoChip, reportChip, esportaReportChip, testoNoteChip, opzioniStampa, normalizzaFiltro, filtroDi, corpoGriglia, MAX_CHIP, MAX_NOME_CHIP, MAX_CHIP_CELLA, normalizzaTipologieChip, normalizzaTipologieVerifica, tipologiaEsercizio, impostaTipologiaEsercizio, chipPertinente, impostaTipologieChip, tipologieUsate, MAX_TIPOLOGIE_CHIP, MAX_NOME_TIPOLOGIA, eOrale, formattaPunti, parsePuntiOrale, separaRiga, parseGrigliaOrale, testoGrigliaOrale, normalizzaGrigliaOrale, grigliaOraleOk, statoStudenteOrale, impostaPuntoOrale, impostaRifiutoOrale, azzeraOrale, avanzamentoOrale, esportaLargoOrale, esportaLungoOrale, classeOrale, normalizzaOraleRiga, normalizzaUi, infoGruppo, GRUPPI, mediaAltre, confrontaMedia, normalizzaDateTipi, dataPerTipo, formattaData, interrogandiDi, conteggioInterrogazioni, impronta, testoConfermaRipristino, rigaDi, fasciaPerPunto, impostaNota, notaDi, MAX_NOTA, righeOsservazioni, opzioniScheda, eBloccata, dispersione, sufficienti, periodoMedia, stessoPeriodo, dueperiodi, voceCorrispondente, normalizzaNomiGriglie, normalizzaAltreGriglie, aggiungiAltraGriglia, rimuoviAltraGriglia, rendiPredefinita, trovaAltraGriglia, nomeNuovaGriglia, grigliaDiConfronto, mappaPuntiOrale, corrispondenzaIndicatori, MAX_ALTRE_GRIGLIE, creaEtichetta, rinominaEtichetta, eliminaEtichetta, etichetteDi, tipoPredefinito, normalizzaPesi, pesiDi, compilaFormula, erroreFormula, normalizzaFormula, formulaConNumeri, impostaFormulaVerifica, FORMULA_PREDEFINITA, tabellaPunteggi, CHIP_PREDEFINITI, aggiungiChipPredefiniti, impostaAssenteOrale, testoPromemoria };', ctx);
 const L = ctx.__esporta;
 
 let ok = 0;
@@ -514,6 +514,23 @@ test('promemoria backup', () => {
   assert.strictEqual(L.serveBackup(db, new Date()), true);
   db.ultimoBackup = new Date().toISOString();
   assert.strictEqual(L.serveBackup(db, new Date()), false);
+});
+
+test('avviso backup: giorni e ore si sommano (1.34.0)', () => {
+  const { db, ver } = dbProva();
+  ver.righe.x = { tipo: 't_norm', assente: false, punti: [5] };
+  const ora = new Date('2026-12-28T12:00:00Z');
+  const fa = h => new Date(ora - h * 3600000).toISOString();
+  const testo = () => L.testoPromemoria(db, ora, true);
+  db.ui.modifiche = 0; db.ui.promGiorni = 0; db.ui.promOre = 3;
+  db.ultimoBackup = fa(2); assert.strictEqual(testo(), '');
+  db.ultimoBackup = fa(3); assert.strictEqual(testo(), 'Ultimo backup 3 ore fa');
+  db.ui.promGiorni = 1; db.ui.promOre = 12;
+  db.ultimoBackup = fa(35); assert.strictEqual(testo(), '');
+  db.ultimoBackup = fa(36); assert.strictEqual(testo(), 'Ultimo backup 1 giorno fa');
+  db.ui.promGiorni = 0; db.ui.promOre = 0; assert.strictEqual(testo(), '');
+  db.ui.promOre = 5;
+  assert.strictEqual(L.migraDb(JSON.parse(JSON.stringify(db))).ui.promOre, 5);
 });
 
 test('escape HTML', () => {
@@ -1705,6 +1722,13 @@ test('date per tipo: esportazioni usano la data del tipo di ogni studente; backu
   assert.ok(!L.esportaLargo(senza.db, senza.ver).split('\n')[0].includes('Data'));
 });
 
+test('promemoria backup: contano anche i soli orali (1.34.0)', () => {
+  const { db, ver } = dbOrale();
+  assert.strictEqual(L.serveBackup(db, new Date()), false);
+  L.impostaPuntoOrale(db, ver, L.studentiDiClasse(db, '3B')[0], 0, 4);
+  assert.strictEqual(L.serveBackup(db, new Date()), true);
+});
+
 test('sedute orali: studenti scelti, ripetizioni, avanzamento sui soli scelti', () => {
   const { db, ver } = dbOrale();
   const sts = L.studentiDiClasse(db, '3B');
@@ -1714,12 +1738,15 @@ test('sedute orali: studenti scelti, ripetizioni, avanzamento sui soli scelti', 
   assert.strictEqual(L.avanzamentoOrale(db, ver).totale, 1);
   L.impostaPuntoOrale(db, ver, sts[0], 0, 4); L.impostaPuntoOrale(db, ver, sts[0], 1, 3); L.impostaPuntoOrale(db, ver, sts[0], 2, 3);
   assert.strictEqual(L.avanzamentoOrale(db, ver).fatti, 1);
+  delete ver.righe[sts[0].id].orale.data;   // come nei dati prima della 1.34.0: vale la data della verifica
   /* seconda seduta con lo stesso studente: due prove nella media */
   const v2 = { id: 'vo2', classe: '3B', data: '2026-12-12', argomento: 'Altra', prova: 'orale', esercizi: {}, righe: {}, interrogandi: [sts[0].id] };
   db.verifiche.push(v2);
   L.impostaPuntoOrale(db, v2, sts[0], 0, 2); L.impostaPuntoOrale(db, v2, sts[0], 1, 1); L.impostaPuntoOrale(db, v2, sts[0], 2, 0.5);
   const c = L.conteggioInterrogazioni(db, '3B', v2).get(sts[0].id);
   assert.strictEqual(c.n, 1); assert.strictEqual(c.ultima, '2026-12-10');
+  ver.righe[sts[0].id].orale.data = '2026-12-11';
+  assert.strictEqual(L.conteggioInterrogazioni(db, '3B', v2).get(sts[0].id).ultima, '2026-12-11', 'giorno dell\'interrogazione dello studente');
   const m = L.mediaComplessiva(db, v2, sts[0], L.altreVerifiche(db, v2));
   assert.ok(Math.abs(m.media - (10 + 3.5) / 2) < 0.01 || m.quanti >= 2, JSON.stringify(m));
 });

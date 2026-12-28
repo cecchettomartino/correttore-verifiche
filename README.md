@@ -1,6 +1,6 @@
 # Correttore Verifiche
 
-Versione corrente: **1.33.1**
+Versione corrente: **1.34.0**
 
 App per inserire da tablet i punteggi delle verifiche di matematica, esercizio per esercizio, con pulsanti 1–10.
 È un'app web installabile (PWA): funziona anche offline e **i dati restano solo nel browser del tablet**.
@@ -130,6 +130,7 @@ Ogni voce va realizzata rispettando la regola bloccante sui dati (sezione 4): i 
 - Annulla/Ripeti anche per i chip; chip raggruppati per categorie se il catalogo cresce.
 
 ## 6. Changelog
+- **1.34.0** — 28/12/2026 — **Orali in una colonna e promemoria del backup.** Nel Riepilogo gli orali di un periodo stanno nella colonna «Orale», con la data dell'interrogazione sotto il voto (due orali: due voti, dal più vecchio); ▸ apre una colonna per giorno con i punti degli indicatori; toccando «Orale» si ordina per data. La data si salva al primo punteggio; per gli orali già inseriti vale quella della verifica. In alto compare un avviso per il backup dopo 7 giorni o 100 modifiche (in Impostazioni → Backup si cambiano giorni, ore e modifiche), con il pulsante per salvarlo; sostituisce il riquadro nella scheda Verifiche. Aggiorna tutti i dispositivi prima di passare un backup.
 - **1.33.1** — 28/12/2026 — Firma dell'autore in basso, nei sorgenti e nel README.
 - **1.33.0** — 28/12/2026 — **Vista compatta e voto proposto.** Nel Riepilogo la voce «Tutte, compatte (solo visione)» mostra le verifiche come colonne, un periodo alla volta, con i punteggi in sola lettura. Nuova colonna **Voto proposto** (1–10, per studente e periodo) e pulsante **Proponi dalla media** (da ,50 in su; riempie solo le celle vuote, salta chi ha una verifica incompleta). La proposta è in coda all'esportazione. Sui telefoni stretti (fino a 400 px) resta fissa solo la colonna del voto proposto e la Media scorre. Aggiorna tutti i dispositivi prima di passare un backup: le versioni precedenti ignorano le proposte.
 - **1.32.3** — 24/12/2026 — Nella finestra di inserimento rapido, toccando il numero dell'esercizio si passa all'elenco della classe e toccando uno studente ai suoi esercizi.

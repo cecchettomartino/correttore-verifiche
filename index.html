@@ -3,7 +3,7 @@
   © 2026 Martino Cecchetto. Tutti i diritti riservati.
   Ideato e sviluppato dall'autore, realizzato con l'ausilio di strumenti di IA.
 
-  Correttore Verifiche — versione 1.33.1
+  Correttore Verifiche — versione 1.34.0
   App a file singolo per inserire i punteggi delle verifiche da tablet.
   I dati restano nel browser del dispositivo (localStorage): la regola
   Content-Security-Policy qui sotto impedisce alla pagina di inviare dati
@@ -39,6 +39,12 @@ button{cursor:pointer}
 .app{max-width:1100px;margin:0 auto;padding:0 12px calc(24px + env(safe-area-inset-bottom))}
 /* Firma dell'autore: piccola, sempre in vista, i tocchi la attraversano (1.33.1) */
 .firma{position:fixed;right:6px;bottom:env(safe-area-inset-bottom);z-index:3;pointer-events:none;font-size:10px;line-height:14px;padding:0 4px;color:#7d877f;background:rgba(255,255,255,.75);border-radius:4px}
+header.testata{flex-wrap:wrap}
+.promemoria{flex-basis:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:3px 6px 3px 12px;background:#fff8e1;border:1px solid #e2c567;border-radius:999px;font-size:13px}
+.promemoria span{margin-right:auto}
+.promemoria[hidden]{display:none}
+.promemoria button{flex-shrink:0}
+.promemoria .chiudi{border:0;background:none;font-size:16px;min-width:32px;min-height:32px;cursor:pointer}
 body.con-striscia .app{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 
 /* Intestazione */
@@ -138,7 +144,7 @@ table.tab td[data-p]{cursor:pointer;min-width:34px;height:40px}
 .barra > i{display:block;height:100%;background:var(--accent);opacity:.55}
 
 /* Correzione */
-.strumenti{position:sticky;top:46px;z-index:15;background:var(--bg);padding:8px 0;
+.strumenti{position:sticky;top:calc(46px + var(--prom,0px));z-index:15;background:var(--bg);padding:8px 0;
   display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
 .strumenti select{min-height:40px;padding:6px 8px}
 .strumenti .btn{min-height:40px;padding:6px 12px}
@@ -284,6 +290,9 @@ table.tab td.media,table.tab th.media{right:58px}
 table.tab td.prop,table.tab th.prop{position:sticky;right:0;z-index:2;width:58px;min-width:58px;max-width:58px;box-sizing:border-box;box-shadow:-1px 0 0 var(--line)}
 table.tab td.prop{cursor:pointer;background:#fff}
 table.tab td.prop.cella-p{background:var(--c)}
+table.tab .voto-or{display:block;background:var(--c);border-radius:6px;padding:1px 4px}
+table.tab .voto-or+.voto-or{margin-top:3px}
+table.tab .voto-or.provv,table.tab .voto-or.provv b{color:#8a948e;font-style:italic;font-weight:500}
 table.tab th.prop{background:#f0f3ef}
 table.tab tfoot td.prop{background:#f7f8f6}
 /* telefoni stretti: a destra resta fissa solo la proposta, altrimenti nome e colonne fisse coprono i voti */
@@ -391,6 +400,7 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
     </div>
     <button type="button" class="btn-menu btn-passa" id="btn-passa" hidden></button>
     <button type="button" class="btn-menu" id="btn-menu" aria-label="Menu" aria-expanded="false">☰</button>
+    <div id="promemoria" class="promemoria" hidden role="status"><span></span><button type="button" class="btn piccolo primario salva">💾 Salva backup</button><button type="button" class="chiudi" aria-label="Più tardi">✕</button></div>
   </header>
   <main id="contenuto"></main>
   <div class="firma">© 2026 Martino Cecchetto</div>
@@ -413,11 +423,12 @@ table.tab .apri-col{display:block;margin:4px auto 0;min-width:40px;min-height:30
 /* =========================================================================
    1. COSTANTI
    ========================================================================= */
-const VERSIONE = '1.33.1';
+const VERSIONE = '1.34.0';
 const SCHEMA = 1;
 const CHIAVE_DB = 'correttore.db';
 const MAX_ESERCIZI = 30;
 const GIORNI_PROMEMORIA_BACKUP = 14;
+const PROMEMORIA_GIORNI = 7, PROMEMORIA_MODIFICHE = 100;   // predefiniti dell'avviso in alto (1.34.0); 0 = spento
 const VALORE_MANCANTE = 1; // punteggio ipotetico degli esercizi non ancora corretti (voto provvisorio)
 const COLL = new Intl.Collator('it', { sensitivity: 'base', numeric: true });
 
@@ -467,7 +478,7 @@ function nuovoDb() {
     chip: [],
     grigliaOrale: null,
     proposte: {},           // proposte di voto per lo scrutinio: { idStudente: { periodo: 1–10 } } (1.33.0)
-    ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true, sezioni: {}, riepilogo: {}, confronto: { scritto: null, orale: null } },
+    ui: { tab: 'verifiche', verificaId: null, gruppo: 'studente', ordine: 'cognome', dir: 1, avanza: true, modifiche: 0, promGiorni: PROMEMORIA_GIORNI, promOre: 0, promModifiche: PROMEMORIA_MODIFICHE, sezioni: {}, riepilogo: {}, confronto: { scritto: null, orale: null } },
   };
 }
 
@@ -604,6 +615,7 @@ function normalizzaUi(o) {
   if (ORDINI.some(g => g[0] === o.ordine)) ui.ordine = o.ordine;
   if (o.dir === -1) ui.dir = -1;
   if (typeof o.avanza === 'boolean') ui.avanza = o.avanza;
+  ['modifiche', 'promGiorni', 'promOre', 'promModifiche'].forEach(k => { if (Number.isInteger(o[k]) && o[k] >= 0 && o[k] <= 100000) ui[k] = o[k]; });
   /* Sezioni aperte/chiuse (1.18.0) e verifica scelta per ogni classe nel Riepilogo: solo chiavi e valori di forma nota. */
   if (eOggetto(o.sezioni)) Object.keys(o.sezioni).filter(k => /^[a-z]{2,5}:[A-Za-z0-9_:-]{1,60}$/.test(k) && typeof o.sezioni[k] === 'boolean')
     .slice(0, 200).forEach(k => { ui.sezioni[k] = o.sezioni[k]; });
@@ -1335,7 +1347,10 @@ function normalizzaOraleRiga(o) {
   const p = Array.isArray(o.p) ? o.p.slice(0, MAX_INDICATORI).map(puntiOraleValidi) : [];
   while (p.length && p[p.length - 1] === null) p.pop();
   const rifiuto = o.rifiuto === true;
-  return rifiuto || p.length ? { rifiuto, p } : null;
+  if (!rifiuto && !p.length) return null;
+  const out = { rifiuto, p };
+  if (typeof o.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.data)) out.data = o.data;   // giorno dell'interrogazione (1.34.0)
+  return out;
 }
 
 /* Punti scelti per l'indicatore, solo se compatibili con la griglia attuale. */
@@ -1374,7 +1389,7 @@ function statoStudenteOrale(db, ver, st, gConfronto) {
 
 function rigaOraleModificabile(db, ver, st) {
   const r = rigaDi(db, ver, st);
-  if (!r.orale) r.orale = { rifiuto: false, p: [] };
+  if (!r.orale) r.orale = { rifiuto: false, p: [], data: oggiIso() };   // la data è quella del primo punteggio
   return r;
 }
 
@@ -1382,6 +1397,9 @@ function pulisciOraleRiga(r) {
   const o = normalizzaOraleRiga(r.orale);
   if (o) r.orale = o; else delete r.orale;
 }
+
+/* Giorno in cui lo studente è stato interrogato; per gli orali salvati prima della 1.34.0 vale la data della verifica. */
+function dataInterrogazione(ver, r) { return (r && r.orale && r.orale.data) || ver.data || ''; }
 
 /* Sceglie (o, se è già scelto, toglie) il punteggio dell'indicatore i; false se non valido. */
 function impostaPuntoOrale(db, ver, st, i, punti) {
@@ -1431,7 +1449,8 @@ function conteggioInterrogazioni(db, classe, escludi) {
       if (s.riga.assente || s.votoParziale == null) return;
       const c = m.get(st.id) || { n: 0, ultima: '' };
       c.n++;
-      if ((v.data || '') > c.ultima) c.ultima = v.data || '';
+      const quando = dataInterrogazione(v, s.riga);
+      if (quando > c.ultima) c.ultima = quando;
       m.set(st.id, c);
     });
   });
@@ -2089,7 +2108,7 @@ function creaVerificaImportata(db, analisi, dati) {
 }
 
 function haPunteggi(db) {
-  return db.verifiche.some(v => Object.values(v.righe).some(r => (r.punti || []).some(p => p != null)));
+  return db.verifiche.some(v => Object.values(v.righe).some(r => r.orale || (r.punti || []).some(p => p != null)));
 }
 
 function serveBackup(db, oggi) {
@@ -2097,6 +2116,43 @@ function serveBackup(db, oggi) {
   if (!db.ultimoBackup) return true;
   const giorni = (oggi - new Date(db.ultimoBackup)) / 86400000;
   return giorni >= GIORNI_PROMEMORIA_BACKUP;
+}
+
+/* ---------- Avviso di backup in alto (1.34.0) ----------
+   Dopo un certo tempo (giorni + ore) o numero di modifiche dall'ultimo salvataggio. Restituisce il testo, o '' se non serve. */
+function testoPromemoria(db, oggi, cambiato) {
+  if (!haPunteggi(db) || !cambiato) return '';
+  const { promGiorni, promOre, promModifiche, modifiche } = db.ui;
+  if (promModifiche && modifiche >= promModifiche) return modifiche + (modifiche === 1 ? ' modifica non salvata' : ' modifiche non salvate');
+  const soglia = promGiorni * 24 + promOre;
+  if (!soglia) return '';
+  if (!db.ultimoBackup) return 'Non hai ancora un backup';
+  const ore = Math.floor((oggi - new Date(db.ultimoBackup)) / 3600000);
+  if (ore < soglia) return '';
+  const giorni = Math.floor(ore / 24);
+  if (giorni) return 'Ultimo backup ' + giorni + (giorni === 1 ? ' giorno fa' : ' giorni fa');
+  return 'Ultimo backup ' + ore + (ore === 1 ? ' ora fa' : ' ore fa');
+}
+
+/* Sta nella testata e si aggiorna solo cambiando scheda o salvando, così non sposta i pulsanti mentre si corregge.
+   Chiuso con ✕, ritorna dopo altre modifiche o alla riapertura. */
+function aggiornaPromemoria() {
+  const el = $('#promemoria');
+  if (!el) return;
+  const chiuso = stato.promChiuso;
+  const testo = chiuso !== null && db.ui.modifiche < chiuso + Math.max(10, Math.ceil(db.ui.promModifiche / 2)) ? ''
+    : testoPromemoria(db, new Date(), db.scambio !== improntaNota);
+  el.hidden = !testo;
+  el.querySelector('span').textContent = testo;
+  /* la barra della Correzione resta agganciata sotto la testata, che con l'avviso è più alta (10 = gap) */
+  document.documentElement.style.setProperty('--prom', testo ? el.offsetHeight + 10 + 'px' : '0px');
+}
+
+/* Dopo un backup riuscito (o un ripristino) il conto riparte. */
+function azzeraPromemoria() {
+  db.ui.modifiche = 0;
+  stato.promChiuso = null;
+  aggiornaPromemoria();
 }
 
 /* ---------- Griglie di valutazione da stampare in PDF (1.8.0) ---------- */
@@ -2827,6 +2883,7 @@ const stato = {
   striscia: null,       // riga e punteggio mostrati nella striscia della griglia
   ordineChip: null,     // ordine dei chip fissato a ogni ridisegno intero della Correzione (non si sposta a ogni tocco)
   persistente: null,
+  promChiuso: null,     // modifiche al momento in cui l'avviso di backup è stato chiuso
 };
 
 function caricaDb() {
@@ -2862,7 +2919,10 @@ function improntaSicura(d) {
 
 function salva() {
   const imp = improntaSicura(db);
-  if (improntaNota !== null && imp !== improntaNota) db.ultimaModifica = new Date().toISOString();
+  if (improntaNota !== null && imp !== improntaNota) {
+    db.ultimaModifica = new Date().toISOString();
+    db.ui.modifiche = Math.min(100000, db.ui.modifiche + 1);
+  }
   improntaNota = imp;
   try {
     localStorage.setItem(CHIAVE_DB, JSON.stringify(db));
@@ -2988,6 +3048,7 @@ function vaiA(tab) {
   db.ui.tab = tab;
   salva();
   render();
+  aggiornaPromemoria();
   window.scrollTo(0, 0);
 }
 
@@ -3139,10 +3200,6 @@ function preparaPressioneLunga() {
 function renderVerifiche(el) {
   const avvisi = [];
   if (avvisoAvvio) avvisi.push('<div class="avviso">' + esc(avvisoAvvio) + '</div>');
-  if (serveBackup(db, new Date())) {
-    avvisi.push('<div class="avviso riga-flex"><span class="spazio">💾 È da un po\' che non fai un backup dei dati.</span>' +
-      '<button class="btn piccolo" data-az="backup">Fai backup</button></div>');
-  }
   const classi = classiDi(db);
   const verifiche = [...db.verifiche].sort((a, b) => (b.data || '').localeCompare(a.data || '') || COLL.compare(a.classe, b.classe));
   let corpo = '';
@@ -4757,7 +4814,12 @@ function righeRiepilogo(ver) {
     altri: altre.map(v => statoInAltra(db, v, st)), m: mediaComplessiva(db, ver, st, nelPeriodo),
     per: altro ? mediaDiClasse(db, ver.classe, st, nellAltro) : null,
     anno: altro ? mediaComplessiva(db, ver, st, altre) : null, mp: mediaAltre(db, ver, st, altre),
-    prop: propostaDi(db, st.id, periodoProposta(ver)) }));
+    prop: propostaDi(db, st.id, periodoProposta(ver)) })).map(x => {
+    const gruppo = p => altre.map((v, i) => ({ v, i })).filter(q => eOrale(q.v) && p(periodoMedia(q.v)));
+    x.orali = { or0: ordineOrale(x, gruppo(p => !periodo || !p || p === periodo)), or1: ordineOrale(x, gruppo(p => p === altro)) };
+    if (eOrale(ver) && x.s.votoParziale != null) x.data = dataInterrogazione(ver, x.s.riga);
+    return x;
+  });
 }
 
 function valoreColonna(x, col) {
@@ -4767,6 +4829,7 @@ function valoreColonna(x, col) {
   if (col === 'voto') return x.s.votoParziale == null ? -1 : x.s.votoParziale;
   if (col === 'media') return x.m.media == null ? -1 : x.m.media;
   if (col === 'prop') return x.prop == null ? -1 : x.prop;
+  if (/^or\d$/.test(col)) return x.orali ? x.orali[col] : -1;
   if (col === 'per' || col === 'anno') return !x[col] || x[col].media == null ? -1 : x[col].media;
   if (col.startsWith('x')) {
     const a = x.altri[parseInt(col.slice(1), 10)];
@@ -4838,7 +4901,7 @@ function ordinaRiepilogo(righe, ord) {
   const { col, dir } = ord;
   return righe.sort((a, b) => {
     if (a.s.riga.assente !== b.s.riga.assente) return a.s.riga.assente ? 1 : -1;
-    if (col === 'media' || col === 'voto' || col === 'per' || col === 'anno' || col === 'prop' || /^x\d+$/.test(col)) {
+    if (col === 'media' || col === 'voto' || col === 'per' || col === 'anno' || col === 'prop' || /^or\d$/.test(col) || /^x\d+$/.test(col)) {
       /* colonne di voti: chi non ha il valore resta in fondo, in qualunque direzione */
       const va = valoreColonna(a, col), vb = valoreColonna(b, col);
       return confrontaMedia(va < 0 ? null : va, vb < 0 ? null : vb, dir) || confrontaStudenti(a.st, b.st);
@@ -4994,11 +5057,16 @@ function htmlComandoProponi(classe, periodo) {
 
 function htmlTabellaCompatta(classe) {
   const periodo = periodoCompatto(classe), prove = proveDelPeriodo(db, classe, periodo), ord = ordRiep(classe);
-  const righe = ordineFermo(classe, ordinaRiepilogo(studentiDiClasse(db, classe).map(st => ({ st,
-    s: { riga: { assente: false } }, altri: prove.map(v => statoInAltra(db, v, st)),
-    m: mediaDiClasse(db, classe, st, prove), prop: propostaDi(db, st.id, periodo) })), ord));
+  const indiciOrali = prove.map((v, i) => ({ v, i })).filter(q => eOrale(q.v));
+  const righe = ordineFermo(classe, ordinaRiepilogo(studentiDiClasse(db, classe).map(st => {
+    const x = { st, s: { riga: { assente: false } }, altri: prove.map(v => statoInAltra(db, v, st)),
+      m: mediaDiClasse(db, classe, st, prove), prop: propostaDi(db, st.id, periodo) };
+    x.orali = { or0: ordineOrale(x, indiciOrali) };
+    return x;
+  }), ord));
   const colonne = [];
-  prove.forEach((v, i) => colonne.push(...colonneVerifica(v, i, ord)));
+  prove.forEach((v, i) => { if (!eOrale(v)) colonne.push(...colonneVerifica(v, i, ord)); });
+  colonne.push(...colonneOrale(classe, prove.map((v, i) => ({ v, i })).filter(q => eOrale(q.v)), 0, ord));
   colonne.push(colonnaMedia('m', 'media', thOrd(ord, 'media', 'Media', 'media')), colonnaProposta(periodo, ord));
   const classeCol = c => c.cls ? ' class="' + c.cls + '"' : '';
   const piede = '<tr><td class="nome">Media classe</td>' + colonne.map(c => {
@@ -5275,20 +5343,86 @@ function colonnaMedia(campo, cls, th, mostra) {
     piede: righe => ({ cls, voti: righe.map(x => x[campo].media), provv: righe.some(x => x[campo].provvisoria) }) };
 }
 
+/* ---------- Colonna «Orale» unica (1.34.0) ----------
+   Gli orali di un periodo stanno in una colonna sola, con la data sotto il voto; con ▸ si apre una colonna per giorno. */
+function oraliDi(x, orali) {
+  const out = [];
+  orali.forEach(q => {
+    const a = x.altri[q.i];
+    if (a && !a.riga.assente && a.votoParziale != null) out.push({ a, data: dataInterrogazione(q.v, a.riga) });
+  });
+  return out.sort((p, q) => p.data.localeCompare(q.data));
+}
+
+/* Data della prima interrogazione come numero (20261228), per ordinare; -1 se non interrogato. */
+function ordineOrale(x, orali) {
+  const l = oraliDi(x, orali);
+  return l.length ? Number(l[0].data.replace(/\D/g, '')) || 0 : -1;
+}
+
+/* Sotto il voto la data; nella colonna del giorno, che ha già la data, i punti degli indicatori. */
+function htmlVotoOrale(o, conData) {
+  const punti = o.a.rifiuto ? 'rifiuto' : o.a.punti.map(p => p == null ? '–' : formattaPunti(p)).join(' · ');
+  return '<span class="voto-or s' + fasciaVoto(o.a.votoParziale) + (o.a.completo ? '' : ' provv') + '"><b>' + esc(votoQuarti(o.a.votoParziale)) + '</b>' +
+    '<span class="sub">' + esc(conData ? dataBreve(o.data) || '—' : punti) + '</span></span>';
+}
+
+function colonneOrale(classe, orali, n, ord, sep) {
+  if (!orali.length) return [];
+  const key = 'orc:' + chiaveSezione(classe), aperta = vistaAccesa(key), col = 'or' + n;
+  const voti = (righe, data) => {
+    const stati = [].concat(...righe.map(x => oraliDi(x, orali))).filter(o => data === null || o.data === data);
+    return { voti: stati.map(o => o.a.votoParziale), provv: stati.some(o => !o.a.completo) };
+  };
+  const cella = (lista, cls, conData) => !lista.length ? '<td class="muted ' + cls + '">·</td>'
+    : '<td class="' + cls + '">' + lista.map(o => htmlVotoOrale(o, conData)).join('') + '</td>';
+  const out = [];
+  if (aperta) {
+    const giorni = new Set();
+    /* solo i giorni con almeno un voto in tabella: niente colonne vuote per chi ha cambiato classe */
+    studentiDiClasse(db, classe).forEach(st => orali.forEach(q => {
+      const a = statoInAltra(db, q.v, st);
+      if (a && !a.riga.assente && a.votoParziale != null) giorni.add(dataInterrogazione(q.v, a.riga));
+    }));
+    [...giorni].sort().forEach((g, k) => {
+      const c = ('det' + (k === 0 && sep ? ' sep' : ''));
+      out.push({ cls: c, th: '<th class="' + c + '">' + esc(dataBreve(g) || '—') + '<span class="sub">orale</span></th>',
+        cella: x => cella(oraliDi(x, orali).filter(o => o.data === g), c, false),
+        piede: righe => Object.assign({ cls: c }, voti(righe, g)) });
+    });
+  }
+  const c = 'altra orale-col' + (aperta ? ' fine-det' : sep ? ' sep' : '');
+  const titolo = 'Orale<button type="button" class="apri-col" data-mostra="' + esc(key) + '" aria-expanded="' + aperta +
+    '" aria-label="Date degli orali">' + (aperta ? '◂' : '▸') + '</button>';
+  out.push({ cls: c, th: thOrd(ord, col, titolo, c, 'Ordina per data di interrogazione'),
+    cella: x => {
+      const lista = oraliDi(x, orali);
+      if (!lista.length && orali.some(q => x.altri[q.i] && x.altri[q.i].riga.assente)) return '<td class="muted ' + c + '">ass.</td>';
+      return cella(lista, c, true);
+    },
+    piede: righe => Object.assign({ cls: c }, voti(righe, null)) });
+  return out;
+}
+
 /* Colonne a destra di Voto: altre verifiche del periodo, media anno, altro periodo (chiuso o aperto), media. */
 function colonneRiepilogo(ver, classe, altre, ord) {
   const periodo = periodoMedia(ver), due = periodo && dueperiodi(db, classe), c = chiaveSezione(classe);
   const out = [];
   const conIndice = altre.map((v, i) => ({ v, i }));
   const nelPeriodo = q => { const p = periodoMedia(q.v); return !periodo || !p || p === periodo; };
-  conIndice.filter(nelPeriodo).forEach(q => out.push(...colonneVerifica(q.v, q.i, ord)));
+  const scritte = l => l.filter(q => !eOrale(q.v)), orali = l => l.filter(q => eOrale(q.v));
+  const inPeriodo = conIndice.filter(nelPeriodo);
+  scritte(inPeriodo).forEach(q => out.push(...colonneVerifica(q.v, q.i, ord)));
+  out.push(...colonneOrale(classe, orali(inPeriodo), 0, ord));
   if (due) {
     const altro = PERIODI.find(p => p !== periodo), breve = esc(periodoBreve(altro));
     if (vistaAccesa('anno:' + c)) out.push(colonnaMedia('anno', 'anno sep', thOrd(ord, 'anno', 'Anno', 'anno sep', 'Media di tutte le verifiche dell\'anno')));
     if (!vistaAccesa('perh:' + c)) {
       const key = 'per:' + c;
       if (vistaAccesa(key)) {
-        conIndice.filter(q => periodoMedia(q.v) === altro).forEach((q, n) => out.push(...colonneVerifica(q.v, q.i, ord, n === 0)));
+        const lista = conIndice.filter(q => periodoMedia(q.v) === altro);
+        scritte(lista).forEach((q, n) => out.push(...colonneVerifica(q.v, q.i, ord, n === 0)));
+        out.push(...colonneOrale(classe, orali(lista), 1, ord, !scritte(lista).length));
         const titolo = breve + '<button type="button" class="apri-col" data-mostra="' + esc(key) + '" aria-expanded="true" aria-label="Chiudi ' + breve + '">◂</button>';
         out.push(colonnaMedia('per', 'per', thOrd(ord, 'per', titolo, 'per', 'Media ' + altro)));
       } else {
@@ -5334,7 +5468,8 @@ function htmlRigaRiepilogo(x, m, ind, colonne) {
   const cv = classeCellaVoto(s.votoParziale, !s.completo);
   const totale = formattaPunti(s.totaleParziale);
   return '<tr data-st="' + esc(st.id) + '">' + nome + celle +
-    '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) + '</td>' + destra + '</tr>';
+    '<td' + provv + '>' + totale + '</td><td' + cv + '>' + htmlVoto(s.votoParziale) +
+    (x.data ? '<span class="sub">' + esc(dataBreve(x.data)) + '</span>' : '') + '</td>' + destra + '</tr>';
 }
 
 /* Attributo class per le celle del voto: colore della fascia + stile provvisorio. */
@@ -5932,6 +6067,9 @@ function htmlCardBackup() {
     (serveScarica() ? '<button class="btn' + (window.showSaveFilePicker ? '' : ' primario') + '" data-az="backup">💾 Scarica backup</button>' : '') +
     '<button class="btn" data-az="ripristina">📂 Ripristina da file</button>' +
     '<input type="file" id="file-ripristino" accept=".json,.txt,application/json,text/plain" hidden></div>' +
+    '<p class="piccolo muted">Avviso in alto per ricordare il backup (giorni e ore si sommano; 0 = spento):</p>' +
+    '<div class="riga-flex">' + [['promGiorni', 'Dopo giorni'], ['promOre', 'e ore'], ['promModifiche', 'Dopo modifiche']].map(([k, t]) =>
+      '<label class="campo">' + t + '<input type="number" min="0" max="100000" inputmode="numeric" data-prom="' + k + '" value="' + db.ui[k] + '" style="width:110px"></label>').join('') + '</div>' +
     '<p class="piccolo muted">Archiviazione persistente: ' + pers + '</p></div>';
 }
 
@@ -5979,6 +6117,15 @@ function gestisciClickImpostazioni(e) {
 
 function gestisciChangeImpostazioni(e) {
   if (e.target.dataset.grSel) { cambiaSelezioneGriglia(e.target.dataset.grSel, e.target.value); return; }
+  if (e.target.dataset.prom) {
+    const n = parseInt(e.target.value, 10), k = e.target.dataset.prom;
+    if (n >= 0 && n <= 100000) db.ui[k] = n;
+    e.target.value = db.ui[k];
+    stato.promChiuso = null;
+    salva();
+    aggiornaPromemoria();
+    return;
+  }
   if (e.target.dataset.opz === 'chip') { impostaModalitaChip(e.target.checked); return; }
   if (e.target.dataset.opz === 'pesi') { db.opzioni.pesi = e.target.checked; salva(); return; }
   if (e.target.dataset.campoChip === 'tipologie') {
@@ -6115,7 +6262,7 @@ async function salvaBackupIn() {
   backupInCorso = true;
   let scrittura = null;
   try {
-    const file = await window.showSaveFilePicker({ suggestedName: nomeBackup(),
+    const file = await window.showSaveFilePicker({ id: 'backup-correttore', suggestedName: nomeBackup(),
       types: [{ description: 'Backup del Correttore', accept: { 'application/json': ['.json'] } }] });
     /* Testo e impronta presi insieme: un tocco durante la scrittura non deve risultare già salvato. */
     const quando = new Date().toISOString(), testo = testoBackup(db, quando), imp = impronta(db), dati = db;
@@ -6125,6 +6272,7 @@ async function salvaBackupIn() {
     if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
     db.ultimoBackup = quando;
     db.scambio = imp;
+    azzeraPromemoria();
     riservaBackup = false;
     salva();
     render();
@@ -6144,6 +6292,7 @@ async function salvaBackupIn() {
 function scaricaBackup() {
   db.ultimoBackup = new Date().toISOString();
   db.scambio = impronta(db);
+  azzeraPromemoria();
   salva();
   const blob = new Blob([testoBackup(db, db.ultimoBackup)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6176,6 +6325,7 @@ function inviaBackup() {
     if (db !== dati) return; // nel frattempo i dati sono stati sostituiti
     db.ultimoBackup = quando;
     db.scambio = imp;
+    azzeraPromemoria();
     salva();
     render();
     toast('Backup condiviso: controlla che sia arrivato');
@@ -6210,6 +6360,7 @@ function ripristinaDaTesto(testo) {
       try { render(); } catch (err) { db = vecchio; stato.vista = null; render(); throw err; }
       nuovo.scambio = improntaNota = improntaSicura(nuovo);
       nuovo.ultimaModifica = nuovo.ultimaModifica || nuovo.ultimoBackup;
+      azzeraPromemoria();
       salva();
       toast('Dati ripristinati');
     } catch (e) {
@@ -6252,6 +6403,7 @@ function cancellaTutto() {
   stato.vista = null;
   stato.annulla = [];
   stato.ripeti = [];
+  azzeraPromemoria();
   salva();
   render();
 }
@@ -6278,6 +6430,10 @@ function avvia() {
     if (db.ui.tab === 'correzione') passaAlRiepilogo(); else passaAllaCorrezione(db.ui.verificaId);
   });
   $('#velo-menu').addEventListener('click', () => apriMenu(false));
+  $('#promemoria').addEventListener('click', e => {
+    if (e.target.closest('.salva')) faiBackup();
+    else if (e.target.closest('.chiudi')) { stato.promChiuso = db.ui.modifiche; aggiornaPromemoria(); }
+  });
   $('#menu-griglia').addEventListener('click', () => { apriMenu(false); apriGrigliaIntera(); });
   $('#striscia').addEventListener('click', e => {
     if (e.target.closest('.chiudi')) nascondiStriscia();
@@ -6286,6 +6442,8 @@ function avvia() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') apriMenu(false); });
   /* Se si chiude o si cambia app mentre si scrive una nota, salvarla subito. */
   document.addEventListener('visibilitychange', salvaNota);
+  /* tornando sull'app l'avviso a tempo si ricontrolla (mai con un timer: sposterebbe i pulsanti mentre si corregge) */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) aggiornaPromemoria(); });
   window.addEventListener('pagehide', salvaNota);
   preparaPressioneLunga();
   document.addEventListener('click', e => {
@@ -6293,6 +6451,7 @@ function avvia() {
     if (b) alternaSezione(b);
   });
   render();
+  aggiornaPromemoria();
   registraServiceWorker();
   gestisciCondivisione();
 }

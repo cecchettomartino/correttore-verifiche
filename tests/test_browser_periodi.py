@@ -82,7 +82,7 @@ def orale_e_senza_data(b, s, errori):
                    's3': {'tipo': 't_norm', 'assente': False, 'punti': [], 'orale': {'rifiuto': False, 'p': [5, 2]}}}},
         {'id': 'v5', 'classe': '1Z', 'data': '', 'argomento': 'Senzadata', 'esercizi': {'t_norm': 2},
          'righe': {'s1': {'tipo': 't_norm', 'assente': False, 'punti': [10, 10]}}}]
-    d['ui'].update(tab='riepilogo', verificaId='v3', sezioni={'riep:1Z': True, 'per:1Z': True, 'det:v4': True})
+    d['ui'].update(tab='riepilogo', verificaId='v3', sezioni={'riep:1Z': True, 'per:1Z': True, 'orc:1Z': True})
     pg = b.new_page(viewport={'width': 800, 'height': 900})
     pg.on('pageerror', lambda e: errori.append(str(e)))
     pg.add_init_script('localStorage.setItem("correttore.db", %s)' % json.dumps(json.dumps(d)))
@@ -94,11 +94,9 @@ def orale_e_senza_data(b, s, errori):
     verifica(tab.locator('thead th[title*="Senzadata"]').count() == 1, 'la verifica senza data compare una volta sola')
     piede = tab.locator('tfoot tr')
     det = [i for i, c in enumerate(tab.locator('thead th').all()) if 'det' in (c.get_attribute('class') or '').split()]
-    verifica(len(det) == 2, 'due indicatori aperti: %s' % det)
-    media = piede.nth(0).locator('td').nth(det[0])
-    verifica(media.inner_text() == '5,00' and 'cella-p' not in (media.get_attribute('class') or ''),
-             'media dei punti d\'indicatore senza colore di voto: %s' % media.get_attribute('class'))
-    verifica(piede.nth(2).locator('td').nth(det[1]).inner_text() == '·', 'niente «sufficienti» sui punti d\'indicatore')
+    verifica(len(det) == 1, 'una colonna per il giorno dell\'orale: %s' % det)
+    alfa = tab.locator('tbody tr[data-st="s1"] td').nth(det[0])
+    verifica('5 · 5' in alfa.inner_text(), 'sotto il voto i punti degli indicatori: ' + alfa.inner_text())
     # media del 2° periodo di Alfa: Derivate e la verifica senza data; nel 1° (chiuso o aperto) anche quella senza data
     m = pg.evaluate("""() => { const v = db.verifiche.find(x => x.id === 'v3'), st = db.studenti[0], a = altreVerifiche(db, v);
       return [mediaComplessiva(db, v, st, stessoPeriodo('2° Pentamestre', a)).quanti, mediaDiClasse(db, '1Z', st, stessoPeriodo('1° Trimestre', a)).quanti]; }""")
